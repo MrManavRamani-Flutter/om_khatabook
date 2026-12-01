@@ -510,7 +510,7 @@ class _PartiesViewState extends State<PartiesView> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+              color: isDark ? const Color(0xFF1A1A1A) : const Color(0xFFF5F5F5),
               border: Border(
                 bottom: BorderSide(
                   color: Theme.of(context).dividerColor.withValues(alpha: 0.3),
@@ -631,7 +631,7 @@ class _PartiesViewState extends State<PartiesView> {
               } else if (isAlternate) {
                 rowBg = isDark
                     ? Colors.white.withValues(alpha: 0.02)
-                    : const Color(0xFFF8FAFC);
+                    : const Color(0xFFFAFAFA);
               } else {
                 rowBg = Colors.transparent;
               }
@@ -820,7 +820,7 @@ class _PartiesViewState extends State<PartiesView> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+              color: isDark ? const Color(0xFF1A1A1A) : const Color(0xFFEEEEEE),
               border: Border(
                 top: BorderSide(
                   color: Theme.of(context).dividerColor.withValues(alpha: 0.35),

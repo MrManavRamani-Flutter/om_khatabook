@@ -1616,7 +1616,7 @@ class ChallanListView extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+              color: isDark ? const Color(0xFF1A1A1A) : const Color(0xFFF5F5F5),
               border: Border(
                 bottom: BorderSide(
                   color: Theme.of(context).dividerColor.withValues(alpha: 0.3),
@@ -1683,7 +1683,8 @@ class ChallanListView extends StatelessWidget {
                     ),
                   ),
                 ),
-                const Expanded(flex: 3, child: Text('PARTY NAME', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))),
+                const Expanded(flex: 3, child: Text('PARTY NAME', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF737373)))),
+                const Expanded(flex: 2, child: Padding(padding: EdgeInsets.only(left: 8), child: Text('NOTES', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF737373))))),
                 const Expanded(flex: 2, child: Align(alignment: Alignment.centerRight, child: Text('CHALLAN AMT', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B))))),
                 const Expanded(flex: 2, child: Align(alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.only(left: 8), child: Text('GST BILL & AMT', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))))),
                 const Expanded(flex: 1, child: Align(alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.only(left: 4), child: Text('DESIGN', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))))),
@@ -1722,8 +1723,8 @@ class ChallanListView extends StatelessWidget {
                 rowBg = provider.getEffectivePartialBgColor(isDark);
               } else {
                 rowBg = index.isEven
-                    ? Theme.of(context).cardColor
-                    : (isDark ? const Color(0xFF1E293B).withValues(alpha: 0.4) : const Color(0xFFF8FAFC));
+                    ? (isDark ? const Color(0xFF121212) : Colors.white)
+                    : (isDark ? const Color(0xFF1A1A1A) : const Color(0xFFFAFAFA));
               }
 
               final dueAmt = isCash ? item.remainingAmount : (item.chequeDetails?.status != ChequeStatus.cleared ? item.finalAmount : 0.0);
@@ -1776,6 +1777,30 @@ class ChallanListView extends StatelessWidget {
                             provider.formatCasedText(item.partyName),
                             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                             overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        // NOTES
+                        Expanded(
+                          flex: 2,
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 8),
+                            child: item.notes.trim().isNotEmpty
+                                ? Tooltip(
+                                    message: item.notes.trim(),
+                                    child: Text(
+                                      item.notes.trim(),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: Theme.of(context).textTheme.bodySmall?.color,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  )
+                                : const Text(
+                                    '-',
+                                    style: TextStyle(fontSize: 11, color: Colors.grey),
+                                  ),
                           ),
                         ),
                         // CHALLAN AMT
@@ -1986,7 +2011,7 @@ class ChallanListView extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+              color: isDark ? const Color(0xFF1A1A1A) : const Color(0xFFEEEEEE),
               border: Border(
                 top: BorderSide(
                   color: Theme.of(context).dividerColor.withValues(alpha: 0.35),
@@ -2004,6 +2029,7 @@ class ChallanListView extends StatelessWidget {
                   ),
                 ),
                 const Expanded(flex: 3, child: SizedBox()),
+                const Expanded(flex: 2, child: SizedBox()),
                 Expanded(
                   flex: 2,
                   child: Align(

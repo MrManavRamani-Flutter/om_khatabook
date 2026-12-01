@@ -1704,7 +1704,7 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+              color: isDark ? const Color(0xFF1A1A1A) : const Color(0xFFF5F5F5),
               border: Border(
                 bottom: BorderSide(
                   color: Theme.of(context).dividerColor.withValues(alpha: 0.3),
@@ -1829,7 +1829,7 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
               } else {
                 rowBg = index.isEven
                     ? Theme.of(context).cardColor
-                    : (isDark ? const Color(0xFF1E293B).withValues(alpha: 0.4) : const Color(0xFFF8FAFC));
+                    : (isDark ? const Color(0xFF1A1A1A) : const Color(0xFFFAFAFA));
               }
 
               final dueAmt = isCash ? item.remainingAmount : (item.chequeDetails?.status != ChequeStatus.cleared ? item.finalAmount : 0.0);
@@ -2096,7 +2096,7 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+              color: isDark ? const Color(0xFF1A1A1A) : const Color(0xFFEEEEEE),
               border: Border(
                 top: BorderSide(
                   color: Theme.of(context).dividerColor.withValues(alpha: 0.35),
