@@ -1416,7 +1416,7 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
                       child: Text('Amount (₹)', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                     ),
                   ),
-                  const SizedBox(width: 82, child: Text('Action', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                  const SizedBox(width: 54, child: Center(child: Text('More', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)))),
                 ],
               ),
             ),
@@ -1652,70 +1652,57 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
                         ),
                       ),
                       SizedBox(
-                        width: 82,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            // NOTE 📝 BUTTON
-                            InkWell(
-                              onTap: () => _openNoteDialog(context, e),
-                              borderRadius: BorderRadius.circular(6),
-                              child: Tooltip(
-                                message: e.notes.trim().isNotEmpty ? 'View Note:\n${e.notes}' : 'Add Note',
-                                child: Container(
-                                  padding: const EdgeInsets.all(4),
-                                  decoration: BoxDecoration(
-                                    color: e.notes.trim().isNotEmpty
-                                        ? Colors.amber.withValues(alpha: 0.18)
-                                        : Theme.of(context).dividerColor.withValues(alpha: 0.08),
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: e.notes.trim().isNotEmpty
-                                        ? Border.all(color: Colors.amber.withValues(alpha: 0.6), width: 1)
-                                        : null,
-                                  ),
-                                  child: Icon(
-                                    e.notes.trim().isNotEmpty ? Icons.note_alt : Icons.note_alt_outlined,
-                                    size: 14,
-                                    color: e.notes.trim().isNotEmpty
-                                        ? Colors.amber.shade700
-                                        : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
-                                  ),
+                        width: 54,
+                        child: Center(
+                          child: PopupMenuButton<String>(
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                            icon: const Icon(Icons.more_vert, size: 18),
+                            tooltip: 'More Actions',
+                            onSelected: (val) {
+                              if (val == 'note') _openNoteDialog(context, e);
+                              if (val == 'edit') {
+                                _openAddEditEntryDialog(context, type: EntryType.expense, entryToEdit: e);
+                              }
+                              if (val == 'delete') _confirmDeleteEntry(context, e);
+                            },
+                            itemBuilder: (_) => [
+                              PopupMenuItem(
+                                value: 'note',
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      e.notes.trim().isNotEmpty ? Icons.note_alt : Icons.note_alt_outlined,
+                                      size: 18,
+                                      color: Colors.amber.shade700,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(e.notes.trim().isNotEmpty ? 'View / Edit Note' : 'Add Note'),
+                                  ],
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 4),
-                            // EDIT BUTTON
-                            InkWell(
-                              onTap: () => _openAddEditEntryDialog(
-                                context,
-                                type: EntryType.expense,
-                                entryToEdit: e,
-                              ),
-                              borderRadius: BorderRadius.circular(6),
-                              child: Container(
-                                padding: const EdgeInsets.all(4),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).dividerColor.withValues(alpha: 0.08),
-                                  borderRadius: BorderRadius.circular(6),
+                              const PopupMenuItem(
+                                value: 'edit',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.edit_outlined, size: 18),
+                                    SizedBox(width: 10),
+                                    Text('Edit Expense'),
+                                  ],
                                 ),
-                                child: const Icon(Icons.edit_outlined, size: 14),
                               ),
-                            ),
-                            const SizedBox(width: 4),
-                            // DELETE BUTTON
-                            InkWell(
-                              onTap: () => _confirmDeleteEntry(context, e),
-                              borderRadius: BorderRadius.circular(6),
-                              child: Container(
-                                padding: const EdgeInsets.all(4),
-                                decoration: BoxDecoration(
-                                  color: Colors.red.withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(6),
+                              const PopupMenuItem(
+                                value: 'delete',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
+                                    SizedBox(width: 10),
+                                    Text('Delete', style: TextStyle(color: Colors.redAccent)),
+                                  ],
                                 ),
-                                child: const Icon(Icons.delete_outline, size: 14, color: Colors.redAccent),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -1840,7 +1827,7 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
                       child: Text('Amount (₹)', textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                     ),
                   ),
-                  const SizedBox(width: 82, child: Text('Action', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+                  const SizedBox(width: 54, child: Center(child: Text('More', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)))),
                 ],
               ),
             ),
@@ -2094,84 +2081,69 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
                         ),
                       ),
                       SizedBox(
-                        width: 82,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: isPartyCollection
-                              ? [
-                                  Tooltip(
-                                    message: 'Auto-calculated from party receipts',
-                                    child: Container(
-                                      padding: const EdgeInsets.all(4),
-                                      decoration: BoxDecoration(
-                                        color: greenColor.withValues(alpha: 0.1),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: const Icon(Icons.check_circle_outline, size: 14, color: greenColor),
+                        width: 54,
+                        child: Center(
+                          child: isPartyCollection
+                              ? Tooltip(
+                                  message: 'Auto-calculated from party receipts',
+                                  child: Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: BoxDecoration(
+                                      color: greenColor.withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(6),
                                     ),
+                                    child: const Icon(Icons.check_circle_outline, size: 16, color: greenColor),
                                   ),
-                                ]
-                              : [
-                                  // NOTE 📝 BUTTON
-                                  InkWell(
-                                    onTap: () => _openNoteDialog(context, e),
-                                    borderRadius: BorderRadius.circular(6),
-                                    child: Tooltip(
-                                      message: e.notes.trim().isNotEmpty ? 'View Note:\n${e.notes}' : 'Add Note 📝',
-                                      child: Container(
-                                        padding: const EdgeInsets.all(4),
-                                        decoration: BoxDecoration(
-                                          color: e.notes.trim().isNotEmpty
-                                              ? Colors.amber.withValues(alpha: 0.18)
-                                              : Theme.of(context).dividerColor.withValues(alpha: 0.08),
-                                          borderRadius: BorderRadius.circular(6),
-                                          border: e.notes.trim().isNotEmpty
-                                              ? Border.all(color: Colors.amber.withValues(alpha: 0.6), width: 1)
-                                              : null,
-                                        ),
-                                        child: Icon(
-                                          e.notes.trim().isNotEmpty ? Icons.note_alt : Icons.note_alt_outlined,
-                                          size: 14,
-                                          color: e.notes.trim().isNotEmpty
-                                              ? Colors.amber.shade700
-                                              : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
-                                        ),
+                                )
+                              : PopupMenuButton<String>(
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                  icon: const Icon(Icons.more_vert, size: 18),
+                                  tooltip: 'More Actions',
+                                  onSelected: (val) {
+                                    if (val == 'note') _openNoteDialog(context, e);
+                                    if (val == 'edit') {
+                                      _openAddEditEntryDialog(context, type: EntryType.income, entryToEdit: e);
+                                    }
+                                    if (val == 'delete') _confirmDeleteEntry(context, e);
+                                  },
+                                  itemBuilder: (_) => [
+                                    PopupMenuItem(
+                                      value: 'note',
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            e.notes.trim().isNotEmpty ? Icons.note_alt : Icons.note_alt_outlined,
+                                            size: 18,
+                                            color: Colors.amber.shade700,
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Text(e.notes.trim().isNotEmpty ? 'View / Edit Note' : 'Add Note'),
+                                        ],
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  // EDIT BUTTON
-                                  InkWell(
-                                    onTap: () => _openAddEditEntryDialog(
-                                      context,
-                                      type: EntryType.income,
-                                      entryToEdit: e,
-                                    ),
-                                    borderRadius: BorderRadius.circular(6),
-                                    child: Container(
-                                      padding: const EdgeInsets.all(4),
-                                      decoration: BoxDecoration(
-                                        color: Theme.of(context).dividerColor.withValues(alpha: 0.08),
-                                        borderRadius: BorderRadius.circular(6),
+                                    const PopupMenuItem(
+                                      value: 'edit',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.edit_outlined, size: 18),
+                                          SizedBox(width: 10),
+                                          Text('Edit Income'),
+                                        ],
                                       ),
-                                      child: const Icon(Icons.edit_outlined, size: 14),
                                     ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  // DELETE BUTTON
-                                  InkWell(
-                                    onTap: () => _confirmDeleteEntry(context, e),
-                                    borderRadius: BorderRadius.circular(6),
-                                    child: Container(
-                                      padding: const EdgeInsets.all(4),
-                                      decoration: BoxDecoration(
-                                        color: Colors.red.withValues(alpha: 0.1),
-                                        borderRadius: BorderRadius.circular(6),
+                                    const PopupMenuItem(
+                                      value: 'delete',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
+                                          SizedBox(width: 10),
+                                          Text('Delete', style: TextStyle(color: Colors.redAccent)),
+                                        ],
                                       ),
-                                      child: const Icon(Icons.delete_outline, size: 14, color: Colors.redAccent),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                         ),
                       ),
                     ],

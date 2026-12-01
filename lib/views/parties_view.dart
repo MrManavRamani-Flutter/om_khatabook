@@ -587,10 +587,10 @@ class _PartiesViewState extends State<PartiesView> {
                   ),
                 ),
                 SizedBox(
-                  width: 85,
+                  width: 54,
                   child: Center(
                     child: Text(
-                      'ACTIONS',
+                      'MORE',
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey),
                     ),
                   ),
@@ -771,41 +771,61 @@ class _PartiesViewState extends State<PartiesView> {
                             ),
                           ),
                         ),
-                        // ACTIONS
+                        // ACTIONS (MORE MENU)
                         SizedBox(
-                          width: 85,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              _buildActionIcon(
-                                icon: Icons.visibility_outlined,
-                                tooltip: 'Open Party Ledger',
-                                color: Theme.of(context).textTheme.bodySmall?.color,
-                                onTap: () {
+                          width: 54,
+                          child: Center(
+                            child: PopupMenuButton<String>(
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                              icon: const Icon(Icons.more_vert, size: 18),
+                              tooltip: 'More Actions',
+                              onSelected: (val) {
+                                if (val == 'view') {
                                   Navigator.of(context).push(
                                     MaterialPageRoute(
                                       builder: (_) => PartyLedgerDetailView(partyId: party.id),
                                     ),
                                   );
-                                },
-                              ),
-                              if (context.watch<AuthProvider>().canManageParties) ...[
-                                const SizedBox(width: 2),
-                                _buildActionIcon(
-                                  icon: Icons.edit_outlined,
-                                  tooltip: 'Edit Party Details',
-                                  color: AppColors.primary,
-                                  onTap: () => _openEditParty(context, party),
+                                }
+                                if (val == 'edit') _openEditParty(context, party);
+                                if (val == 'delete') _confirmDelete(context, party);
+                              },
+                              itemBuilder: (ctx) => [
+                                const PopupMenuItem(
+                                  value: 'view',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.visibility_outlined, size: 18),
+                                      SizedBox(width: 10),
+                                      Text('Open Party Ledger'),
+                                    ],
+                                  ),
                                 ),
-                                const SizedBox(width: 2),
-                                _buildActionIcon(
-                                  icon: Icons.delete_outline,
-                                  tooltip: 'Move to Bin',
-                                  color: AppColors.warningText,
-                                  onTap: () => _confirmDelete(context, party),
-                                ),
+                                if (ctx.read<AuthProvider>().canManageParties) ...[
+                                  PopupMenuItem(
+                                    value: 'edit',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.edit_outlined, size: 18, color: AppColors.primary),
+                                        const SizedBox(width: 10),
+                                        const Text('Edit Party Details'),
+                                      ],
+                                    ),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'delete',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.delete_outline, size: 18, color: AppColors.warningText),
+                                        SizedBox(width: 10),
+                                        Text('Move to Recycle Bin', style: TextStyle(color: AppColors.warningText)),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
                         ),
                       ],

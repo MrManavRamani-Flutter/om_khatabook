@@ -1753,7 +1753,7 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                   ),
                 ),
                 SizedBox(
-                  width: 75,
+                  width: 84,
                   child: InkWell(
                     onTap: () {
                       setState(() {
@@ -1769,12 +1769,15 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          'CHALLAN #',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.bold,
-                            color: _sortField == ChallanSortField.challanNo ? AppColors.primary : const Color(0xFF64748B),
+                        Flexible(
+                          child: Text(
+                            'CHALLAN #',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.bold,
+                              color: _sortField == ChallanSortField.challanNo ? AppColors.primary : const Color(0xFF737373),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 2),
@@ -1783,7 +1786,7 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                               ? (_sortAscending ? Icons.arrow_upward : Icons.arrow_downward)
                               : Icons.unfold_more,
                           size: 13,
-                          color: _sortField == ChallanSortField.challanNo ? AppColors.primary : const Color(0xFF64748B).withValues(alpha: 0.5),
+                          color: _sortField == ChallanSortField.challanNo ? AppColors.primary : const Color(0xFF737373).withValues(alpha: 0.5),
                         ),
                       ],
                     ),
@@ -1797,8 +1800,8 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                 const Expanded(flex: 2, child: Align(alignment: Alignment.centerRight, child: Text('FINAL AMT', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B))))),
                 const Expanded(flex: 2, child: Align(alignment: Alignment.centerRight, child: Text('PAID / RECVD', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B))))),
                 const Expanded(flex: 2, child: Align(alignment: Alignment.centerRight, child: Text('BALANCE DUE', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B))))),
-                const SizedBox(width: 80, child: Center(child: Text('STATUS', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B))))),
-                const SizedBox(width: 88, child: Center(child: Text('ACTIONS', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B))))),
+                const SizedBox(width: 80, child: Center(child: Text('STATUS', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF737373))))),
+                const SizedBox(width: 54, child: Center(child: Text('MORE', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF737373))))),
               ],
             ),
           ),
@@ -1821,16 +1824,9 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
               final isBounced = !isCash && item.chequeDetails?.status == ChequeStatus.bounced;
               final hasWarning = isUnpaidCash || isBounced;
 
-              Color rowBg;
-              if (hasWarning) {
-                rowBg = provider.getEffectiveWarningBgColor(isDark);
-              } else if (isPartialCash) {
-                rowBg = provider.getEffectivePartialBgColor(isDark);
-              } else {
-                rowBg = index.isEven
-                    ? Theme.of(context).cardColor
-                    : (isDark ? const Color(0xFF1A1A1A) : const Color(0xFFFAFAFA));
-              }
+              final Color rowBg = index.isEven
+                  ? (isDark ? const Color(0xFF121212) : Colors.white)
+                  : (isDark ? const Color(0xFF1A1A1A) : const Color(0xFFFAFAFA));
 
               final dueAmt = isCash ? item.remainingAmount : (item.chequeDetails?.status != ChequeStatus.cleared ? item.finalAmount : 0.0);
 
@@ -1864,7 +1860,7 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                         ),
                         // CHALLAN NO
                         SizedBox(
-                          width: 75,
+                          width: 84,
                           child: Text(
                             item.challanNo,
                             style: TextStyle(
@@ -2043,45 +2039,67 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                             child: _buildStatusBadge(item, compact: true),
                           ),
                         ),
-                        // ACTIONS
+                        // ACTIONS (MORE MENU)
                         SizedBox(
-                          width: 88,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              if (context.watch<AuthProvider>().canPrintInvoice)
-                                _buildActionIcon(
-                                  icon: Icons.receipt_long_outlined,
-                                  tooltip: 'Print Tax Invoice (A4/A5)',
-                                  color: AppColors.primary,
-                                  onTap: () => _openInvoiceDialog(context, item),
+                          width: 54,
+                          child: Center(
+                            child: PopupMenuButton<String>(
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                              icon: const Icon(Icons.more_vert, size: 18),
+                              tooltip: 'More Actions',
+                              onSelected: (val) {
+                                if (val == 'print') _openInvoiceDialog(context, item);
+                                if (val == 'view') _openViewChallan(context, item);
+                                if (val == 'edit') _openEditChallan(context, item);
+                                if (val == 'delete') _confirmDeleteChallan(context, item);
+                              },
+                              itemBuilder: (ctx) => [
+                                if (ctx.read<AuthProvider>().canPrintInvoice)
+                                  PopupMenuItem(
+                                    value: 'print',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.receipt_long_outlined, size: 18, color: AppColors.primary),
+                                        const SizedBox(width: 10),
+                                        const Text('Print Tax Invoice (A4/A5)'),
+                                      ],
+                                    ),
+                                  ),
+                                const PopupMenuItem(
+                                  value: 'view',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.visibility_outlined, size: 18),
+                                      SizedBox(width: 10),
+                                      Text('View Full Details'),
+                                    ],
+                                  ),
                                 ),
-                              const SizedBox(width: 2),
-                              _buildActionIcon(
-                                icon: Icons.visibility_outlined,
-                                tooltip: 'View Full Details',
-                                color: Theme.of(context).textTheme.bodySmall?.color,
-                                onTap: () => _openViewChallan(context, item),
-                              ),
-                              if (context.watch<AuthProvider>().canEditChallan) ...[
-                                const SizedBox(width: 2),
-                                _buildActionIcon(
-                                  icon: Icons.edit_outlined,
-                                  tooltip: 'Edit Entry',
-                                  color: AppColors.primary,
-                                  onTap: () => _openEditChallan(context, item),
-                                ),
+                                if (ctx.read<AuthProvider>().canEditChallan)
+                                  PopupMenuItem(
+                                    value: 'edit',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.edit_outlined, size: 18, color: AppColors.primary),
+                                        const SizedBox(width: 10),
+                                        const Text('Edit Entry'),
+                                      ],
+                                    ),
+                                  ),
+                                if (ctx.read<AuthProvider>().canDelete)
+                                  const PopupMenuItem(
+                                    value: 'delete',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.delete_outline, size: 18, color: AppColors.warningText),
+                                        SizedBox(width: 10),
+                                        Text('Move to Recycle Bin', style: TextStyle(color: AppColors.warningText)),
+                                      ],
+                                    ),
+                                  ),
                               ],
-                              if (context.watch<AuthProvider>().canDelete) ...[
-                                const SizedBox(width: 2),
-                                _buildActionIcon(
-                                  icon: Icons.delete_outline,
-                                  tooltip: 'Move to Bin',
-                                  color: AppColors.warningText,
-                                  onTap: () => _confirmDeleteChallan(context, item),
-                                ),
-                              ],
-                            ],
+                            ),
                           ),
                         ),
                       ],
@@ -2107,7 +2125,7 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
             child: Row(
               children: [
                 SizedBox(
-                  width: 173,
+                  width: 182,
                   child: Text(
                     'TOTAL (${entries.length} Entries)',
                     style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
