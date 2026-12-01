@@ -622,19 +622,11 @@ class _PartiesViewState extends State<PartiesView> {
                         : (c.chequeDetails?.status != ChequeStatus.cleared ? c.finalAmount : 0.0)),
               );
 
-              final hasDue = totalDue > 0;
               final isAlternate = index % 2 == 1;
 
-              Color rowBg;
-              if (hasDue) {
-                rowBg = isDark ? const Color(0xFF2A1705) : const Color(0xFFFFFBEB);
-              } else if (isAlternate) {
-                rowBg = isDark
-                    ? Colors.white.withValues(alpha: 0.02)
-                    : const Color(0xFFFAFAFA);
-              } else {
-                rowBg = Colors.transparent;
-              }
+              final Color rowBg = isAlternate
+                  ? (isDark ? const Color(0xFF1A1A1A) : const Color(0xFFFAFAFA))
+                  : (isDark ? const Color(0xFF121212) : Colors.white);
 
               return Material(
                 color: rowBg,
