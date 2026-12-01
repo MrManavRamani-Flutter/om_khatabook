@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/challan_entry.dart';
 import '../models/party.dart';
@@ -471,8 +472,13 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 600;
 
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.enter): _saveEntry,
+        const SingleActivator(LogicalKeyboardKey.numpadEnter): _saveEntry,
+      },
+      child: Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -1700,6 +1706,10 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                         TextFormField(
                           controller: _notesController,
                           maxLines: 2,
+                          minLines: 1,
+                          keyboardType: TextInputType.text,
+                          textInputAction: TextInputAction.done,
+                          onFieldSubmitted: (_) => _saveEntry(),
                           inputFormatters: [DynamicCaseTextInputFormatter(casingStyle)],
                           textCapitalization: casingStyle == TextCasingStyle.uppercase
                               ? TextCapitalization.characters
@@ -1743,6 +1753,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
             ),
           ),
         ),
+      ),
       ),
     );
   }
