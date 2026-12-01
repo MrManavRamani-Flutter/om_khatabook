@@ -40,6 +40,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+          cache: 'gradle'
 
       - name: Set up Flutter Environment
         uses: subosito/flutter-action@v2
@@ -54,10 +55,36 @@ jobs:
         run: flutter test
 
       - name: Build Android Release APK
-        run: flutter build apk --release --android-skip-build-dependency-validation
+        env:
+          GRADLE_OPTS: "-Dorg.gradle.internal.http.connectionTimeout=120000 -Dorg.gradle.internal.http.socketTimeout=120000"
+        run: |
+          for attempt in 1 2 3; do
+            echo "Attempt $attempt/3: Building Android Release APK..."
+            if flutter build apk --release --android-skip-build-dependency-validation; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "APK build failed (e.g., Gradle/Maven 429 rate limit). Retrying in 20s..."
+              sleep 20
+            fi
+          done
+          exit 1
 
       - name: Build Android Release AppBundle (AAB)
-        run: flutter build appbundle --release --android-skip-build-dependency-validation
+        env:
+          GRADLE_OPTS: "-Dorg.gradle.internal.http.connectionTimeout=120000 -Dorg.gradle.internal.http.socketTimeout=120000"
+        run: |
+          for attempt in 1 2 3; do
+            echo "Attempt $attempt/3: Building Android Release AppBundle..."
+            if flutter build appbundle --release --android-skip-build-dependency-validation; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "AAB build failed (e.g., Gradle/Maven 429 rate limit). Retrying in 20s..."
+              sleep 20
+            fi
+          done
+          exit 1
 
       - name: Stage Android Install Files
         run: |
