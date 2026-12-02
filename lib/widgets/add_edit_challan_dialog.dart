@@ -1,10 +1,16 @@
+import 'dart:io' show Platform;
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../models/challan_entry.dart';
 import '../models/party.dart';
 import '../providers/challan_provider.dart';
+import '../services/challan_ocr_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/challan_text_parser.dart';
 import '../utils/formatters.dart';
 import 'add_edit_party_dialog.dart';
 import 'password_confirmation_dialog.dart';
@@ -52,6 +58,8 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   PaymentOption _paymentOption = PaymentOption.cash;
   CashPaymentMode _cashPaymentMode = CashPaymentMode.unpaid;
   DateTime? _paymentDueDate;
+  bool _isScanning = false;
+  String? _lastScannedRawText;
 
   String? get _activePrefix {
     final current = _gstBillNoController.text.trim().toUpperCase();
@@ -268,6 +276,194 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     }
     _recalculateGst();
     setState(() {});
+  }
+
+  Future<void> _onScanChallanPressed() async {
+    if (kIsWeb || !ChallanOcrService.isSupported) return;
+
+    if (Platform.isAndroid || Platform.isIOS) {
+      final source = await showModalBottomSheet<ImageSource>(
+        context: context,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        ),
+        builder: (ctx) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  child: Text(
+                    'Scan Challan or Bill Photo',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.camera_alt_outlined),
+                  title: const Text('Take Photo (Camera)'),
+                  onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.photo_library_outlined),
+                  title: const Text('Choose from Gallery'),
+                  onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      if (source == null || !mounted) return;
+      final picked = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 95,
+      );
+      if (picked != null && mounted) {
+        await _scanImagePath(picked.path);
+      }
+      return;
+    }
+
+    // Desktop (macOS): pick image file directly
+    final result = await FilePicker.pickFiles(
+      type: FileType.image,
+      dialogTitle: 'Select Challan or Bill Image',
+    );
+    final path = (result != null && result.isNotEmpty) ? result.first.path : null;
+    if (path != null && mounted) {
+      await _scanImagePath(path);
+    }
+  }
+
+  Future<void> _scanImagePath(String imagePath) async {
+    setState(() => _isScanning = true);
+    try {
+      final provider = context.read<ChallanProvider>();
+      final parsed = await ChallanOcrService.scanAndParse(
+        imagePath,
+        parties: provider.parties,
+      );
+      if (!mounted) return;
+      _applyParsedChallan(parsed);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not read image: $e'),
+          backgroundColor: AppColors.expenseRed,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isScanning = false);
+    }
+  }
+
+  void _applyParsedChallan(ParsedChallanData parsed) {
+    final provider = context.read<ChallanProvider>();
+    final casingStyle = provider.textCasingStyle;
+    _lastScannedRawText = parsed.rawText;
+
+    setState(() {
+      if (parsed.date != null) {
+        _selectedDate = parsed.date!;
+      }
+      if (parsed.challanNo != null && parsed.challanNo!.isNotEmpty) {
+        _challanNoController.text = parsed.challanNo!;
+      }
+      if (parsed.designNo != null && parsed.designNo!.isNotEmpty) {
+        _designNoController.text = parsed.designNo!;
+      }
+      if (parsed.matchedParty != null) {
+        _selectedParty = parsed.matchedParty;
+        final formatted = casingStyle.apply(parsed.matchedParty!.name);
+        _partySearchController.text = formatted;
+        _partyTextEditingController?.text = formatted;
+      } else if (parsed.partyName != null && parsed.partyName!.isNotEmpty) {
+        _selectedParty = null;
+        final formatted = casingStyle.apply(parsed.partyName!);
+        _partySearchController.text = formatted;
+        _partyTextEditingController?.text = formatted;
+      }
+      if (parsed.challanAmount != null && parsed.challanAmount! > 0) {
+        final amt = parsed.challanAmount!;
+        final amtText = amt % 1 == 0 ? amt.toStringAsFixed(0) : amt.toStringAsFixed(2);
+        _challanAmountController.text = amtText;
+        _onChallanAmountChanged(amtText);
+      }
+      if (parsed.hasGst) {
+        _hasGst = true;
+        if (parsed.gstBillNo != null && parsed.gstBillNo!.isNotEmpty) {
+          _gstBillNoController.text = parsed.gstBillNo!;
+          _gstBillTextController?.text = parsed.gstBillNo!;
+        }
+        if (parsed.gstPercentage != null && parsed.gstPercentage! > 0) {
+          final pct = parsed.gstPercentage!;
+          _gstPercentageController.text = pct % 1 == 0
+              ? pct.toStringAsFixed(0)
+              : pct.toStringAsFixed(2);
+        }
+        if (parsed.gstAmount != null && parsed.gstAmount! > 0) {
+          final gst = parsed.gstAmount!;
+          _gstAmountController.text = gst % 1 == 0
+              ? gst.toStringAsFixed(0)
+              : gst.toStringAsFixed(2);
+        } else {
+          _recalculateGst();
+        }
+      }
+    });
+
+    final summaryParts = <String>[];
+    if (parsed.challanNo != null) summaryParts.add('No: ${parsed.challanNo}');
+    if (parsed.date != null) summaryParts.add(Formatters.date(parsed.date!));
+    if (parsed.partyName != null) summaryParts.add(parsed.partyName!);
+    if (parsed.challanAmount != null) {
+      summaryParts.add('₹${parsed.challanAmount!.toStringAsFixed(0)}');
+    }
+
+    final message = summaryParts.isEmpty
+        ? 'Text scanned, please review fields manually.'
+        : 'Scanned (${summaryParts.join(' • ')}) — Please verify & Save';
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 5),
+        action: (_lastScannedRawText != null && _lastScannedRawText!.trim().isNotEmpty)
+            ? SnackBarAction(
+                label: 'Raw Text',
+                onPressed: _showRawOcrTextDialog,
+              )
+            : null,
+      ),
+    );
+  }
+
+  void _showRawOcrTextDialog() {
+    if (_lastScannedRawText == null || !mounted) return;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Scanned Raw Text'),
+        content: SizedBox(
+          width: 460,
+          child: SingleChildScrollView(
+            child: SelectableText(
+              _lastScannedRawText!,
+              style: const TextStyle(fontSize: 13, fontFamily: 'monospace'),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _openQuickAddParty() async {
@@ -494,15 +690,37 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
               children: [
                 // HEADER
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      isEdit ? 'Edit Challan & Bill Entry' : 'New Challan & Bill Entry',
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
+                    Expanded(
+                      child: Text(
+                        isEdit ? 'Edit Challan & Bill Entry' : 'New Challan & Bill Entry',
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    if (ChallanOcrService.isSupported) ...[
+                      OutlinedButton.icon(
+                        onPressed: _isScanning ? null : _onScanChallanPressed,
+                        icon: _isScanning
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.document_scanner_outlined, size: 18),
+                        label: Text(_isScanning ? 'Scanning...' : (isMobile ? 'Scan' : 'Scan Bill')),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          side: BorderSide(color: AppColors.primary.withValues(alpha: 0.5)),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
                     IconButton(
                       icon: const Icon(Icons.close),
                       onPressed: () => Navigator.of(context).pop(),
