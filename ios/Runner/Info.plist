@@ -13,9 +13,7 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>OM Khatabook requires photo library access to select company logos, profile images, and challan/bill photos.</string>
-	<key>NSCameraUsageDescription</key>
-	<string>OM Khatabook requires camera access to scan challan and bill photos for auto-filling entries.</string>
+	<string>OM Khatabook requires photo library access to select company logos and profile images.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
