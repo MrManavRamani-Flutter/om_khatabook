@@ -14,6 +14,7 @@ import '../utils/challan_text_parser.dart';
 import '../utils/formatters.dart';
 import 'add_edit_party_dialog.dart';
 import 'password_confirmation_dialog.dart';
+import 'scanned_challan_review_dialog.dart';
 
 enum CashPaymentMode {
   fullyPaid('Fully Paid'),
@@ -346,7 +347,22 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         parties: provider.parties,
       );
       if (!mounted) return;
-      _applyParsedChallan(parsed);
+      setState(() => _isScanning = false);
+
+      final review = await showDialog<ScannedChallanReviewResult>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => ScannedChallanReviewDialog(
+          initialData: parsed,
+          parties: provider.parties,
+        ),
+      );
+      if (!mounted || review == null) return;
+
+      _applyParsedChallan(review.verifiedData);
+      if (review.action == ScannedReviewAction.saveDirectly) {
+        await _saveEntry();
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -485,6 +501,43 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     }
   }
 
+  Future<String?> _promptNewPartyConfirmation(String partyName) {
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.person_add_alt_1_outlined, color: Colors.orange),
+            SizedBox(width: 8),
+            Expanded(child: Text('New Party / Supplier')),
+          ],
+        ),
+        content: Text(
+          '"$partyName" is not in your Parties Directory yet.\n\n'
+          'Do you want to add this new party and continue saving the challan, or edit its details (Phone, Address, GSTIN) first?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(null),
+            child: const Text('Cancel'),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.of(ctx).pop('edit'),
+            child: const Text('Edit & Add Party'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop('quick_add'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Add Party & Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _saveEntry() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -502,21 +555,37 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     final provider = context.read<ChallanProvider>();
     final formattedPartyName = provider.formatCasedText(partyName);
 
-    // Validate party exists in registered parties (Prevent invalid/unregistered party saving)
-    final matchingParty = provider.parties.cast<Party?>().firstWhere(
+    // Validate party exists in registered parties; if new, ask confirmation to add/edit first.
+    Party? matchingParty = provider.parties.cast<Party?>().firstWhere(
       (p) =>
           p?.name.trim().toLowerCase() == partyName.toLowerCase() ||
           p?.name.trim().toLowerCase() == formattedPartyName.toLowerCase(),
       orElse: () => null,
     );
     if (matchingParty == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Invalid party name. Please select an existing party or click "+" to add new party.'),
-          backgroundColor: AppColors.warningText,
-        ),
-      );
-      return;
+      final newPartyChoice = await _promptNewPartyConfirmation(formattedPartyName);
+      if (!mounted || newPartyChoice == null) return;
+
+      if (newPartyChoice == 'edit') {
+        final created = await showDialog<Party>(
+          context: context,
+          builder: (_) => AddEditPartyDialog(initialName: formattedPartyName),
+        );
+        if (!mounted || created == null) return;
+        matchingParty = created;
+      } else if (newPartyChoice == 'quick_add') {
+        matchingParty = await provider.addParty(name: formattedPartyName);
+        if (!mounted) return;
+      } else {
+        return;
+      }
+
+      final cased = provider.formatCasedText(matchingParty.name);
+      setState(() {
+        _selectedParty = matchingParty;
+        _partySearchController.text = cased;
+        _partyTextEditingController?.text = cased;
+      });
     }
     _selectedParty = matchingParty;
 

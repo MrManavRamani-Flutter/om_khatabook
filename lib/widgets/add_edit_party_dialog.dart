@@ -8,8 +8,9 @@ import 'password_confirmation_dialog.dart';
 
 class AddEditPartyDialog extends StatefulWidget {
   final Party? partyToEdit;
+  final String? initialName;
 
-  const AddEditPartyDialog({super.key, this.partyToEdit});
+  const AddEditPartyDialog({super.key, this.partyToEdit, this.initialName});
 
   @override
   State<AddEditPartyDialog> createState() => _AddEditPartyDialogState();
@@ -31,6 +32,8 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
       _phoneController.text = p.phone;
       _addressController.text = p.address;
       _gstController.text = p.gstNumber;
+    } else if (widget.initialName != null && widget.initialName!.trim().isNotEmpty) {
+      _nameController.text = widget.initialName!.trim();
     }
   }
 
