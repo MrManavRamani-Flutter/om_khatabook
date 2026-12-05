@@ -1260,9 +1260,9 @@ class ExportService {
             crossAxisAlignment: pw.CrossAxisAlignment.end,
             children: [
               pw.Text(
-                'Filter: $filterSummary',
+                'Filter: ${_pdfSafe(filterSummary)}',
                 style:
-                    pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
+                    pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold),
               ),
               pw.Text(
                 'Date: ${Formatters.date(DateTime.now())}',
@@ -1274,6 +1274,15 @@ class ExportService {
         ],
       ),
     );
+  }
+
+  static String _pdfSafe(String text) {
+    return text
+        .replaceAll('•', '|')
+        .replaceAll('—', '-')
+        .replaceAll('–', '-')
+        .replaceAll('₹', 'Rs. ')
+        .replaceAll(RegExp(r'[^\x20-\x7E\n]'), '');
   }
 
   static pw.Widget _buildPdfFooter(pw.Context context) {
@@ -1288,7 +1297,7 @@ class ExportService {
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
           pw.Text(
-            'OM Mavtar Group Khata Book • Confidential Business Statement',
+            'OM Mavtar Group Khata Book | Confidential Business Statement',
             style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600),
           ),
           pw.Text(
@@ -1420,71 +1429,162 @@ class ExportService {
       'Discount',
       'Final Amt',
       'GST Bill & Amt',
-      'Payment Mode',
+      'Mode',
       'Status / Details',
     ];
 
-    final data = entries.map((c) {
-      final isCash = c.paymentOption == PaymentOption.cash;
+    pw.Widget cellText(
+      String text, {
+      pw.TextAlign align = pw.TextAlign.left,
+      PdfColor? color,
+      bool bold = false,
+    }) {
+      return pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+        child: pw.Text(
+          _pdfSafe(text),
+          textAlign: align,
+          style: pw.TextStyle(
+            fontSize: 8,
+            fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+            color: color ?? PdfColors.grey900,
+          ),
+        ),
+      );
+    }
 
-      String details = '';
+    pw.Widget statusCell(ChallanEntry c) {
+      final isCash = c.paymentOption == PaymentOption.cash;
+      String badgeText;
+      String subText = '';
+      PdfColor textColor;
+      PdfColor bgColor;
+
       if (!isCash && c.chequeDetails != null) {
-        details =
-            'Chk #${c.chequeDetails!.chequeNo} (${c.chequeDetails!.bankName}) - ${c.chequeDetails!.status.label}';
+        final st = c.chequeDetails!.status;
+        badgeText = st.label.toUpperCase();
+        subText = 'Chk #${c.chequeDetails!.chequeNo} (${c.chequeDetails!.bankName})';
+        if (st == ChequeStatus.cleared) {
+          textColor = PdfColors.green800;
+          bgColor = PdfColors.green50;
+        } else if (st == ChequeStatus.bounced) {
+          textColor = PdfColors.red800;
+          bgColor = PdfColors.red50;
+        } else {
+          textColor = PdfColors.amber900;
+          bgColor = PdfColors.amber50;
+        }
       } else if (c.isPartiallyPaid) {
-        details =
-            'PARTIAL: Paid ${Formatters.currencyPdf(c.paidAmount)}, Due ${Formatters.currencyPdf(c.remainingAmount)}';
+        badgeText = 'PARTIAL';
+        subText = 'Paid ${Formatters.currencyPdf(c.paidAmount)} | Due ${Formatters.currencyPdf(c.remainingAmount)}';
+        textColor = PdfColors.amber900;
+        bgColor = PdfColors.amber50;
       } else if (c.isCashPaid) {
-        details = 'PAID IN FULL';
+        badgeText = 'PAID';
+        textColor = PdfColors.green800;
+        bgColor = PdfColors.green50;
       } else {
-        details =
-            'WARNING: UNPAID (Due ${Formatters.currencyPdf(c.finalAmount)})';
+        badgeText = 'UNPAID';
+        subText = 'Due ${Formatters.currencyPdf(c.finalAmount)}';
+        textColor = PdfColors.red800;
+        bgColor = PdfColors.red50;
       }
 
-      return [
-        Formatters.shortDate(c.date),
-        c.challanNo,
-        c.partyName,
-        Formatters.currencyPdf(c.challanAmount),
-        c.discountAmount > 0 ? Formatters.currencyPdf(c.discountAmount) : '-',
-        Formatters.currencyPdf(c.finalAmount),
-        c.gstBillNo.isNotEmpty
-            ? '${c.gstBillNo}\n${Formatters.currencyPdf(c.gstAmount)}'
-            : '-',
-        c.paymentOption.label,
-        details,
-      ];
-    }).toList();
+      return pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Container(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+              decoration: pw.BoxDecoration(
+                color: bgColor,
+                borderRadius: pw.BorderRadius.circular(3),
+                border: pw.Border.all(color: textColor, width: 0.5),
+              ),
+              child: pw.Text(
+                badgeText,
+                style: pw.TextStyle(
+                  fontSize: 7,
+                  fontWeight: pw.FontWeight.bold,
+                  color: textColor,
+                ),
+              ),
+            ),
+            if (subText.isNotEmpty) ...[
+              pw.SizedBox(height: 2),
+              pw.Text(
+                _pdfSafe(subText),
+                style: pw.TextStyle(fontSize: 7.2, color: textColor),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
 
-    return pw.TableHelper.fromTextArray(
-      headers: headers,
-      data: data,
+    return pw.Table(
       border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
-      headerStyle: pw.TextStyle(
-        fontSize: 9,
-        fontWeight: pw.FontWeight.bold,
-        color: PdfColors.white,
-      ),
-      headerDecoration: const pw.BoxDecoration(
-        color: PdfColors.teal800,
-      ),
-      cellStyle: const pw.TextStyle(fontSize: 8.2),
-      cellHeight: 24,
       columnWidths: {
-        0: const pw.FixedColumnWidth(58),
-        1: const pw.FixedColumnWidth(48),
+        0: const pw.FixedColumnWidth(56),
+        1: const pw.FixedColumnWidth(46),
+        2: const pw.FlexColumnWidth(2.2),
+        3: const pw.FixedColumnWidth(68),
+        4: const pw.FixedColumnWidth(58),
+        5: const pw.FixedColumnWidth(72),
+        6: const pw.FixedColumnWidth(70),
+        7: const pw.FixedColumnWidth(40),
+        8: const pw.FlexColumnWidth(1.9),
       },
-      cellAlignments: {
-        0: pw.Alignment.centerLeft,
-        1: pw.Alignment.centerLeft,
-        2: pw.Alignment.centerLeft,
-        3: pw.Alignment.centerRight,
-        4: pw.Alignment.centerRight,
-        5: pw.Alignment.centerRight,
-        6: pw.Alignment.centerLeft,
-        7: pw.Alignment.center,
-        8: pw.Alignment.centerLeft,
-      },
+      children: [
+        pw.TableRow(
+          repeat: true,
+          decoration: const pw.BoxDecoration(color: PdfColors.teal800),
+          children: List.generate(headers.length, (i) {
+            final isRight = i == 3 || i == 4 || i == 5;
+            final isCenter = i == 7;
+            return pw.Padding(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 6),
+              child: pw.Text(
+                headers[i],
+                textAlign: isRight
+                    ? pw.TextAlign.right
+                    : (isCenter ? pw.TextAlign.center : pw.TextAlign.left),
+                style: pw.TextStyle(
+                  fontSize: 8.5,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.white,
+                ),
+              ),
+            );
+          }),
+        ),
+        ...List.generate(entries.length, (idx) {
+          final c = entries[idx];
+          final bg = idx.isEven ? PdfColors.white : PdfColors.grey50;
+          return pw.TableRow(
+            decoration: pw.BoxDecoration(color: bg),
+            children: [
+              cellText(Formatters.shortDate(c.date)),
+              cellText(c.challanNo, bold: true),
+              cellText(c.partyName),
+              cellText(Formatters.currencyPdf(c.challanAmount), align: pw.TextAlign.right),
+              cellText(
+                c.discountAmount > 0 ? Formatters.currencyPdf(c.discountAmount) : '-',
+                align: pw.TextAlign.right,
+              ),
+              cellText(Formatters.currencyPdf(c.finalAmount), align: pw.TextAlign.right, bold: true),
+              cellText(
+                c.gstBillNo.isNotEmpty
+                    ? '${c.gstBillNo}\n${Formatters.currencyPdf(c.gstAmount)}'
+                    : '-',
+              ),
+              cellText(c.paymentOption.label, align: pw.TextAlign.center),
+              statusCell(c),
+            ],
+          );
+        }),
+      ],
     );
   }
 
