@@ -5,7 +5,9 @@ import '../models/challan_entry.dart';
 import '../models/party.dart';
 import '../providers/auth_provider.dart';
 import '../providers/challan_provider.dart';
+import '../services/export_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/formatters.dart';
 import '../widgets/password_confirmation_dialog.dart';
 
 class RecycleBinView extends StatefulWidget {
@@ -20,6 +22,39 @@ class _RecycleBinViewState extends State<RecycleBinView> {
       NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 2);
   final DateFormat _dateFormat = DateFormat('dd MMM yyyy');
   final DateFormat _dateTimeFormat = DateFormat('dd MMM yyyy, hh:mm a');
+
+  Future<void> _shareRecycleBinPdf(BuildContext context) async {
+    final provider = context.read<ChallanProvider>();
+    final rows = <List<String>>[];
+    int idx = 1;
+    for (final c in provider.deletedChallans) {
+      rows.add([
+        '${idx++}',
+        'Challan',
+        '#${c.challanNo} - ${c.partyName}',
+        'Rs. ${Formatters.currencyPdf(c.finalAmount)}',
+        c.deletedAt != null ? _dateFormat.format(c.deletedAt!) : '-',
+      ]);
+    }
+    for (final p in provider.deletedParties) {
+      rows.add([
+        '${idx++}',
+        'Party',
+        p.name,
+        p.phone.isNotEmpty ? p.phone : '-',
+        p.deletedAt != null ? _dateFormat.format(p.deletedAt!) : '-',
+      ]);
+    }
+    await ExportService.shareGenericTablePdf(
+      title: 'RECYCLE BIN ARCHIVE',
+      subtitle: '${rows.length} Deleted Items',
+      headers: ['#', 'Type', 'Name / Reference', 'Amount / Contact', 'Deleted On'],
+      rows: rows,
+      filename: 'OM_Mavtar_RecycleBin_${DateTime.now().millisecondsSinceEpoch}.pdf',
+      companyName: provider.companyName,
+      companyTagline: provider.companyTagline,
+    );
+  }
 
   Future<void> _confirmEmptyBin() async {
     final confirmed = await promptPasswordConfirmation(
@@ -123,6 +158,11 @@ class _RecycleBinViewState extends State<RecycleBinView> {
             ],
           ),
           actions: [
+            IconButton(
+              icon: Icon(Icons.picture_as_pdf, color: AppColors.primary),
+              tooltip: 'Share Recycle Bin PDF',
+              onPressed: () => _shareRecycleBinPdf(context),
+            ),
             if (totalDeleted > 0 && auth.canPurgeRecycleBin)
               Padding(
                 padding: const EdgeInsets.only(right: 16),

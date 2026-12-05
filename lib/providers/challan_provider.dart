@@ -1024,6 +1024,7 @@ class ChallanProvider extends ChangeNotifier {
     String phone = '',
     String address = '',
     String gstNumber = '',
+    double defaultDiscountPercent = 0.0,
     String performedBy = 'OM MAVTAR',
     String userRole = 'MASTER',
   }) async {
@@ -1033,6 +1034,7 @@ class ChallanProvider extends ChangeNotifier {
       phone: phone.trim(),
       address: address.trim(),
       gstNumber: gstNumber.trim(),
+      defaultDiscountPercent: defaultDiscountPercent,
       createdAt: DateTime.now(),
       createdBy: performedBy,
     );

@@ -1544,8 +1544,8 @@ class ExportService {
 
     pdf.addPage(
       pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(24),
+        pageFormat: PdfPageFormat.a4.landscape,
+        margin: const pw.EdgeInsets.all(20),
         header: (context) => pw.Container(
           padding: const pw.EdgeInsets.only(bottom: 8),
           decoration: const pw.BoxDecoration(
@@ -1644,93 +1644,109 @@ class ExportService {
             ],
           ),
 
-          pw.SizedBox(height: 16),
+          pw.SizedBox(height: 14),
 
-          // 1. EXPENSES TABLE
-          pw.Container(
-            padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-            decoration: pw.BoxDecoration(
-              color: PdfColors.red50,
-              borderRadius: pw.BorderRadius.circular(4),
-              border: pw.Border.all(color: PdfColors.red300),
-            ),
-            child: pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-              children: [
-                pw.Text('1. OPERATING EXPENSES', style: pw.TextStyle(fontSize: 10.5, fontWeight: pw.FontWeight.bold, color: PdfColors.red900)),
-                pw.Text('Total: Rs. ${Formatters.currencyPdf(calc.totalExpenses)}', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: PdfColors.red900)),
-              ],
-            ),
+          // 1 & 2: SIDE-BY-SIDE EXPENSES (LEFT) & REVENUE / INCOME (RIGHT) TABLES
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Expanded(
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Container(
+                      padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                      decoration: pw.BoxDecoration(
+                        color: PdfColors.red50,
+                        borderRadius: pw.BorderRadius.circular(4),
+                        border: pw.Border.all(color: PdfColors.red300),
+                      ),
+                      child: pw.Row(
+                        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                        children: [
+                          pw.Text('1. OPERATING EXPENSES', style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold, color: PdfColors.red900)),
+                          pw.Text('Total: Rs. ${Formatters.currencyPdf(calc.totalExpenses)}', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColors.red900)),
+                        ],
+                      ),
+                    ),
+                    pw.SizedBox(height: 6),
+                    if (calc.expenses.isEmpty)
+                      pw.Container(
+                        padding: const pw.EdgeInsets.all(12),
+                        alignment: pw.Alignment.center,
+                        child: pw.Text('No operating expenses recorded for this period.', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey600)),
+                      )
+                    else
+                      pw.TableHelper.fromTextArray(
+                        headers: expenseHeaders,
+                        data: expenseData,
+                        border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
+                        headerStyle: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+                        headerDecoration: const pw.BoxDecoration(color: PdfColors.red800),
+                        cellStyle: const pw.TextStyle(fontSize: 7),
+                        cellPadding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                        cellAlignments: {
+                          0: pw.Alignment.center,
+                          1: pw.Alignment.centerLeft,
+                          2: pw.Alignment.centerLeft,
+                          3: pw.Alignment.centerLeft,
+                          4: pw.Alignment.centerLeft,
+                          5: pw.Alignment.centerRight,
+                        },
+                      ),
+                  ],
+                ),
+              ),
+              pw.SizedBox(width: 12),
+              pw.Expanded(
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Container(
+                      padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                      decoration: pw.BoxDecoration(
+                        color: PdfColors.green50,
+                        borderRadius: pw.BorderRadius.circular(4),
+                        border: pw.Border.all(color: PdfColors.green300),
+                      ),
+                      child: pw.Row(
+                        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                        children: [
+                          pw.Text('2. REVENUE & COLLECTIONS', style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold, color: PdfColors.green900)),
+                          pw.Text('Total: Rs. ${Formatters.currencyPdf(calc.totalIncome)}', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColors.green900)),
+                        ],
+                      ),
+                    ),
+                    pw.SizedBox(height: 6),
+                    if (calc.incomes.isEmpty)
+                      pw.Container(
+                        padding: const pw.EdgeInsets.all(12),
+                        alignment: pw.Alignment.center,
+                        child: pw.Text('No revenue or collections recorded for this period.', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey600)),
+                      )
+                    else
+                      pw.TableHelper.fromTextArray(
+                        headers: incomeHeaders,
+                        data: incomeData,
+                        border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
+                        headerStyle: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+                        headerDecoration: const pw.BoxDecoration(color: PdfColors.green800),
+                        cellStyle: const pw.TextStyle(fontSize: 7),
+                        cellPadding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                        cellAlignments: {
+                          0: pw.Alignment.center,
+                          1: pw.Alignment.centerLeft,
+                          2: pw.Alignment.centerLeft,
+                          3: pw.Alignment.centerLeft,
+                          4: pw.Alignment.centerLeft,
+                          5: pw.Alignment.centerRight,
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          pw.SizedBox(height: 6),
-          if (calc.expenses.isEmpty)
-            pw.Container(
-              padding: const pw.EdgeInsets.all(12),
-              alignment: pw.Alignment.center,
-              child: pw.Text('No operating expenses recorded for this period.', style: const pw.TextStyle(fontSize: 9.5, color: PdfColors.grey600)),
-            )
-          else
-            pw.TableHelper.fromTextArray(
-              headers: expenseHeaders,
-              data: expenseData,
-              border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
-              headerStyle: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
-              headerDecoration: const pw.BoxDecoration(color: PdfColors.red800),
-              cellStyle: const pw.TextStyle(fontSize: 8),
-              cellHeight: 20,
-              cellAlignments: {
-                0: pw.Alignment.center,
-                1: pw.Alignment.centerLeft,
-                2: pw.Alignment.centerLeft,
-                3: pw.Alignment.centerLeft,
-                4: pw.Alignment.centerLeft,
-                5: pw.Alignment.centerRight,
-              },
-            ),
-
-          pw.SizedBox(height: 18),
-
-          // 2. REVENUE / INCOME TABLE
-          pw.Container(
-            padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-            decoration: pw.BoxDecoration(
-              color: PdfColors.green50,
-              borderRadius: pw.BorderRadius.circular(4),
-              border: pw.Border.all(color: PdfColors.green300),
-            ),
-            child: pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-              children: [
-                pw.Text('2. REVENUE & COLLECTIONS', style: pw.TextStyle(fontSize: 10.5, fontWeight: pw.FontWeight.bold, color: PdfColors.green900)),
-                pw.Text('Total: Rs. ${Formatters.currencyPdf(calc.totalIncome)}', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: PdfColors.green900)),
-              ],
-            ),
-          ),
-          pw.SizedBox(height: 6),
-          if (calc.incomes.isEmpty)
-            pw.Container(
-              padding: const pw.EdgeInsets.all(12),
-              alignment: pw.Alignment.center,
-              child: pw.Text('No revenue or collections recorded for this period.', style: const pw.TextStyle(fontSize: 9.5, color: PdfColors.grey600)),
-            )
-          else
-            pw.TableHelper.fromTextArray(
-              headers: incomeHeaders,
-              data: incomeData,
-              border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
-              headerStyle: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
-              headerDecoration: const pw.BoxDecoration(color: PdfColors.green800),
-              cellStyle: const pw.TextStyle(fontSize: 8),
-              cellHeight: 20,
-              cellAlignments: {
-                0: pw.Alignment.center,
-                1: pw.Alignment.centerLeft,
-                2: pw.Alignment.centerLeft,
-                3: pw.Alignment.centerLeft,
-                4: pw.Alignment.centerLeft,
-                5: pw.Alignment.centerRight,
-              },
-            ),
 
           pw.SizedBox(height: 18),
 
@@ -1810,5 +1826,82 @@ class ExportService {
     final file = File('${dir.path}/$filename');
     await file.writeAsBytes(bytes);
     return file.path;
+  }
+
+  /// Generates and shares a clean tabular PDF for any tab (Parties, Categories, Recycle Bin, etc.).
+  static Future<void> shareGenericTablePdf({
+    required String title,
+    required String subtitle,
+    required List<String> headers,
+    required List<List<String>> rows,
+    required String filename,
+    String? companyName,
+    String? companyTagline,
+    bool landscape = false,
+  }) async {
+    final pdf = pw.Document();
+    final cName = (companyName != null && companyName.isNotEmpty)
+        ? companyName
+        : 'OM MAVTAR GROUP';
+    final cTagline = (companyTagline != null && companyTagline.isNotEmpty)
+        ? companyTagline
+        : 'Khata Book Ledger & Billing';
+
+    pdf.addPage(
+      pw.MultiPage(
+        pageFormat: landscape ? PdfPageFormat.a4.landscape : PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(24),
+        header: (context) => pw.Container(
+          padding: const pw.EdgeInsets.only(bottom: 8),
+          decoration: const pw.BoxDecoration(
+            border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey300, width: 1)),
+          ),
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(cName, style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: PdfColors.teal800)),
+                  pw.Text(cTagline, style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+                  pw.SizedBox(height: 2),
+                  pw.Text(title, style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: PdfColors.grey900)),
+                ],
+              ),
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
+                children: [
+                  pw.Text(subtitle, style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey800)),
+                  pw.Text('Date: ${Formatters.date(DateTime.now())}', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey600)),
+                ],
+              ),
+            ],
+          ),
+        ),
+        footer: (context) => _buildPdfFooter(context),
+        build: (context) => [
+          pw.SizedBox(height: 12),
+          if (rows.isEmpty)
+            pw.Container(
+              padding: const pw.EdgeInsets.all(16),
+              alignment: pw.Alignment.center,
+              child: pw.Text('No records available.', style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey600)),
+            )
+          else
+            pw.TableHelper.fromTextArray(
+              headers: headers,
+              data: rows,
+              border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
+              headerStyle: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+              headerDecoration: const pw.BoxDecoration(color: PdfColors.teal700),
+              cellStyle: const pw.TextStyle(fontSize: 8),
+              cellPadding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+            ),
+        ],
+      ),
+    );
+
+    final bytes = await pdf.save();
+    await Printing.sharePdf(bytes: bytes, filename: filename);
   }
 }

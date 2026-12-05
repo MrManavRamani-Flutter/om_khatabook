@@ -4,6 +4,7 @@ import '../models/challan_entry.dart';
 import '../models/party.dart';
 import '../providers/auth_provider.dart';
 import '../providers/challan_provider.dart';
+import '../services/export_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/add_edit_party_dialog.dart';
@@ -28,6 +29,40 @@ class _PartiesViewState extends State<PartiesView> {
       context: context,
       barrierDismissible: false,
       builder: (_) => const AddEditPartyDialog(),
+    );
+  }
+
+  Future<void> _sharePartiesPdf(BuildContext context) async {
+    final provider = context.read<ChallanProvider>();
+    final parties = provider.parties;
+    final rows = <List<String>>[];
+    for (int i = 0; i < parties.length; i++) {
+      final p = parties[i];
+      final partyChallans = provider.challans
+          .where((c) => c.partyId == p.id || c.partyName.toLowerCase() == p.name.toLowerCase())
+          .toList();
+      final totalBilled = partyChallans.fold(0.0, (sum, c) => sum + c.finalAmount);
+      final balanceDue = partyChallans.fold(0.0, (sum, c) => sum + (c.isFullyPaid ? 0.0 : c.remainingAmount));
+      rows.add([
+        '${i + 1}',
+        p.name,
+        p.phone.isNotEmpty ? p.phone : '-',
+        p.gstNumber.isNotEmpty ? p.gstNumber : '-',
+        p.defaultDiscountPercent > 0 ? '${p.defaultDiscountPercent.toStringAsFixed(p.defaultDiscountPercent % 1 == 0 ? 0 : 1)}%' : '-',
+        '${partyChallans.length}',
+        'Rs. ${Formatters.currencyPdf(totalBilled)}',
+        'Rs. ${Formatters.currencyPdf(balanceDue)}',
+      ]);
+    }
+    await ExportService.shareGenericTablePdf(
+      title: 'PARTIES DIRECTORY',
+      subtitle: '${parties.length} Registered Parties',
+      headers: ['#', 'Party Name', 'Phone', 'GSTIN', 'Disc %', 'Challans', 'Total Billed', 'Balance Due'],
+      rows: rows,
+      filename: 'OM_Mavtar_Parties_${DateTime.now().millisecondsSinceEpoch}.pdf',
+      companyName: provider.companyName,
+      companyTagline: provider.companyTagline,
+      landscape: true,
     );
   }
 
@@ -141,15 +176,26 @@ class _PartiesViewState extends State<PartiesView> {
                   ),
                   if (auth.canManageParties) ...[
                     const SizedBox(height: 12),
-                    ElevatedButton.icon(
-                      onPressed: () => _openAddParty(context),
-                      icon: const Icon(Icons.person_add, size: 18),
-                      label: const Text('Add New Party'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: () => _sharePartiesPdf(context),
+                          icon: const Icon(Icons.picture_as_pdf, size: 18),
+                          label: const Text('Share PDF'),
+                        ),
+                        ElevatedButton.icon(
+                          onPressed: () => _openAddParty(context),
+                          icon: const Icon(Icons.person_add, size: 18),
+                          label: const Text('Add New Party'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ],
@@ -186,8 +232,17 @@ class _PartiesViewState extends State<PartiesView> {
                       ],
                     ),
                   ),
+                  const SizedBox(width: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => _sharePartiesPdf(context),
+                    icon: Icon(Icons.picture_as_pdf, size: 18, color: AppColors.primary),
+                    label: const Text('Share PDF'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                    ),
+                  ),
                   if (auth.canManageParties) ...[
-                    const SizedBox(width: 16),
+                    const SizedBox(width: 12),
                     ElevatedButton.icon(
                       onPressed: () => _openAddParty(context),
                       icon: const Icon(Icons.person_add, size: 20),

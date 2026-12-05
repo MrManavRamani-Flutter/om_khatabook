@@ -4,6 +4,7 @@ class Party {
   final String phone;
   final String address;
   final String gstNumber;
+  final double defaultDiscountPercent;
   final DateTime createdAt;
   final String createdBy;
   final String? lastModifiedBy;
@@ -18,6 +19,7 @@ class Party {
     this.phone = '',
     this.address = '',
     this.gstNumber = '',
+    this.defaultDiscountPercent = 0.0,
     required this.createdAt,
     this.createdBy = 'admin',
     this.lastModifiedBy,
@@ -34,6 +36,7 @@ class Party {
       'phone': phone,
       'address': address,
       'gstNumber': gstNumber,
+      'defaultDiscountPercent': defaultDiscountPercent,
       'createdAt': createdAt.toIso8601String(),
       'createdBy': createdBy,
       'lastModifiedBy': lastModifiedBy,
@@ -78,6 +81,7 @@ class Party {
       phone: (json['phone'] ?? json['mobile'] ?? json['contact'] ?? json['phoneNumber'])?.toString().trim() ?? '',
       address: (json['address'] ?? json['city'] ?? json['location'])?.toString().trim() ?? '',
       gstNumber: (json['gstNumber'] ?? json['gst_number'] ?? json['gstin'] ?? json['gst'])?.toString().trim() ?? '',
+      defaultDiscountPercent: double.tryParse((json['defaultDiscountPercent'] ?? json['default_discount_percent'] ?? json['discountPercent'] ?? 0).toString()) ?? 0.0,
       createdAt: _parseDate(json['createdAt'] ?? json['created_at']),
       createdBy: (json['createdBy'] ?? json['created_by'])?.toString().trim() ?? 'system',
       lastModifiedBy: (json['lastModifiedBy'] ?? json['last_modified_by'])?.toString().trim(),
@@ -94,6 +98,7 @@ class Party {
     String? phone,
     String? address,
     String? gstNumber,
+    double? defaultDiscountPercent,
     String? createdBy,
     String? lastModifiedBy,
     DateTime? lastModifiedAt,
@@ -108,6 +113,7 @@ class Party {
       phone: phone ?? this.phone,
       address: address ?? this.address,
       gstNumber: gstNumber ?? this.gstNumber,
+      defaultDiscountPercent: defaultDiscountPercent ?? this.defaultDiscountPercent,
       createdAt: createdAt,
       createdBy: createdBy ?? this.createdBy,
       lastModifiedBy: lastModifiedBy ?? this.lastModifiedBy,

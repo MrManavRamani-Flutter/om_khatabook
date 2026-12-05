@@ -21,6 +21,7 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
   final _phoneController = TextEditingController();
   final _addressController = TextEditingController();
   final _gstController = TextEditingController();
+  final _discountPercentController = TextEditingController();
 
   @override
   void initState() {
@@ -31,6 +32,11 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
       _phoneController.text = p.phone;
       _addressController.text = p.address;
       _gstController.text = p.gstNumber;
+      if (p.defaultDiscountPercent > 0) {
+        _discountPercentController.text = p.defaultDiscountPercent % 1 == 0
+            ? p.defaultDiscountPercent.toStringAsFixed(0)
+            : p.defaultDiscountPercent.toStringAsFixed(2);
+      }
     }
   }
 
@@ -40,6 +46,7 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
     _phoneController.dispose();
     _addressController.dispose();
     _gstController.dispose();
+    _discountPercentController.dispose();
     super.dispose();
   }
 
@@ -51,6 +58,7 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
     final formattedAddress = provider.formatCasedText(_addressController.text.trim());
     final phone = _phoneController.text.trim();
     final gstin = _gstController.text.trim().toUpperCase();
+    final discountPct = double.tryParse(_discountPercentController.text.trim()) ?? 0.0;
 
     const uName = 'OM MAVTAR';
     const uRole = 'MASTER';
@@ -86,6 +94,7 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
         phone: phone,
         address: formattedAddress,
         gstNumber: gstin,
+        defaultDiscountPercent: discountPct.clamp(0.0, 100.0),
       );
       await provider.updateParty(updated, performedBy: uName, userRole: uRole);
       if (mounted) Navigator.of(context).pop(updated);
@@ -95,6 +104,7 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
         phone: phone,
         address: formattedAddress,
         gstNumber: gstin,
+        defaultDiscountPercent: discountPct.clamp(0.0, 100.0),
         performedBy: uName,
         userRole: uRole,
       );
@@ -195,6 +205,24 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
                     prefixIcon: Icon(Icons.verified, size: 20),
                     hintText: 'e.g. 24AAAAA0000A1Z5',
                   ),
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _discountPercentController,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: 'Default Discount % (Optional)',
+                    prefixIcon: Icon(Icons.percent, size: 20),
+                    hintText: 'e.g. 2 or 5 (auto-applied in Challan)',
+                  ),
+                  validator: (v) {
+                    if (v == null || v.trim().isEmpty) return null;
+                    final n = double.tryParse(v.trim());
+                    if (n == null || n < 0 || n > 100) {
+                      return 'Enter % between 0 and 100';
+                    }
+                    return null;
+                  },
                 ),
                 const SizedBox(height: 24),
                 SizedBox(

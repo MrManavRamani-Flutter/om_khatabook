@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../models/income_expense_entry.dart';
 import '../models/ledger_category_item.dart';
 import '../providers/challan_provider.dart';
+import '../services/export_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/add_edit_ledger_item_dialog.dart';
@@ -22,6 +23,31 @@ class _LedgerCategoriesViewState extends State<LedgerCategoriesView> {
     showDialog(
       context: context,
       builder: (_) => AddEditLedgerItemDialog(defaultType: type),
+    );
+  }
+
+  Future<void> _shareCategoriesPdf(BuildContext context) async {
+    final provider = context.read<ChallanProvider>();
+    final items = [...provider.expenseCategoryItems, ...provider.incomeCategoryItems];
+    final rows = <List<String>>[];
+    for (int i = 0; i < items.length; i++) {
+      final item = items[i];
+      rows.add([
+        '${i + 1}',
+        item.type == EntryType.expense ? 'Expense' : 'Income',
+        item.name,
+        item.category,
+        item.defaultAmount > 0 ? 'Rs. ${Formatters.currencyPdf(item.defaultAmount)}' : '-',
+      ]);
+    }
+    await ExportService.shareGenericTablePdf(
+      title: 'EXPENSE & INCOME CATEGORIES',
+      subtitle: '${items.length} Presets',
+      headers: ['#', 'Type', 'Item Name', 'Group / Category', 'Default Amount'],
+      rows: rows,
+      filename: 'OM_Mavtar_Categories_${DateTime.now().millisecondsSinceEpoch}.pdf',
+      companyName: provider.companyName,
+      companyTagline: provider.companyTagline,
     );
   }
 
@@ -199,6 +225,11 @@ class _LedgerCategoriesViewState extends State<LedgerCategoriesView> {
               ),
             ],
           ),
+        ),
+        IconButton(
+          onPressed: () => _shareCategoriesPdf(context),
+          icon: Icon(Icons.picture_as_pdf, color: AppColors.primary, size: 20),
+          tooltip: 'Share PDF',
         ),
         if (!isMobile) ...[
           OutlinedButton.icon(
