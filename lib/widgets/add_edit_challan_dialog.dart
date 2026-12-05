@@ -540,7 +540,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: 680,
+          maxWidth: 860,
           maxHeight: MediaQuery.of(context).size.height * 0.92,
         ),
         child: Padding(
@@ -571,8 +571,11 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
 
                 // SCROLLABLE FORM BODY
                 Expanded(
-                  child: SingleChildScrollView(
-                    child: Column(
+                  child: FocusTraversalGroup(
+                    policy: OrderedTraversalPolicy(),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.only(top: 8, bottom: 4),
+                      child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // ROW 1: DATE, CHALLAN NO & DESIGN NO
@@ -1785,6 +1788,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                       ],
                     ),
                   ),
+                ),
                 ),
                 const SizedBox(height: 16),
 

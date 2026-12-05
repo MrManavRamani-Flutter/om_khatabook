@@ -7,6 +7,7 @@ import '../providers/challan_provider.dart';
 import '../services/export_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
+import '../widgets/billing_progress_chart_card.dart';
 import '../widgets/export_report_dialog.dart';
 
 class SummaryReportsView extends StatelessWidget {
@@ -327,6 +328,8 @@ class SummaryReportsView extends StatelessWidget {
                 ],
               ),
             ],
+            const SizedBox(height: 20),
+            BillingProgressChartCard(challans: challans),
           ],
         ),
       ),
