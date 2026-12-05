@@ -1783,7 +1783,8 @@ class _SettingsViewState extends State<SettingsView> {
     bool isDark,
   ) {
     final presets = <({String name, Color primary, String label})>[
-      (name: 'Teal', primary: const Color(0xFF0F766E), label: 'Teal Classic (Default)'),
+      (name: 'Sapphire Blue', primary: const Color(0xFF0066FF), label: 'Sapphire Blue (Default)'),
+      (name: 'Teal', primary: const Color(0xFF0F766E), label: 'Teal Classic'),
       (name: 'Royal Blue', primary: const Color(0xFF1D4ED8), label: 'Royal Blue'),
       (name: 'Indigo', primary: const Color(0xFF4F46E5), label: 'Indigo Violet'),
       (name: 'Emerald', primary: const Color(0xFF059669), label: 'Emerald Forest'),

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  // Brand & Primary (dynamically updated from Settings theme palette)
-  static Color primary = const Color(0xFF0F766E); // Teal 700 default
-  static Color primaryLight = const Color(0xFF14B8A6); // Teal 500 default
-  static Color primaryDark = const Color(0xFF115E59); // Teal 800 default
+  // Brand & Primary (Aligned with emb_cal Sapphire Blue default)
+  static Color primary = const Color(0xFF0066FF); // Sapphire Blue default
+  static Color primaryLight = const Color(0xFF3B82F6);
+  static Color primaryDark = const Color(0xFF0052CC);
 
   // Warning Highlight (Light Red for Unpaid Cash / Bounced Cheques)
   static const Color warningBgLight = Color(0xFFFFF1F2); // Rose/Red 50
@@ -53,11 +53,11 @@ class AppColors {
   static const Color designBlueDark = Color(0xFF38BDF8);
   static const Color designBlueBg = Color(0xFFE0F2FE);
 
-  // Background Surfaces & Borders (Pure Black / Neutral Dark & White)
-  static const Color darkScaffold = Color(0xFF000000);
-  static const Color darkCard = Color(0xFF121212);
-  static const Color darkBorder = Color(0xFF262626);
-  static const Color darkMutedText = Color(0xFF8E8E93);
+  // Background Surfaces & Borders (Deep Slate-Black & Clean White matching emb_cal)
+  static const Color darkScaffold = Color(0xFF090C12);
+  static const Color darkCard = Color(0xFF111622);
+  static const Color darkBorder = Color(0xFF1E2636);
+  static const Color darkMutedText = Color(0xFF94A3B8);
 
   /// Helper to derive high-contrast color for dark theme
   static Color getHighContrast(Color color, bool isDark) {
@@ -94,34 +94,34 @@ class AppTheme {
           primary: primaryLight,
           secondary: primary,
           brightness: Brightness.dark,
-          surface: const Color(0xFF121212),
+          surface: const Color(0xFF111622),
         ),
         primaryColor: primary,
-        scaffoldBackgroundColor: const Color(0xFF000000),
+        scaffoldBackgroundColor: const Color(0xFF090C12),
         cardTheme: CardThemeData(
-          color: const Color(0xFF121212),
+          color: const Color(0xFF111622),
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: const BorderSide(color: Color(0xFF262626), width: 1),
+            side: const BorderSide(color: Color(0xFF1E2636), width: 1),
           ),
         ),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF121212),
+          backgroundColor: Color(0xFF111622),
           foregroundColor: Colors.white,
           elevation: 0,
           centerTitle: false,
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: const Color(0xFF121212),
+          fillColor: const Color(0xFF111622),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0xFF3A3A3C)),
+            borderSide: const BorderSide(color: Color(0xFF334155)),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0xFF262626)),
+            borderSide: const BorderSide(color: Color(0xFF1E2636)),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
@@ -152,13 +152,13 @@ class AppTheme {
         surface: Colors.white,
       ),
       primaryColor: primary,
-      scaffoldBackgroundColor: const Color(0xFFFAFAFA),
+      scaffoldBackgroundColor: const Color(0xFFF8FAFC),
       cardTheme: CardThemeData(
         color: Colors.white,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: Color(0xFFE5E5E5), width: 1),
+          side: const BorderSide(color: Color(0xFFE2E8F0), width: 1),
         ),
       ),
       appBarTheme: const AppBarTheme(

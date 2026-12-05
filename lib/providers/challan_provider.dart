@@ -108,7 +108,7 @@ class ChallanProvider extends ChangeNotifier {
   Color _warningColor = const Color(0xFFE11D48);
   Color _partialColor = const Color(0xFFD97706);
   bool _isHighContrast = true;
-  String _themePreset = 'Teal';
+  String _themePreset = 'Sapphire Blue';
 
   Color get primaryColor => _primaryColor;
   Color get successColor => _successColor;
