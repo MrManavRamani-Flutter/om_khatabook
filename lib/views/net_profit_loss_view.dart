@@ -8,6 +8,7 @@ import '../providers/challan_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/password_confirmation_dialog.dart';
+import '../widgets/selectable_table_row.dart';
 import '../services/whatsapp_share_service.dart';
 
 class NetProfitLossView extends StatefulWidget {
@@ -27,6 +28,8 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
   Set<String> _selectedMonthKeys = {};
   String _activePreset = 'all'; // 'all', 'current', 'last_2', 'last_3', 'custom'
   String? _selectedParticularFilter; // null = All Items
+  int? _selectedExpenseIndex;
+  int? _selectedIncomeIndex;
 
   @override
   void initState() {
@@ -1439,10 +1442,19 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
               ),
             )
           else
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
+            KeyboardTableNavigator(
               itemCount: calc.expenses.length,
+              selectedIndex: _selectedExpenseIndex,
+              onSelectIndex: (idx) => setState(() => _selectedExpenseIndex = idx),
+              onActivateIndex: (idx) => _openAddEditEntryDialog(
+                context,
+                type: EntryType.expense,
+                entryToEdit: calc.expenses[idx],
+              ),
+              child: ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: calc.expenses.length,
               separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (context, index) {
                 final e = calc.expenses[index];
@@ -1574,7 +1586,11 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
                   );
                 }
 
-                return Padding(
+                return SelectableTableRowBox(
+                  isSelected: _selectedExpenseIndex == index,
+                  baseColor: Colors.transparent,
+                  onTap: () => setState(() => _selectedExpenseIndex = index),
+                  child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   child: Row(
                     children: [
@@ -1707,8 +1723,10 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
                       ),
                     ],
                   ),
+                  ),
                 );
               },
+            ),
             ),
 
           // FOOTER / TOTAL ROW (CLEAN ACCOUNTING BADGE, NO TEXT UNDERLINE)
@@ -1850,10 +1868,24 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
               ),
             )
           else
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
+            KeyboardTableNavigator(
               itemCount: calc.incomes.length,
+              selectedIndex: _selectedIncomeIndex,
+              onSelectIndex: (idx) => setState(() => _selectedIncomeIndex = idx),
+              onActivateIndex: (idx) {
+                final item = calc.incomes[idx];
+                if (!item.id.startsWith('challan_')) {
+                  _openAddEditEntryDialog(
+                    context,
+                    type: EntryType.income,
+                    entryToEdit: item,
+                  );
+                }
+              },
+              child: ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: calc.incomes.length,
               separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (context, index) {
                 final e = calc.incomes[index];
@@ -1996,7 +2028,11 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
                   );
                 }
 
-                return Padding(
+                return SelectableTableRowBox(
+                  isSelected: _selectedIncomeIndex == index,
+                  baseColor: Colors.transparent,
+                  onTap: () => setState(() => _selectedIncomeIndex = index),
+                  child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   child: Row(
                     children: [
@@ -2148,8 +2184,10 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
                       ),
                     ],
                   ),
+                  ),
                 );
               },
+            ),
             ),
 
           // FOOTER / TOTAL ROW (CLEAN ACCOUNTING BADGE, NO TEXT UNDERLINE)

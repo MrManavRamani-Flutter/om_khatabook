@@ -10,6 +10,7 @@ import '../utils/formatters.dart';
 import '../widgets/add_edit_party_dialog.dart';
 import '../widgets/app_snack_bar.dart';
 import '../widgets/password_confirmation_dialog.dart';
+import '../widgets/selectable_table_row.dart';
 import 'party_ledger_detail_view.dart';
 
 class PartiesView extends StatefulWidget {
@@ -23,6 +24,7 @@ class _PartiesViewState extends State<PartiesView> {
   String _searchQuery = '';
   String _statusFilter = 'all'; // 'all', 'due', 'settled'
   String _sortBy = 'name'; // 'name', 'billed_desc', 'due_desc'
+  int? _selectedRowIndex;
 
   void _openAddParty(BuildContext context) {
     showDialog(
@@ -655,45 +657,56 @@ class _PartiesViewState extends State<PartiesView> {
           ),
 
           // DATA ROWS
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
+          KeyboardTableNavigator(
             itemCount: parties.length,
-            separatorBuilder: (context, index) => Divider(
-              height: 1,
-              thickness: 1,
-              color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
-            ),
-            itemBuilder: (context, index) {
-              final party = parties[index];
-              final partyChallans = challans.where((c) => c.partyId == party.id).toList();
-              final totalBilled = partyChallans.fold(0.0, (sum, c) => sum + c.finalAmount);
-              final totalDue = partyChallans.fold(
-                0.0,
-                (sum, c) =>
-                    sum +
-                    (c.paymentOption == PaymentOption.cash
-                        ? c.remainingAmount
-                        : (c.chequeDetails?.status != ChequeStatus.cleared ? c.finalAmount : 0.0)),
+            selectedIndex: _selectedRowIndex,
+            onSelectIndex: (idx) => setState(() => _selectedRowIndex = idx),
+            onActivateIndex: (idx) {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => PartyLedgerDetailView(partyId: parties[idx].id),
+                ),
               );
+            },
+            child: ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: parties.length,
+              separatorBuilder: (context, index) => Divider(
+                height: 1,
+                thickness: 1,
+                color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
+              ),
+              itemBuilder: (context, index) {
+                final party = parties[index];
+                final partyChallans = challans.where((c) => c.partyId == party.id).toList();
+                final totalBilled = partyChallans.fold(0.0, (sum, c) => sum + c.finalAmount);
+                final totalDue = partyChallans.fold(
+                  0.0,
+                  (sum, c) =>
+                      sum +
+                      (c.paymentOption == PaymentOption.cash
+                          ? c.remainingAmount
+                          : (c.chequeDetails?.status != ChequeStatus.cleared ? c.finalAmount : 0.0)),
+                );
 
-              final isAlternate = index % 2 == 1;
+                final isAlternate = index % 2 == 1;
 
-              final Color rowBg = isAlternate
-                  ? (isDark ? const Color(0xFF1A1A1A) : const Color(0xFFFAFAFA))
-                  : (isDark ? const Color(0xFF121212) : Colors.white);
+                final Color rowBg = isAlternate
+                    ? (isDark ? const Color(0xFF1A1A1A) : const Color(0xFFFAFAFA))
+                    : (isDark ? const Color(0xFF121212) : Colors.white);
 
-              return Material(
-                color: rowBg,
-                child: InkWell(
+                return SelectableTableRowBox(
+                  isSelected: _selectedRowIndex == index,
+                  baseColor: rowBg,
                   onTap: () {
+                    setState(() => _selectedRowIndex = index);
                     Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => PartyLedgerDetailView(partyId: party.id),
                       ),
                     );
                   },
-                  hoverColor: AppColors.primary.withValues(alpha: 0.07),
                   child: Container(
                     height: 42,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -878,9 +891,9 @@ class _PartiesViewState extends State<PartiesView> {
                       ],
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
 
           // EXCEL TOTAL FOOTER ROW

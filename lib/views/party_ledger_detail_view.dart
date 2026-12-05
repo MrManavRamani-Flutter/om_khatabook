@@ -13,6 +13,7 @@ import '../widgets/app_snack_bar.dart';
 import '../widgets/export_report_dialog.dart';
 import '../widgets/invoice_preview_dialog.dart';
 import '../widgets/password_confirmation_dialog.dart';
+import '../widgets/selectable_table_row.dart';
 import '../widgets/view_challan_dialog.dart';
 
 class PartyLedgerDetailView extends StatefulWidget {
@@ -35,6 +36,7 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
   int? _selectedYear;
   ChallanSortField _sortField = ChallanSortField.date;
   bool _sortAscending = false;
+  int? _selectedRowIndex;
 
   void _openAddChallan(BuildContext context, Party party) {
     showDialog(
@@ -1807,34 +1809,41 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
           ),
 
           // DATA ROWS
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
+          KeyboardTableNavigator(
             itemCount: entries.length,
-            separatorBuilder: (context, index) => Divider(
-              height: 1,
-              thickness: 1,
-              color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
-            ),
-            itemBuilder: (context, index) {
-              final item = entries[index];
-              final isCash = item.paymentOption == PaymentOption.cash;
-              final isUnpaidCash = isCash && !item.isCashPaid && !item.isPartiallyPaid;
-              final isPartialCash = isCash && item.isPartiallyPaid;
-              final isBounced = !isCash && item.chequeDetails?.status == ChequeStatus.bounced;
-              final hasWarning = isUnpaidCash || isBounced;
+            selectedIndex: _selectedRowIndex,
+            onSelectIndex: (idx) => setState(() => _selectedRowIndex = idx),
+            onActivateIndex: (idx) => _openViewChallan(context, entries[idx]),
+            child: ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: entries.length,
+              separatorBuilder: (context, index) => Divider(
+                height: 1,
+                thickness: 1,
+                color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
+              ),
+              itemBuilder: (context, index) {
+                final item = entries[index];
+                final isCash = item.paymentOption == PaymentOption.cash;
+                final isUnpaidCash = isCash && !item.isCashPaid && !item.isPartiallyPaid;
+                final isPartialCash = isCash && item.isPartiallyPaid;
+                final isBounced = !isCash && item.chequeDetails?.status == ChequeStatus.bounced;
+                final hasWarning = isUnpaidCash || isBounced;
 
-              final Color rowBg = index.isEven
-                  ? (isDark ? const Color(0xFF121212) : Colors.white)
-                  : (isDark ? const Color(0xFF1A1A1A) : const Color(0xFFFAFAFA));
+                final Color rowBg = index.isEven
+                    ? (isDark ? const Color(0xFF121212) : Colors.white)
+                    : (isDark ? const Color(0xFF1A1A1A) : const Color(0xFFFAFAFA));
 
-              final dueAmt = isCash ? item.remainingAmount : (item.chequeDetails?.status != ChequeStatus.cleared ? item.finalAmount : 0.0);
+                final dueAmt = isCash ? item.remainingAmount : (item.chequeDetails?.status != ChequeStatus.cleared ? item.finalAmount : 0.0);
 
-              return Material(
-                color: rowBg,
-                child: InkWell(
-                  onTap: () => _openViewChallan(context, item),
-                  hoverColor: AppColors.primary.withValues(alpha: 0.06),
+                return SelectableTableRowBox(
+                  isSelected: _selectedRowIndex == index,
+                  baseColor: rowBg,
+                  onTap: () {
+                    setState(() => _selectedRowIndex = index);
+                    _openViewChallan(context, item);
+                  },
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                     child: Row(
@@ -2105,9 +2114,9 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                       ],
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
 
           // EXCEL TOTAL FOOTER ROW

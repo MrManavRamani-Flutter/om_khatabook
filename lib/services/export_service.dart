@@ -1307,49 +1307,107 @@ class ExportService {
     required double totalUnpaid,
     required int count,
   }) {
-    return pw.Container(
-      padding: const pw.EdgeInsets.all(10),
-      decoration: pw.BoxDecoration(
-        color: PdfColors.grey100,
-        borderRadius: pw.BorderRadius.circular(6),
-        border: pw.Border.all(color: PdfColors.grey300),
-      ),
-      child: pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
-        children: [
-          _buildPdfKpiItem('Total Entries', '$count'),
-          _buildPdfKpiItem('Challan Gross', Formatters.currencyPdf(totalChallan)),
-          _buildPdfKpiItem('Final Billed', Formatters.currencyPdf(totalFinal),
-              isBold: true),
-          _buildPdfKpiItem('Total GST', Formatters.currencyPdf(totalGst)),
-          _buildPdfKpiItem('Unpaid Dues', Formatters.currencyPdf(totalUnpaid),
-              isWarning: totalUnpaid > 0),
-        ],
-      ),
-    );
-  }
-
-  static pw.Widget _buildPdfKpiItem(String label, String value,
-      {bool isBold = false, bool isWarning = false}) {
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.center,
+    return pw.Row(
       children: [
-        pw.Text(
-          label,
-          style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
+        pw.Expanded(
+          child: _buildPdfKpiItem(
+            'TOTAL ENTRIES',
+            '$count',
+            headerColor: PdfColors.teal800,
+            bgColor: PdfColors.teal50,
+            valueColor: PdfColors.teal900,
+          ),
         ),
-        pw.SizedBox(height: 2),
-        pw.Text(
-          value,
-          style: pw.TextStyle(
-            fontSize: 12,
-            fontWeight: pw.FontWeight.bold,
-            color: isWarning
-                ? PdfColors.red800
-                : (isBold ? PdfColors.teal900 : PdfColors.black),
+        pw.SizedBox(width: 8),
+        pw.Expanded(
+          child: _buildPdfKpiItem(
+            'CHALLAN GROSS',
+            Formatters.currencyPdf(totalChallan),
+            headerColor: PdfColors.blueGrey700,
+            bgColor: PdfColors.grey100,
+            valueColor: PdfColors.blueGrey900,
+          ),
+        ),
+        pw.SizedBox(width: 8),
+        pw.Expanded(
+          child: _buildPdfKpiItem(
+            'FINAL BILLED',
+            Formatters.currencyPdf(totalFinal),
+            headerColor: PdfColors.teal800,
+            bgColor: PdfColors.teal50,
+            valueColor: PdfColors.teal900,
+          ),
+        ),
+        pw.SizedBox(width: 8),
+        pw.Expanded(
+          child: _buildPdfKpiItem(
+            'TOTAL GST',
+            Formatters.currencyPdf(totalGst),
+            headerColor: PdfColors.indigo700,
+            bgColor: PdfColors.indigo50,
+            valueColor: PdfColors.indigo900,
+          ),
+        ),
+        pw.SizedBox(width: 8),
+        pw.Expanded(
+          child: _buildPdfKpiItem(
+            'UNPAID DUES',
+            Formatters.currencyPdf(totalUnpaid),
+            headerColor: totalUnpaid > 0 ? PdfColors.red800 : PdfColors.green800,
+            bgColor: totalUnpaid > 0 ? PdfColors.red50 : PdfColors.green50,
+            valueColor: totalUnpaid > 0 ? PdfColors.red900 : PdfColors.green900,
           ),
         ),
       ],
+    );
+  }
+
+  static pw.Widget _buildPdfKpiItem(
+    String label,
+    String value, {
+    required PdfColor headerColor,
+    required PdfColor bgColor,
+    required PdfColor valueColor,
+  }) {
+    return pw.Container(
+      decoration: pw.BoxDecoration(
+        color: bgColor,
+        borderRadius: pw.BorderRadius.circular(5),
+        border: pw.Border.all(color: headerColor, width: 0.8),
+      ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        children: [
+          pw.Container(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            decoration: pw.BoxDecoration(
+              color: headerColor,
+              borderRadius: const pw.BorderRadius.vertical(top: pw.Radius.circular(4)),
+            ),
+            child: pw.Text(
+              label,
+              textAlign: pw.TextAlign.center,
+              style: pw.TextStyle(
+                fontSize: 7.5,
+                fontWeight: pw.FontWeight.bold,
+                color: PdfColors.white,
+              ),
+            ),
+          ),
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+            child: pw.Text(
+              value,
+              textAlign: pw.TextAlign.center,
+              style: pw.TextStyle(
+                fontSize: 10.5,
+                fontWeight: pw.FontWeight.bold,
+                color: valueColor,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1410,8 +1468,12 @@ class ExportService {
       headerDecoration: const pw.BoxDecoration(
         color: PdfColors.teal800,
       ),
-      cellStyle: const pw.TextStyle(fontSize: 8.5),
+      cellStyle: const pw.TextStyle(fontSize: 8.2),
       cellHeight: 24,
+      columnWidths: {
+        0: const pw.FixedColumnWidth(58),
+        1: const pw.FixedColumnWidth(48),
+      },
       cellAlignments: {
         0: pw.Alignment.centerLeft,
         1: pw.Alignment.centerLeft,

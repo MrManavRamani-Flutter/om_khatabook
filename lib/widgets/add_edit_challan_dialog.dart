@@ -540,8 +540,8 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: 860,
-          maxHeight: MediaQuery.of(context).size.height * 0.92,
+          maxWidth: screenWidth >= 960 ? 1140 : 860,
+          maxHeight: MediaQuery.of(context).size.height * 0.94,
         ),
         child: Padding(
           padding: EdgeInsets.all(isMobile ? 14 : 24),
@@ -575,7 +575,10 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                     policy: OrderedTraversalPolicy(),
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.only(top: 8, bottom: 4),
-                      child: Column(
+                      child: Builder(
+                        builder: (context) {
+                          final useTwoColumns = screenWidth >= 920;
+                          final basicDetailsColumn = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // ROW 1: DATE, CHALLAN NO & DESIGN NO
@@ -1336,8 +1339,12 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                             ],
                           ),
                         ),
-                        const SizedBox(height: 18),
+                      ],
+                    );
 
+                    final paymentColumn = Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         // PAYMENT OPTION SELECTOR (CASH vs CHEQUE)
                         const Text(
                           'Payment Option *',
@@ -1786,10 +1793,31 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                           ),
                         ),
                       ],
-                    ),
-                  ),
+                    );
+
+                    if (useTwoColumns) {
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 5, child: basicDetailsColumn),
+                          const SizedBox(width: 22),
+                          Expanded(flex: 5, child: paymentColumn),
+                        ],
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        basicDetailsColumn,
+                        const SizedBox(height: 16),
+                        paymentColumn,
+                      ],
+                    );
+                  },
                 ),
-                ),
+              ),
+            ),
+            ),
                 const SizedBox(height: 16),
 
                 // FOOTER ACTIONS
