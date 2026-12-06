@@ -8,8 +8,9 @@ import 'password_confirmation_dialog.dart';
 
 class AddEditPartyDialog extends StatefulWidget {
   final Party? partyToEdit;
+  final String? initialName;
 
-  const AddEditPartyDialog({super.key, this.partyToEdit});
+  const AddEditPartyDialog({super.key, this.partyToEdit, this.initialName});
 
   @override
   State<AddEditPartyDialog> createState() => _AddEditPartyDialogState();
@@ -37,6 +38,8 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
             ? p.defaultDiscountPercent.toStringAsFixed(0)
             : p.defaultDiscountPercent.toStringAsFixed(2);
       }
+    } else if (widget.initialName != null && widget.initialName!.trim().isNotEmpty) {
+      _nameController.text = widget.initialName!.trim();
     }
   }
 
@@ -120,39 +123,33 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 600;
 
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: 480,
-          maxHeight: MediaQuery.of(context).size.height * 0.9,
+    return Dialog.fullscreen(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          title: Text(
+            isEdit ? 'Edit Party' : 'Add New Party',
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
         ),
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(isMobile ? 16 : 24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      isEdit ? 'Edit Party' : 'Add New Party',
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: SingleChildScrollView(
+              padding: EdgeInsets.all(isMobile ? 16 : 28),
+              child: Card(
+                child: Padding(
+                  padding: EdgeInsets.all(isMobile ? 16 : 24),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                 TextFormField(
                   controller: _nameController,
                   autofocus: true,
@@ -240,7 +237,11 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
                     ),
                   ),
                 ),
-              ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),

@@ -178,6 +178,7 @@ class ChallanEntry {
   final String designNo; // Optional design number (e.g. D-101, 550, etc.)
   final double challanAmount;
   final double discountAmount; // Discount given on challan (Challan Amt - Discount = Final Amt)
+  final double discountPercent; // Exact discount % entered by user (0 if none)
   final double finalAmount;
   final double paidAmount; // Received amount (supports partial payments)
   final String gstBillNo;
@@ -204,6 +205,7 @@ class ChallanEntry {
     this.designNo = '',
     required this.challanAmount,
     this.discountAmount = 0.0,
+    this.discountPercent = 0.0,
     required this.finalAmount,
     double? paidAmount,
     this.gstBillNo = '',
@@ -319,6 +321,7 @@ class ChallanEntry {
       'designNo': designNo,
       'challanAmount': challanAmount,
       'discountAmount': discountAmount,
+      'discountPercent': discountPercent,
       'finalAmount': finalAmount,
       'paidAmount': paidAmount,
       'gstBillNo': gstBillNo,
@@ -448,6 +451,11 @@ class ChallanEntry {
       designNo: rawDesignNo,
       challanAmount: parsedChallanAmt,
       discountAmount: parsedDiscountAmt,
+      discountPercent: json['discountPercent'] != null || json['discount_percent'] != null
+          ? _parseAmount(json['discountPercent'] ?? json['discount_percent'])
+          : (parsedChallanAmt > 0 && parsedDiscountAmt > 0
+              ? (parsedDiscountAmt / parsedChallanAmt) * 100.0
+              : 0.0),
       finalAmount: finalAmt,
       paidAmount: paidAmt,
       gstBillNo: rawGstBillNo,
@@ -476,6 +484,7 @@ class ChallanEntry {
     String? designNo,
     double? challanAmount,
     double? discountAmount,
+    double? discountPercent,
     double? finalAmount,
     double? paidAmount,
     String? gstBillNo,
@@ -503,6 +512,7 @@ class ChallanEntry {
       designNo: designNo ?? this.designNo,
       challanAmount: challanAmount ?? this.challanAmount,
       discountAmount: discountAmount ?? this.discountAmount,
+      discountPercent: discountPercent ?? this.discountPercent,
       finalAmount: finalAmount ?? this.finalAmount,
       paidAmount: paidAmount ?? this.paidAmount,
       gstBillNo: gstBillNo ?? this.gstBillNo,

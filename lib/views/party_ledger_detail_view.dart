@@ -14,6 +14,7 @@ import '../widgets/export_report_dialog.dart';
 import '../widgets/invoice_preview_dialog.dart';
 import '../widgets/password_confirmation_dialog.dart';
 import '../widgets/selectable_table_row.dart';
+import '../widgets/table_pagination_footer.dart';
 import '../widgets/view_challan_dialog.dart';
 
 class PartyLedgerDetailView extends StatefulWidget {
@@ -37,6 +38,8 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
   ChallanSortField _sortField = ChallanSortField.date;
   bool _sortAscending = false;
   int? _selectedRowIndex;
+  int _currentPage = 0;
+  int _pageSize = 50;
 
   void _openAddChallan(BuildContext context, Party party) {
     showDialog(
@@ -1147,20 +1150,60 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                   ),
                 ),
               )
-            else if (isMobile || provider.viewMode == LedgerViewMode.cards)
-              ListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: filtered.length,
-                itemBuilder: (context, index) {
-                  final item = filtered[index];
-                  return _buildChallanCard(context, item);
+            else ...[
+              Builder(
+                builder: (context) {
+                  final totalCount = filtered.length;
+                  final effectiveSize = _pageSize <= 0 ? totalCount : _pageSize;
+                  final totalPages = totalCount == 0 ? 1 : (totalCount / effectiveSize).ceil();
+                  final safePage = _currentPage.clamp(0, totalPages - 1);
+                  final startIdx = safePage * effectiveSize;
+                  final endIdx = (startIdx + effectiveSize).clamp(0, totalCount);
+                  final pageEntries = (_pageSize <= 0 || totalCount <= _pageSize)
+                      ? filtered
+                      : filtered.sublist(startIdx, endIdx);
+
+                  Widget content;
+                  if (isMobile || provider.viewMode == LedgerViewMode.cards) {
+                    content = ListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: pageEntries.length,
+                      itemBuilder: (context, index) {
+                        return _buildChallanCard(context, pageEntries[index]);
+                      },
+                    );
+                  } else if (provider.viewMode == LedgerViewMode.compact) {
+                    content = _buildCompactListView(context, pageEntries);
+                  } else {
+                    content = _buildExcelTableView(context, pageEntries);
+                  }
+
+                  if (totalCount <= 50) return content;
+
+                  return Column(
+                    children: [
+                      content,
+                      const SizedBox(height: 12),
+                      TablePaginationFooter(
+                        totalCount: totalCount,
+                        currentPage: safePage,
+                        pageSize: _pageSize,
+                        onPageChanged: (p) => setState(() {
+                          _currentPage = p;
+                          _selectedRowIndex = null;
+                        }),
+                        onPageSizeChanged: (s) => setState(() {
+                          _pageSize = s;
+                          _currentPage = 0;
+                          _selectedRowIndex = null;
+                        }),
+                      ),
+                    ],
+                  );
                 },
-              )
-            else if (provider.viewMode == LedgerViewMode.compact)
-              _buildCompactListView(context, filtered)
-            else
-              _buildExcelTableView(context, filtered),
+              ),
+            ],
           ],
         ),
       ),
@@ -1637,8 +1680,7 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
       child: InkWell(
         borderRadius: BorderRadius.circular(6),
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
+        child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
             color: isSelected ? Theme.of(context).cardColor : Colors.transparent,

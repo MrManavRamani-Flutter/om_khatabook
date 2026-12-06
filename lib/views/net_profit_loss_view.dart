@@ -9,6 +9,7 @@ import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/password_confirmation_dialog.dart';
 import '../widgets/selectable_table_row.dart';
+import '../widgets/table_pagination_footer.dart';
 import '../services/whatsapp_share_service.dart';
 
 class NetProfitLossView extends StatefulWidget {
@@ -30,6 +31,10 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
   String? _selectedParticularFilter; // null = All Items
   int? _selectedExpenseIndex;
   int? _selectedIncomeIndex;
+  int _expensePage = 0;
+  int _expensePageSize = 50;
+  int _incomePage = 0;
+  int _incomePageSize = 50;
 
   @override
   void initState() {
@@ -1442,22 +1447,36 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
               ),
             )
           else
-            KeyboardTableNavigator(
-              itemCount: calc.expenses.length,
-              selectedIndex: _selectedExpenseIndex,
-              onSelectIndex: (idx) => setState(() => _selectedExpenseIndex = idx),
-              onActivateIndex: (idx) => _openAddEditEntryDialog(
-                context,
-                type: EntryType.expense,
-                entryToEdit: calc.expenses[idx],
-              ),
-              child: ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: calc.expenses.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, index) {
-                final e = calc.expenses[index];
+            Builder(
+              builder: (context) {
+                final totalExp = calc.expenses.length;
+                final effSize = _expensePageSize <= 0 ? totalExp : _expensePageSize;
+                final totalPages = totalExp == 0 ? 1 : (totalExp / effSize).ceil();
+                final safePage = _expensePage.clamp(0, totalPages - 1);
+                final startIdx = safePage * effSize;
+                final endIdx = (startIdx + effSize).clamp(0, totalExp);
+                final pageExpenses = (_expensePageSize <= 0 || totalExp <= _expensePageSize)
+                    ? calc.expenses
+                    : calc.expenses.sublist(startIdx, endIdx);
+
+                return Column(
+                  children: [
+                    KeyboardTableNavigator(
+                      itemCount: pageExpenses.length,
+                      selectedIndex: _selectedExpenseIndex,
+                      onSelectIndex: (idx) => setState(() => _selectedExpenseIndex = idx),
+                      onActivateIndex: (idx) => _openAddEditEntryDialog(
+                        context,
+                        type: EntryType.expense,
+                        entryToEdit: pageExpenses[idx],
+                      ),
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: pageExpenses.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final e = pageExpenses[index];
                 if (isMobile) {
                   return Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -1728,6 +1747,24 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
               },
             ),
             ),
+            TablePaginationFooter(
+              totalCount: totalExp,
+              currentPage: safePage,
+              pageSize: _expensePageSize,
+              onPageChanged: (p) => setState(() {
+                _expensePage = p;
+                _selectedExpenseIndex = null;
+              }),
+              onPageSizeChanged: (s) => setState(() {
+                _expensePageSize = s;
+                _expensePage = 0;
+                _selectedExpenseIndex = null;
+              }),
+            ),
+          ],
+        );
+      },
+    ),
 
           // FOOTER / TOTAL ROW (CLEAN ACCOUNTING BADGE, NO TEXT UNDERLINE)
           Container(
@@ -1868,27 +1905,41 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
               ),
             )
           else
-            KeyboardTableNavigator(
-              itemCount: calc.incomes.length,
-              selectedIndex: _selectedIncomeIndex,
-              onSelectIndex: (idx) => setState(() => _selectedIncomeIndex = idx),
-              onActivateIndex: (idx) {
-                final item = calc.incomes[idx];
-                if (!item.id.startsWith('challan_')) {
-                  _openAddEditEntryDialog(
-                    context,
-                    type: EntryType.income,
-                    entryToEdit: item,
-                  );
-                }
-              },
-              child: ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: calc.incomes.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, index) {
-                final e = calc.incomes[index];
+            Builder(
+              builder: (context) {
+                final totalInc = calc.incomes.length;
+                final effSize = _incomePageSize <= 0 ? totalInc : _incomePageSize;
+                final totalPages = totalInc == 0 ? 1 : (totalInc / effSize).ceil();
+                final safePage = _incomePage.clamp(0, totalPages - 1);
+                final startIdx = safePage * effSize;
+                final endIdx = (startIdx + effSize).clamp(0, totalInc);
+                final pageIncomes = (_incomePageSize <= 0 || totalInc <= _incomePageSize)
+                    ? calc.incomes
+                    : calc.incomes.sublist(startIdx, endIdx);
+
+                return Column(
+                  children: [
+                    KeyboardTableNavigator(
+                      itemCount: pageIncomes.length,
+                      selectedIndex: _selectedIncomeIndex,
+                      onSelectIndex: (idx) => setState(() => _selectedIncomeIndex = idx),
+                      onActivateIndex: (idx) {
+                        final item = pageIncomes[idx];
+                        if (!item.id.startsWith('challan_')) {
+                          _openAddEditEntryDialog(
+                            context,
+                            type: EntryType.income,
+                            entryToEdit: item,
+                          );
+                        }
+                      },
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: pageIncomes.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final e = pageIncomes[index];
                 final isPartyCollection = e.id.startsWith('party_inc_');
 
                 if (isMobile) {
@@ -2189,6 +2240,24 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
               },
             ),
             ),
+            TablePaginationFooter(
+              totalCount: totalInc,
+              currentPage: safePage,
+              pageSize: _incomePageSize,
+              onPageChanged: (p) => setState(() {
+                _incomePage = p;
+                _selectedIncomeIndex = null;
+              }),
+              onPageSizeChanged: (s) => setState(() {
+                _incomePageSize = s;
+                _incomePage = 0;
+                _selectedIncomeIndex = null;
+              }),
+            ),
+          ],
+        );
+      },
+    ),
 
           // FOOTER / TOTAL ROW (CLEAN ACCOUNTING BADGE, NO TEXT UNDERLINE)
           Container(

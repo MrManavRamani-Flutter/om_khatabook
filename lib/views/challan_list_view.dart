@@ -1647,8 +1647,7 @@ class _ChallanListViewState extends State<ChallanListView> {
       child: InkWell(
         borderRadius: BorderRadius.circular(6),
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
+        child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
             color: isSelected ? Theme.of(context).cardColor : Colors.transparent,

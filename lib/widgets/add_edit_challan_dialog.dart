@@ -112,8 +112,12 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
             ? e.challanAmount.toStringAsFixed(0)
             : e.challanAmount.toStringAsFixed(2);
       }
-      if (e.discountAmount > 0 && e.challanAmount > 0) {
-        final pct = (e.discountAmount / e.challanAmount) * 100.0;
+      final pct = e.discountPercent > 0
+          ? e.discountPercent
+          : (e.discountAmount > 0 && e.challanAmount > 0
+              ? (e.discountAmount / e.challanAmount) * 100.0
+              : 0.0);
+      if (pct > 0) {
         _discountController.text = pct % 1 == 0
             ? pct.toStringAsFixed(0)
             : pct.toStringAsFixed(2);
@@ -347,6 +351,77 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     }
   }
 
+  Future<String?> _promptNewPartyConfirmation(String partyName) {
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.person_add_alt_1_outlined, color: Colors.orange),
+            SizedBox(width: 8),
+            Expanded(child: Text('New Party / Business')),
+          ],
+        ),
+        content: Text(
+          '"$partyName" is not in your Parties Directory yet.\n\n'
+          'Do you want to add this new party and continue saving, or edit its details (Phone, Address, GSTIN, Discount %) first?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(null),
+            child: const Text('Cancel'),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.of(ctx).pop('edit'),
+            child: const Text('Edit & Add Party'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop('quick_add'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Add Party & Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<bool> _promptDuplicateChallanConfirmation(ChallanEntry existing) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.orange),
+            SizedBox(width: 8),
+            Expanded(child: Text('Duplicate Challan Number')),
+          ],
+        ),
+        content: Text(
+          'Challan #${existing.challanNo} already exists for ${existing.partyName} (${Formatters.date(existing.date)}).\n\n'
+          'Do you still want to save this entry?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Save Anyway'),
+          ),
+        ],
+      ),
+    );
+    return result == true;
+  }
+
   Future<void> _saveEntry() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -364,25 +439,42 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     final provider = context.read<ChallanProvider>();
     final formattedPartyName = provider.formatCasedText(partyName);
 
-    // Validate party exists in registered parties (Prevent invalid/unregistered party saving)
-    final matchingParty = provider.parties.cast<Party?>().firstWhere(
+    // Validate party exists in registered parties; if new, prompt to add/edit first.
+    Party? matchingParty = provider.parties.cast<Party?>().firstWhere(
       (p) =>
           p?.name.trim().toLowerCase() == partyName.toLowerCase() ||
           p?.name.trim().toLowerCase() == formattedPartyName.toLowerCase(),
       orElse: () => null,
     );
     if (matchingParty == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Invalid party name. Please select an existing party or click "+" to add new party.'),
-          backgroundColor: AppColors.warningText,
-        ),
-      );
-      return;
+      final choice = await _promptNewPartyConfirmation(formattedPartyName);
+      if (!mounted || choice == null) return;
+
+      if (choice == 'edit') {
+        final created = await showDialog<Party>(
+          context: context,
+          builder: (_) => AddEditPartyDialog(initialName: formattedPartyName),
+        );
+        if (!mounted || created == null) return;
+        matchingParty = created;
+      } else if (choice == 'quick_add') {
+        matchingParty = await provider.addParty(name: formattedPartyName);
+        if (!mounted) return;
+      } else {
+        return;
+      }
+
+      final cased = provider.formatCasedText(matchingParty.name);
+      setState(() {
+        _selectedParty = matchingParty;
+        _partySearchController.text = cased;
+        _partyTextEditingController?.text = cased;
+      });
     }
     _selectedParty = matchingParty;
 
     final challanAmt = double.tryParse(_challanAmountController.text.trim()) ?? 0.0;
+    final discountPct = (double.tryParse(_discountController.text.trim()) ?? 0.0).clamp(0.0, 100.0);
     final discountAmt = _computeDiscountAmount(challanAmt);
     final finalAmt = double.tryParse(_finalAmountController.text.trim()) ?? 0.0;
     final gstAmt = _hasGst ? (double.tryParse(_gstAmountController.text.trim()) ?? 0.0) : 0.0;
@@ -414,6 +506,17 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     }
 
     final formattedChallanNo = _challanNoController.text.trim().toUpperCase();
+    final duplicateChallan = provider.challans.cast<ChallanEntry?>().firstWhere(
+      (c) =>
+          c != null &&
+          c.id != widget.entryToEdit?.id &&
+          c.challanNo.trim().toUpperCase() == formattedChallanNo,
+      orElse: () => null,
+    );
+    if (duplicateChallan != null) {
+      final proceed = await _promptDuplicateChallanConfirmation(duplicateChallan);
+      if (!proceed || !mounted) return;
+    }
     final formattedDesignNo = _designNoController.text.trim().toUpperCase();
     final formattedNotes = provider.formatCasedText(_notesController.text.trim());
     final formattedBankName = provider.formatCasedText(_bankNameController.text.trim());
@@ -481,6 +584,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         designNo: formattedDesignNo,
         challanAmount: challanAmt,
         discountAmount: discountAmt,
+        discountPercent: discountPct,
         finalAmount: finalAmt,
         paidAmount: paidAmt,
         gstBillNo: formattedGstBillNo,
@@ -502,6 +606,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         designNo: formattedDesignNo,
         challanAmount: challanAmt,
         discountAmount: discountAmt,
+        discountPercent: discountPct,
         finalAmount: finalAmt,
         paidAmount: paidAmt,
         gstBillNo: formattedGstBillNo,
@@ -522,7 +627,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   @override
   Widget build(BuildContext context) {
     final isEdit = widget.entryToEdit != null;
-    final provider = context.watch<ChallanProvider>();
+    final provider = context.read<ChallanProvider>();
     final parties = provider.parties;
     final casingStyle = provider.textCasingStyle;
     final isDark = provider.isDarkMode || Theme.of(context).brightness == Brightness.dark;
@@ -537,42 +642,31 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         const SingleActivator(LogicalKeyboardKey.enter, control: true): _saveEntry,
         const SingleActivator(LogicalKeyboardKey.enter, meta: true): _saveEntry,
       },
-      child: Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: screenWidth >= 960 ? 1140 : 860,
-          maxHeight: MediaQuery.of(context).size.height * 0.94,
-        ),
-        child: Padding(
-          padding: EdgeInsets.all(isMobile ? 14 : 24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // HEADER
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      isEdit ? 'Edit Challan & Bill Entry' : 'New Challan & Bill Entry',
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ],
-                ),
-                const Divider(height: 20),
-
-                // SCROLLABLE FORM BODY
-                Expanded(
+      child: Dialog.fullscreen(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        child: Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            title: Text(
+              isEdit ? 'Edit Challan & Bill Entry' : 'New Challan & Bill Entry',
+              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+            ),
+          ),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1180),
+              child: Padding(
+                padding: EdgeInsets.all(isMobile ? 12 : 20),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // SCROLLABLE FORM BODY
+                      Expanded(
                   child: FocusTraversalGroup(
                     policy: OrderedTraversalPolicy(),
                     child: SingleChildScrollView(
@@ -1165,8 +1259,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                             child: InkWell(
                                               onTap: () => _selectPrefix(prefix),
                                               borderRadius: BorderRadius.circular(6),
-                                              child: AnimatedContainer(
-                                                duration: const Duration(milliseconds: 150),
+                                              child: Container(
                                                 padding: const EdgeInsets.symmetric(
                                                     horizontal: 11, vertical: 4),
                                                 decoration: BoxDecoration(
@@ -1863,6 +1956,8 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         ),
       ),
       ),
+    ),
+    ),
     );
   }
 

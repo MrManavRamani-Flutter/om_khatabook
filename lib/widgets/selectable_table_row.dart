@@ -52,8 +52,8 @@ class KeyboardTableNavigator extends StatelessWidget {
 }
 
 /// Renders a table row with a crisp theme-colored outline border when selected
-/// (matching the Settings active card highlight).
-class SelectableTableRowBox extends StatelessWidget {
+/// and auto-scrolls the row into view on Up/Down arrow navigation.
+class SelectableTableRowBox extends StatefulWidget {
   final bool isSelected;
   final Color baseColor;
   final VoidCallback? onTap;
@@ -68,28 +68,50 @@ class SelectableTableRowBox extends StatelessWidget {
   });
 
   @override
+  State<SelectableTableRowBox> createState() => _SelectableTableRowBoxState();
+}
+
+class _SelectableTableRowBoxState extends State<SelectableTableRowBox> {
+  @override
+  void didUpdateWidget(covariant SelectableTableRowBox oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isSelected && widget.isSelected) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Scrollable.ensureVisible(
+          context,
+          duration: const Duration(milliseconds: 120),
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        );
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final borderColor = isDark ? AppColors.primaryLight : AppColors.primary;
 
     return Container(
       decoration: BoxDecoration(
-        color: isSelected
+        color: widget.isSelected
             ? AppColors.primary.withValues(alpha: isDark ? 0.14 : 0.08)
-            : baseColor,
+            : widget.baseColor,
         border: Border.all(
-          color: isSelected ? borderColor : Colors.transparent,
-          width: isSelected ? 1.8 : 0,
+          color: widget.isSelected ? borderColor : Colors.transparent,
+          width: widget.isSelected ? 1.8 : 0,
         ),
-        borderRadius: isSelected ? BorderRadius.circular(6) : BorderRadius.zero,
+        borderRadius:
+            widget.isSelected ? BorderRadius.circular(6) : BorderRadius.zero,
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: onTap,
+          onTap: widget.onTap,
           hoverColor: AppColors.primary.withValues(alpha: 0.06),
-          borderRadius: isSelected ? BorderRadius.circular(6) : BorderRadius.zero,
-          child: child,
+          borderRadius:
+              widget.isSelected ? BorderRadius.circular(6) : BorderRadius.zero,
+          child: widget.child,
         ),
       ),
     );

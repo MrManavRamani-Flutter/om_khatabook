@@ -11,6 +11,8 @@ import '../models/income_expense_entry.dart';
 import '../models/ledger_category_item.dart';
 import '../models/party.dart';
 
+String _encodeJsonList(List<Map<String, dynamic>> list) => jsonEncode(list);
+
 class StorageService {
   static const String _keyParties = 'om_parties_v2';
   static const String _keyChallans = 'om_challans_v2';
@@ -407,7 +409,10 @@ class StorageService {
 
   Future<void> saveParties(List<Party> parties) async {
     final list = parties.map((e) => e.toJson()).toList();
-    await _prefs.setString(_keyParties, jsonEncode(list));
+    final encoded = list.length >= 200
+        ? await compute(_encodeJsonList, list)
+        : jsonEncode(list);
+    await _prefs.setString(_keyParties, encoded);
   }
 
   // --- CHALLAN ENTRIES ---
@@ -428,7 +433,10 @@ class StorageService {
 
   Future<void> saveChallans(List<ChallanEntry> challans) async {
     final list = challans.map((e) => e.toJson()).toList();
-    await _prefs.setString(_keyChallans, jsonEncode(list));
+    final encoded = list.length >= 200
+        ? await compute(_encodeJsonList, list)
+        : jsonEncode(list);
+    await _prefs.setString(_keyChallans, encoded);
   }
 
   // --- USERS & AUTHENTICATION (RBAC) ---

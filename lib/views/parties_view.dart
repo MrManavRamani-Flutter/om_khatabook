@@ -11,6 +11,7 @@ import '../widgets/add_edit_party_dialog.dart';
 import '../widgets/app_snack_bar.dart';
 import '../widgets/password_confirmation_dialog.dart';
 import '../widgets/selectable_table_row.dart';
+import '../widgets/table_pagination_footer.dart';
 import 'party_ledger_detail_view.dart';
 
 class PartiesView extends StatefulWidget {
@@ -25,6 +26,8 @@ class _PartiesViewState extends State<PartiesView> {
   String _statusFilter = 'all'; // 'all', 'due', 'settled'
   String _sortBy = 'name'; // 'name', 'billed_desc', 'due_desc'
   int? _selectedRowIndex;
+  int _currentPage = 0;
+  int _pageSize = 50;
 
   void _openAddParty(BuildContext context) {
     showDialog(
@@ -412,12 +415,53 @@ class _PartiesViewState extends State<PartiesView> {
                   ),
                 ),
               )
-            else if (isMobile || provider.partyViewMode == LedgerViewMode.cards)
-              _buildCardsView(context, filtered, challans, provider)
-            else if (provider.partyViewMode == LedgerViewMode.table)
-              _buildExcelTableView(context, filtered, challans, provider)
-            else
-              _buildCompactListView(context, filtered, challans, provider),
+            else ...[
+              Builder(
+                builder: (context) {
+                  final totalCount = filtered.length;
+                  final effectiveSize = _pageSize <= 0 ? totalCount : _pageSize;
+                  final totalPages = totalCount == 0 ? 1 : (totalCount / effectiveSize).ceil();
+                  final safePage = _currentPage.clamp(0, totalPages - 1);
+                  final startIdx = safePage * effectiveSize;
+                  final endIdx = (startIdx + effectiveSize).clamp(0, totalCount);
+                  final pageParties = (_pageSize <= 0 || totalCount <= _pageSize)
+                      ? filtered
+                      : filtered.sublist(startIdx, endIdx);
+
+                  Widget content;
+                  if (isMobile || provider.partyViewMode == LedgerViewMode.cards) {
+                    content = _buildCardsView(context, pageParties, challans, provider);
+                  } else if (provider.partyViewMode == LedgerViewMode.table) {
+                    content = _buildExcelTableView(context, pageParties, challans, provider);
+                  } else {
+                    content = _buildCompactListView(context, pageParties, challans, provider);
+                  }
+
+                  if (totalCount <= 50) return content;
+
+                  return Column(
+                    children: [
+                      content,
+                      const SizedBox(height: 12),
+                      TablePaginationFooter(
+                        totalCount: totalCount,
+                        currentPage: safePage,
+                        pageSize: _pageSize,
+                        onPageChanged: (p) => setState(() {
+                          _currentPage = p;
+                          _selectedRowIndex = null;
+                        }),
+                        onPageSizeChanged: (s) => setState(() {
+                          _pageSize = s;
+                          _currentPage = 0;
+                          _selectedRowIndex = null;
+                        }),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ],
           ],
         ),
       ),
