@@ -24,6 +24,8 @@ class ChallanListView extends StatefulWidget {
 
 class _ChallanListViewState extends State<ChallanListView> {
   int? _selectedRowIndex;
+  int _currentPage = 0;
+  int _pageSize = 50; // 50, 100, or -1 (All)
 
   void _openAddDialog(BuildContext context) {
     showDialog(
@@ -971,20 +973,110 @@ class _ChallanListViewState extends State<ChallanListView> {
                   ),
                 ),
               )
-            else if (isMobile || provider.viewMode == LedgerViewMode.cards)
-              ListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: entries.length,
-                itemBuilder: (context, index) {
-                  final item = entries[index];
-                  return _buildChallanCard(context, item);
+            else ...[
+              Builder(
+                builder: (context) {
+                  final totalCount = entries.length;
+                  final effectiveSize = _pageSize <= 0 ? totalCount : _pageSize;
+                  final totalPages = totalCount == 0 ? 1 : (totalCount / effectiveSize).ceil();
+                  final safePage = _currentPage.clamp(0, totalPages - 1);
+                  final startIdx = safePage * effectiveSize;
+                  final endIdx = (startIdx + effectiveSize).clamp(0, totalCount);
+                  final pageEntries = (_pageSize <= 0 || totalCount <= _pageSize)
+                      ? entries
+                      : entries.sublist(startIdx, endIdx);
+
+                  Widget content;
+                  if (isMobile || provider.viewMode == LedgerViewMode.cards) {
+                    content = ListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: pageEntries.length,
+                      itemBuilder: (context, index) {
+                        return _buildChallanCard(context, pageEntries[index]);
+                      },
+                    );
+                  } else if (provider.viewMode == LedgerViewMode.compact) {
+                    content = _buildCompactListView(context, pageEntries);
+                  } else {
+                    content = _buildExcelTableView(context, pageEntries);
+                  }
+
+                  if (totalCount <= 50) return content;
+
+                  return Column(
+                    children: [
+                      content,
+                      const SizedBox(height: 12),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 12,
+                            runSpacing: 8,
+                            children: [
+                              Text(
+                                'Showing ${startIdx + 1}–$endIdx of $totalCount entries',
+                                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                              ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Text('Rows: ', style: TextStyle(fontSize: 12)),
+                                  for (final size in [50, 100, -1])
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 4),
+                                      child: ChoiceChip(
+                                        visualDensity: VisualDensity.compact,
+                                        label: Text(size == -1 ? 'All' : '$size', style: const TextStyle(fontSize: 11.5)),
+                                        selected: _pageSize == size,
+                                        onSelected: (_) => setState(() {
+                                          _pageSize = size;
+                                          _currentPage = 0;
+                                          _selectedRowIndex = null;
+                                        }),
+                                      ),
+                                    ),
+                                  if (_pageSize > 0 && totalPages > 1) ...[
+                                    const SizedBox(width: 8),
+                                    IconButton(
+                                      visualDensity: VisualDensity.compact,
+                                      icon: const Icon(Icons.chevron_left),
+                                      onPressed: safePage > 0
+                                          ? () => setState(() {
+                                                _currentPage = safePage - 1;
+                                                _selectedRowIndex = null;
+                                              })
+                                          : null,
+                                    ),
+                                    Text(
+                                      'Page ${safePage + 1} / $totalPages',
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                    ),
+                                    IconButton(
+                                      visualDensity: VisualDensity.compact,
+                                      icon: const Icon(Icons.chevron_right),
+                                      onPressed: safePage < totalPages - 1
+                                          ? () => setState(() {
+                                                _currentPage = safePage + 1;
+                                                _selectedRowIndex = null;
+                                              })
+                                          : null,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
                 },
-              )
-            else if (provider.viewMode == LedgerViewMode.compact)
-              _buildCompactListView(context, entries)
-            else
-              _buildExcelTableView(context, entries),
+              ),
+            ],
           ],
         ),
       ),

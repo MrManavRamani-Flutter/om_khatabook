@@ -196,9 +196,45 @@ class ChallanProvider extends ChangeNotifier {
 
   ChallanProvider(this._storage);
 
-  List<Party> get parties => _parties.where((p) => !p.isDeleted).toList();
+  List<Party>? _cachedActiveParties;
+  List<ChallanEntry>? _cachedActiveChallans;
+  List<ChallanEntry>? _cachedFilteredChallans;
+  List<ChallanEntry>? _cachedOverdueChallans;
+  double? _cachedTotalChallan;
+  double? _cachedTotalDiscount;
+  double? _cachedTotalFinal;
+  double? _cachedTotalPaid;
+  double? _cachedTotalGst;
+  double? _cachedTotalUnpaid;
+  double? _cachedTotalReceived;
+  int? _cachedUnpaidWarningCount;
+
+  void _invalidateCache() {
+    _cachedActiveParties = null;
+    _cachedActiveChallans = null;
+    _cachedFilteredChallans = null;
+    _cachedOverdueChallans = null;
+    _cachedTotalChallan = null;
+    _cachedTotalDiscount = null;
+    _cachedTotalFinal = null;
+    _cachedTotalPaid = null;
+    _cachedTotalGst = null;
+    _cachedTotalUnpaid = null;
+    _cachedTotalReceived = null;
+    _cachedUnpaidWarningCount = null;
+  }
+
+  @override
+  void notifyListeners() {
+    _invalidateCache();
+    super.notifyListeners();
+  }
+
+  List<Party> get parties =>
+      _cachedActiveParties ??= _parties.where((p) => !p.isDeleted).toList();
   List<Party> get deletedParties => _parties.where((p) => p.isDeleted).toList();
-  List<ChallanEntry> get challans => _challans.where((c) => !c.isDeleted).toList();
+  List<ChallanEntry> get challans =>
+      _cachedActiveChallans ??= _challans.where((c) => !c.isDeleted).toList();
   List<ChallanEntry> get deletedChallans => _challans.where((c) => c.isDeleted).toList();
   int get recycleBinCount => deletedChallans.length + deletedParties.length;
   List<AuditLogEntry> get auditLogs => List.unmodifiable(_auditLogs);
@@ -519,6 +555,7 @@ class ChallanProvider extends ChangeNotifier {
 
   // --- FILTERED ENTRIES ---
   List<ChallanEntry> get filteredChallans {
+    if (_cachedFilteredChallans != null) return _cachedFilteredChallans!;
     final now = DateTime.now();
 
     final result = challans.where((item) {
@@ -614,6 +651,7 @@ class ChallanProvider extends ChangeNotifier {
           _sortAscending ? a.date.compareTo(b.date) : b.date.compareTo(a.date));
     }
 
+    _cachedFilteredChallans = result;
     return result;
   }
 
@@ -685,53 +723,89 @@ class ChallanProvider extends ChangeNotifier {
     return list;
   }
 
-  // --- SUMMARY TOTALS ---
-  double get totalChallanAmount =>
-      filteredChallans.fold(0.0, (sum, item) => sum + item.challanAmount);
+  // --- SUMMARY TOTALS (SINGLE-PASS CACHED) ---
+  void _ensureSummaryTotals() {
+    if (_cachedTotalChallan != null) return;
+    double challanSum = 0.0;
+    double discountSum = 0.0;
+    double finalSum = 0.0;
+    double paidSum = 0.0;
+    double gstSum = 0.0;
+    double unpaidSum = 0.0;
+    double receivedSum = 0.0;
+    int warningCount = 0;
 
-  double get totalDiscountAmount =>
-      filteredChallans.fold(0.0, (sum, item) => sum + item.discountAmount);
+    for (final c in filteredChallans) {
+      challanSum += c.challanAmount;
+      discountSum += c.discountAmount;
+      finalSum += c.finalAmount;
+      paidSum += c.paidAmount;
+      gstSum += c.gstAmount;
+      if (c.paymentOption == PaymentOption.cash) {
+        unpaidSum += c.remainingAmount;
+        receivedSum += c.paidAmount;
+      } else if (c.paymentOption == PaymentOption.cheque) {
+        if (c.chequeDetails?.status == ChequeStatus.cleared) {
+          receivedSum += c.finalAmount;
+        } else {
+          unpaidSum += c.finalAmount;
+        }
+      }
+      if (c.hasWarning) warningCount++;
+    }
 
-  double get totalFinalAmount =>
-      filteredChallans.fold(0.0, (sum, item) => sum + item.finalAmount);
+    _cachedTotalChallan = challanSum;
+    _cachedTotalDiscount = discountSum;
+    _cachedTotalFinal = finalSum;
+    _cachedTotalPaid = paidSum;
+    _cachedTotalGst = gstSum;
+    _cachedTotalUnpaid = unpaidSum;
+    _cachedTotalReceived = receivedSum;
+    _cachedUnpaidWarningCount = warningCount;
+  }
 
-  double get totalPaidAmount =>
-      filteredChallans.fold(0.0, (sum, item) => sum + item.paidAmount);
+  double get totalChallanAmount {
+    _ensureSummaryTotals();
+    return _cachedTotalChallan!;
+  }
 
-  double get totalGstAmount =>
-      filteredChallans.fold(0.0, (sum, item) => sum + item.gstAmount);
+  double get totalDiscountAmount {
+    _ensureSummaryTotals();
+    return _cachedTotalDiscount!;
+  }
+
+  double get totalFinalAmount {
+    _ensureSummaryTotals();
+    return _cachedTotalFinal!;
+  }
+
+  double get totalPaidAmount {
+    _ensureSummaryTotals();
+    return _cachedTotalPaid!;
+  }
+
+  double get totalGstAmount {
+    _ensureSummaryTotals();
+    return _cachedTotalGst!;
+  }
 
   double get totalUnpaidAmount {
-    double sum = 0.0;
-    for (var c in filteredChallans) {
-      if (c.paymentOption == PaymentOption.cash) {
-        sum += c.remainingAmount;
-      } else if (c.paymentOption == PaymentOption.cheque &&
-          c.chequeDetails?.status != ChequeStatus.cleared) {
-        sum += c.finalAmount;
-      }
-    }
-    return sum;
+    _ensureSummaryTotals();
+    return _cachedTotalUnpaid!;
   }
 
   double get totalReceivedAmount {
-    double sum = 0.0;
-    for (var c in filteredChallans) {
-      if (c.paymentOption == PaymentOption.cash) {
-        sum += c.paidAmount;
-      } else if (c.paymentOption == PaymentOption.cheque &&
-          c.chequeDetails?.status == ChequeStatus.cleared) {
-        sum += c.finalAmount;
-      }
-    }
-    return sum;
+    _ensureSummaryTotals();
+    return _cachedTotalReceived!;
   }
 
-  int get unpaidWarningCount =>
-      filteredChallans.where((c) => c.hasWarning).length;
+  int get unpaidWarningCount {
+    _ensureSummaryTotals();
+    return _cachedUnpaidWarningCount!;
+  }
 
   /// Active overdue unpaid challans (due date passed and entry is not fully paid)
-  List<ChallanEntry> get overdueChallans =>
+  List<ChallanEntry> get overdueChallans => _cachedOverdueChallans ??=
       challans.where((c) => !c.isFullyPaid && c.isPaymentOverdue).toList();
 
   int get overdueCount => overdueChallans.length;

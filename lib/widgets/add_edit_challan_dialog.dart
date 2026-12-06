@@ -44,6 +44,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   final _gstPercentageController = TextEditingController(text: '5');
   final _notesController = TextEditingController();
   final _saveButtonFocusNode = FocusNode();
+  final ValueNotifier<int> _calcVersion = ValueNotifier<int>(0);
 
   TextEditingController? _partyTextEditingController;
   TextEditingController? _gstBillTextController;
@@ -191,6 +192,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     _chequeAmountController.dispose();
     _customDaysController.dispose();
     _saveButtonFocusNode.dispose();
+    _calcVersion.dispose();
     super.dispose();
   }
 
@@ -310,7 +312,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
           : '';
       _onFinalAmountChanged(_finalAmountController.text);
     } else {
-      setState(() {});
+      _calcVersion.value++;
     }
   }
 
@@ -322,7 +324,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       _paidAmountController.text = val;
     }
     _recalculateGst();
-    setState(() {});
+    _calcVersion.value++;
   }
 
   Future<void> _openQuickAddParty() async {
@@ -939,8 +941,13 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                               ),
                               prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
                               hintText: '0 (Optional)',
-                              helperText: _discountHelperText(),
-                              helperStyle: const TextStyle(fontSize: 10),
+                              helper: ValueListenableBuilder<int>(
+                                valueListenable: _calcVersion,
+                                builder: (_, _, _) => Text(
+                                  _discountHelperText(),
+                                  style: const TextStyle(fontSize: 10),
+                                ),
+                              ),
                             ),
                             validator: (v) {
                               if (v == null || v.trim().isEmpty) return null; // Optional
@@ -1015,8 +1022,13 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                     ),
                                     prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
                                     hintText: '0 (Optional)',
-                                    helperText: _discountHelperText(),
-                                    helperStyle: const TextStyle(fontSize: 10),
+                                    helper: ValueListenableBuilder<int>(
+                                      valueListenable: _calcVersion,
+                                      builder: (_, _, _) => Text(
+                                        _discountHelperText(),
+                                        style: const TextStyle(fontSize: 10),
+                                      ),
+                                    ),
                                   ),
                                   validator: (v) {
                                     if (v == null || v.trim().isEmpty) return null; // Optional
@@ -1320,14 +1332,17 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                           const SizedBox(height: 6),
                                           Padding(
                                             padding: const EdgeInsets.only(left: 4),
-                                            child: Text(
-                                              _calcHintText(),
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w600,
-                                                color: AppColors.primary,
+                                            child: ValueListenableBuilder<int>(
+                                              valueListenable: _calcVersion,
+                                              builder: (_, _, _) => Text(
+                                                _calcHintText(),
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: AppColors.primary,
+                                                ),
+                                                overflow: TextOverflow.ellipsis,
                                               ),
-                                              overflow: TextOverflow.ellipsis,
                                             ),
                                           ),
                                         ],

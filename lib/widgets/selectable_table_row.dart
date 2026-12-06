@@ -72,8 +72,7 @@ class SelectableTableRowBox extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final borderColor = isDark ? AppColors.primaryLight : AppColors.primary;
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 120),
+    return Container(
       decoration: BoxDecoration(
         color: isSelected
             ? AppColors.primary.withValues(alpha: isDark ? 0.14 : 0.08)
