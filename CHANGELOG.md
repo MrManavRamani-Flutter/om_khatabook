@@ -2,6 +2,14 @@
 
 All notable changes, UI improvements, performance optimizations, and build updates are documented in this file.
 
+## [2.3.0+5] — Version 2.3.0 (Build 5)
+### Improved
+- **Single-Line Amounts & Column Proportions**: Wrapped all table amount cells (`Challan Amt`, `Discount`, `Final Amt`, `Paid / Recvd`, `Balance Due`, `Total Billed`) in `FittedBox(fit: BoxFit.scaleDown)` with `maxLines: 1` and shrunk secondary `Notes` column flex so amounts stay on one crisp line.
+- **Theme-Aware Icons**: Fixed `AppTheme.buildTheme` `iconTheme` / `primaryIconTheme` and table `More Actions` icons so dark and light mode icons always maintain proper contrast.
+- **Redesigned Settings (No Double Sidebar)**: Replaced the redundant inner vertical sidebar with a unified Settings header and horizontal pill tabs separating **Theme & Display**, **Company & Branding**, **Preferences & Security**, **Backup & Data**, **Activity Logs**, and **Version & Changelog**.
+
+---
+
 ## [2.2.0+4] — Version 2.2.0 (Build 4)
 ### Added
 - **Global Font Size & UI Scale**: Added `Font Size & UI Scale` (85% – 125% presets + slider with Reset) in **Settings → Appearance & Branding**, persisted in local storage and applied globally across all screens, tables, and dialogs via `MediaQuery.textScaler` and scaled `ThemeData` density/icons/padding.

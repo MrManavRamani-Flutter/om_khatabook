@@ -826,13 +826,22 @@ class _PartiesViewState extends State<PartiesView> {
                         // TOTAL BILLED
                         Expanded(
                           flex: 3,
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: Text(
-                              totalBilled > 0 ? Formatters.currency(totalBilled) : '-',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  totalBilled > 0 ? Formatters.currency(totalBilled) : '-',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -840,14 +849,23 @@ class _PartiesViewState extends State<PartiesView> {
                         // BALANCE DUE
                         Expanded(
                           flex: 3,
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: Text(
-                              totalDue > 0 ? Formatters.currency(totalDue) : '-',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: totalDue > 0 ? AppColors.warningText : Colors.grey,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  totalDue > 0 ? Formatters.currency(totalDue) : '-',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: totalDue > 0 ? AppColors.warningText : Colors.grey,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -882,7 +900,11 @@ class _PartiesViewState extends State<PartiesView> {
                             child: PopupMenuButton<String>(
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                              icon: const Icon(Icons.more_vert, size: 18),
+                              icon: Icon(
+                                Icons.more_vert,
+                                size: 18,
+                                color: isDark ? Colors.white70 : const Color(0xFF475569),
+                              ),
                               tooltip: 'More Actions',
                               onSelected: (val) {
                                 if (val == 'view') {

@@ -445,283 +445,201 @@ class _SettingsViewState extends State<SettingsView> {
     final categories = <Map<String, dynamic>>[
       {
         'id': 0,
-        'title': 'Appearance & Branding',
-        'subtitle': 'Company logo, theme & typography',
+        'title': 'Theme & Display',
         'icon': Icons.palette_outlined,
       },
       {
         'id': 1,
-        'title': 'Backup & Data Safety',
-        'subtitle': 'JSON exports, restore & database',
-        'icon': Icons.backup_outlined,
+        'title': 'Company & Branding',
+        'icon': Icons.business_outlined,
       },
       {
         'id': 2,
-        'title': 'Activity & Audit Logs',
-        'subtitle': 'Add, update & delete history',
-        'icon': Icons.history_rounded,
+        'title': 'Preferences & Security',
+        'icon': Icons.tune_rounded,
       },
       {
         'id': 3,
+        'title': 'Backup & Data',
+        'icon': Icons.backup_outlined,
+      },
+      {
+        'id': 4,
+        'title': 'Activity Logs',
+        'icon': Icons.history_rounded,
+      },
+      {
+        'id': 5,
         'title': 'Version & Changelog',
-        'subtitle': 'v2.2.0 (Build 4) release notes',
         'icon': Icons.new_releases_outlined,
       },
     ];
 
-    if (isMobile) {
-      return Scaffold(
-        backgroundColor: Colors.transparent,
-        body: Column(
-          children: [
-            // TOP MOBILE CATEGORY SELECTOR
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                border: Border(
-                  bottom: BorderSide(
-                    color: Theme.of(context).dividerColor.withValues(alpha: 0.15),
-                  ),
-                ),
-              ),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: categories.map((cat) {
-                    final catId = cat['id'] as int;
-                    final isSelected = _selectedCategoryIndex == catId;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: InkWell(
-                        onTap: () => setState(() => _selectedCategoryIndex = catId),
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppColors.primary.withValues(alpha: isDark ? 0.2 : 0.1)
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: isSelected
-                                  ? AppColors.primary
-                                  : Theme.of(context).dividerColor.withValues(alpha: 0.2),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                cat['icon'] as IconData,
-                                size: 18,
-                                color: isSelected ? AppColors.primary : Colors.grey,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                cat['title'] as String,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                  color: isSelected ? AppColors.primary : null,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-            ),
-
-            // CONTENT
-            Expanded(
-              child: _buildSelectedCategoryContent(context, auth, provider, isDark),
-            ),
-          ],
-        ),
-      );
-    }
-
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // LEFT VERTICAL NAVIGATION SUB-SIDEBAR (WIDTH: 260px)
+          // UNIFIED SETTINGS HEADER + HORIZONTAL TABS (NO DOUBLE SIDEBAR)
           Container(
-            width: 260,
+            padding: EdgeInsets.fromLTRB(
+              isMobile ? 14 : 24,
+              isMobile ? 12 : 18,
+              isMobile ? 14 : 24,
+              12,
+            ),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+              color: Theme.of(context).cardColor,
               border: Border(
-                right: BorderSide(
-                  color: Theme.of(context).dividerColor.withValues(alpha: 0.15),
+                bottom: BorderSide(
+                  color: Theme.of(context).dividerColor.withValues(alpha: 0.16),
                 ),
               ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // HEADER
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 20, 18, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        Icons.settings_outlined,
+                        color: AppColors.primary,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(
-                            Icons.tune_rounded,
-                            color: AppColors.primary,
-                            size: 22,
-                          ),
-                          SizedBox(width: 8),
-                          Text(
+                          const Text(
                             'Settings',
                             style: TextStyle(
-                              fontSize: 16,
+                              fontSize: 19,
                               fontWeight: FontWeight.bold,
-                              letterSpacing: -0.2,
+                              letterSpacing: -0.3,
                             ),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        'Appearance, branding & data safety',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.color
-                              ?.withValues(alpha: 0.7),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Divider(height: 1),
-
-                // VERTICAL CATEGORY NAV TILES
-                Expanded(
-                  child: ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                    itemCount: categories.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 6),
-                    itemBuilder: (context, index) {
-                      final cat = categories[index];
-                      final catId = cat['id'] as int;
-                      final isSelected = _selectedCategoryIndex == catId;
-
-                      return Container(
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? AppColors.primary.withValues(alpha: isDark ? 0.2 : 0.1)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(10),
-                          border: isSelected
-                              ? Border.all(color: AppColors.primary.withValues(alpha: 0.3))
-                              : null,
-                        ),
-                        child: ListTile(
-                          dense: true,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10)),
-                          leading: Icon(
-                            cat['icon'] as IconData,
-                            size: 20,
-                            color: isSelected ? AppColors.primary : Colors.grey,
-                          ),
-                          title: Text(
-                            cat['title'] as String,
+                          Text(
+                            'Theme, company branding, preferences, backups & audit logs',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                              color: isSelected ? AppColors.primary : null,
-                            ),
-                          ),
-                          subtitle: Text(
-                            cat['subtitle'] as String,
-                            style: TextStyle(
-                              fontSize: 10.5,
+                              fontSize: 12,
                               color: Theme.of(context)
                                   .textTheme
                                   .bodySmall
                                   ?.color
-                                  ?.withValues(alpha: 0.7),
+                                  ?.withValues(alpha: 0.72),
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
-                          onTap: () {
-                            setState(() => _selectedCategoryIndex = catId);
-                          },
-                        ),
-                      );
-                    },
-                  ),
-                ),
-
-                // FOOTER: CURRENT COMPANY BRAND
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  margin: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: Theme.of(context).dividerColor.withValues(alpha: 0.15),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 14,
-                        backgroundColor: AppColors.primary,
-                        child: Icon(
-                          Icons.storefront,
-                          size: 14,
-                          color: Colors.white,
-                        ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                    ),
+                    if (!isMobile)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: AppColors.primary.withValues(alpha: 0.28),
+                          ),
+                        ),
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              provider.companyName,
-                              style: const TextStyle(
-                                  fontSize: 11.5, fontWeight: FontWeight.bold),
-                              overflow: TextOverflow.ellipsis,
+                            Icon(
+                              Icons.storefront_outlined,
+                              size: 14,
+                              color: AppColors.primary,
                             ),
+                            const SizedBox(width: 6),
                             Text(
-                              provider.companyTagline,
+                              '${provider.companyName}  •  v2.3.0',
                               style: TextStyle(
-                                fontSize: 9.5,
-                                color: AppColors.primary,
+                                fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
+                                color: AppColors.primary,
                               ),
-                              overflow: TextOverflow.ellipsis,
                             ),
                           ],
                         ),
                       ),
-                    ],
+                  ],
+                ),
+                const SizedBox(height: 14),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: categories.map((cat) {
+                      final catId = cat['id'] as int;
+                      final isSelected = _selectedCategoryIndex == catId;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: InkWell(
+                          onTap: () => setState(() => _selectedCategoryIndex = catId),
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 9,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? AppColors.primary.withValues(alpha: isDark ? 0.22 : 0.12)
+                                  : Theme.of(context)
+                                      .scaffoldBackgroundColor
+                                      .withValues(alpha: isDark ? 0.5 : 0.7),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: isSelected
+                                    ? AppColors.primary
+                                    : Theme.of(context).dividerColor.withValues(alpha: 0.2),
+                                width: isSelected ? 1.4 : 1.0,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  cat['icon'] as IconData,
+                                  size: 16,
+                                  color: isSelected
+                                      ? AppColors.primary
+                                      : (isDark ? Colors.white70 : const Color(0xFF475569)),
+                                ),
+                                const SizedBox(width: 7),
+                                Text(
+                                  cat['title'] as String,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                    color: isSelected ? AppColors.primary : null,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
                   ),
                 ),
               ],
             ),
           ),
 
-          // RIGHT MAIN CONTENT AREA
+          // MAIN CONTENT AREA (FULL WIDTH)
           Expanded(
             child: _buildSelectedCategoryContent(context, auth, provider, isDark),
           ),
@@ -738,22 +656,128 @@ class _SettingsViewState extends State<SettingsView> {
   ) {
     switch (_selectedCategoryIndex) {
       case 0:
-        return _buildAppearanceAndBrandingPage(context, provider, auth, isDark);
+        return _buildThemeAndDisplayPage(context, provider, isDark);
       case 1:
-        return _buildBackupAndDatabasePage(context, provider, auth, isDark);
+        return _buildCompanyBrandingPage(context, provider, isDark);
       case 2:
-        return const AuditLogView();
+        return _buildPreferencesAndSecurityPage(context, provider, auth, isDark);
       case 3:
+        return _buildBackupAndDatabasePage(context, provider, auth, isDark);
+      case 4:
+        return const AuditLogView();
+      case 5:
         return _buildVersionAndChangelogPage(context, isDark);
       default:
-        return _buildAppearanceAndBrandingPage(context, provider, auth, isDark);
+        return _buildThemeAndDisplayPage(context, provider, isDark);
     }
   }
 
   // ===========================================================================
-  // CATEGORY 0: APPEARANCE & COMPANY BRANDING (INLINE VERTICAL CONFIGURATION)
+  // TAB 0: THEME & DISPLAY (LIGHT/DARK, COLORS, FONT & UI SCALE)
   // ===========================================================================
-  Widget _buildAppearanceAndBrandingPage(
+  Widget _buildThemeAndDisplayPage(
+    BuildContext context,
+    ChallanProvider provider,
+    bool isDark,
+  ) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isMobile = screenWidth < 768;
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.all(isMobile ? 14 : 24),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1080),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Theme & Display',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                'Customize light/dark mode, theme colors, status highlights, and global UI/font size.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: Theme.of(context)
+                      .textTheme
+                      .bodySmall
+                      ?.color
+                      ?.withValues(alpha: 0.8),
+                ),
+              ),
+              const SizedBox(height: 20),
+              _buildThemeModeCard(context, provider, isDark),
+              const SizedBox(height: 18),
+              _buildThemeColorCombinationAndStatusCard(context, provider, isDark),
+              const SizedBox(height: 18),
+              _buildDisplayScaleCard(context, provider, isDark),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // TAB 1: COMPANY & BRANDING (LOGOS, BUSINESS DETAILS, ADMIN PROFILE)
+  // ===========================================================================
+  Widget _buildCompanyBrandingPage(
+    BuildContext context,
+    ChallanProvider provider,
+    bool isDark,
+  ) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isMobile = screenWidth < 768;
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.all(isMobile ? 14 : 24),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1080),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Company & Branding',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                'Manage your company logo, GSTIN, invoice/bank details, and operator profile.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: Theme.of(context)
+                      .textTheme
+                      .bodySmall
+                      ?.color
+                      ?.withValues(alpha: 0.8),
+                ),
+              ),
+              const SizedBox(height: 20),
+              _buildCompanyBrandingCard(context, provider, isDark),
+              const SizedBox(height: 18),
+              _buildAdminProfileCard(context, provider, isDark),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // TAB 2: PREFERENCES & SECURITY (TEXT CASING, AUTO-LOGOUT, PASSWORD)
+  // ===========================================================================
+  Widget _buildPreferencesAndSecurityPage(
     BuildContext context,
     ChallanProvider provider,
     AuthProvider auth,
@@ -764,58 +788,39 @@ class _SettingsViewState extends State<SettingsView> {
 
     return SingleChildScrollView(
       padding: EdgeInsets.all(isMobile ? 14 : 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Appearance & Company Branding',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              letterSpacing: -0.3,
-            ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1080),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Preferences & Security',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                'Configure data-entry text formatting, idle lock timeout, password, and session.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: Theme.of(context)
+                      .textTheme
+                      .bodySmall
+                      ?.color
+                      ?.withValues(alpha: 0.8),
+                ),
+              ),
+              const SizedBox(height: 20),
+              _buildTextCasingCard(context, provider, isDark),
+              const SizedBox(height: 18),
+              _buildLogoutCard(context, auth, isDark),
+            ],
           ),
-          const SizedBox(height: 3),
-          Text(
-            'Manage company branding, logo, profile, and preferences.',
-            style: TextStyle(
-              fontSize: 12.5,
-              color: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.color
-                  ?.withValues(alpha: 0.8),
-            ),
-          ),
-          const SizedBox(height: 22),
-
-          // 1. COMPANY BRAND IDENTITY & OFFICIAL LOGO (INLINE)
-          _buildCompanyBrandingCard(context, provider, isDark),
-          const SizedBox(height: 20),
-
-          // 2. OPERATOR / ADMIN PROFILE & AVATAR (INLINE)
-          _buildAdminProfileCard(context, provider, isDark),
-          const SizedBox(height: 20),
-
-          // 3. DISPLAY THEME MODE
-          _buildThemeModeCard(context, provider, isDark),
-          const SizedBox(height: 20),
-
-          // 3.1. THEME COLOR COMBINATIONS & STATUS COLORS
-          _buildThemeColorCombinationAndStatusCard(context, provider, isDark),
-          const SizedBox(height: 20),
-
-          // 3.2. GLOBAL FONT SIZE & UI SCALE
-          _buildDisplayScaleCard(context, provider, isDark),
-          const SizedBox(height: 20),
-
-          // 4. TEXT CASING & TYPOGRAPHY
-          _buildTextCasingCard(context, provider, isDark),
-          const SizedBox(height: 20),
-
-          // 5. OPERATOR SESSION & SECURITY LOGOUT
-          _buildLogoutCard(context, auth, isDark),
-        ],
+        ),
       ),
     );
   }
@@ -2710,10 +2715,23 @@ class _SettingsViewState extends State<SettingsView> {
   Widget _buildVersionAndChangelogPage(BuildContext context, bool isDark) {
     final releases = <Map<String, dynamic>>[
       {
-        'version': 'v2.2.0',
-        'build': 'Build 4',
+        'version': 'v2.3.0',
+        'build': 'Build 5',
         'date': 'Current Release',
         'isCurrent': true,
+        'title': 'Single-Line Amounts, Theme Icons & Clean Tabbed Settings',
+        'changes': <String>[
+          'Locked all table amount cells (Challan Amt, Discount, Final Amt, Paid/Recvd, Balance Due) to a single line using FittedBox so amounts never wrap to 2-3 lines.',
+          'Adjusted table column proportions so less-critical Notes stay compact while Discount & Amount columns have proper breathing room.',
+          'Fixed dark/light theme icon contrast across AppTheme and table action menus.',
+          'Redesigned Settings to remove the redundant second sidebar and cleanly separated Theme & Display, Company & Branding, Preferences & Security, Backup & Data, Activity Logs, and Version & Changelog into top horizontal tabs.',
+        ],
+      },
+      {
+        'version': 'v2.2.0',
+        'build': 'Build 4',
+        'date': 'Previous Release',
+        'isCurrent': false,
         'title': 'Global Font & UI Scale, Clean TOTAL Footer Alignment',
         'changes': <String>[
           'Fixed TOTAL footer rows in Challan Ledger, Party Ledger Detail, Parties Directory, and Net Profit & Loss so large rupee figures and discounts never wrap or overlap.',
@@ -2801,7 +2819,7 @@ class _SettingsViewState extends State<SettingsView> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Installed Version: 2.2.0 (Build 4)  •  macOS Desktop',
+                        'Installed Version: 2.3.0 (Build 5)  •  macOS Desktop',
                         style: TextStyle(
                           fontSize: 13,
                           color: Theme.of(context)
@@ -2827,7 +2845,7 @@ class _SettingsViewState extends State<SettingsView> {
                     ),
                   ),
                   child: Text(
-                    'v2.2.0+4',
+                    'v2.3.0+5',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,

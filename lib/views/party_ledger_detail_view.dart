@@ -1836,14 +1836,14 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                     ),
                   ),
                 ),
-                const Expanded(flex: 3, child: Text('NOTES / REMARKS', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))),
-                const Expanded(flex: 2, child: Align(alignment: Alignment.centerRight, child: Text('CHALLAN AMT', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B))))),
+                const Expanded(flex: 2, child: Text('NOTES / REMARKS', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))),
+                const Expanded(flex: 2, child: Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Align(alignment: Alignment.centerRight, child: Text('CHALLAN AMT', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))))),
                 const Expanded(flex: 2, child: Align(alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.only(left: 8), child: Text('GST BILL & AMT', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))))),
                 const Expanded(flex: 1, child: Align(alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.only(left: 4), child: Text('DESIGN', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))))),
-                const Expanded(flex: 1, child: Align(alignment: Alignment.centerRight, child: Text('DISC.', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B))))),
-                const Expanded(flex: 2, child: Align(alignment: Alignment.centerRight, child: Text('FINAL AMT', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B))))),
-                const Expanded(flex: 2, child: Align(alignment: Alignment.centerRight, child: Text('PAID / RECVD', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B))))),
-                const Expanded(flex: 2, child: Align(alignment: Alignment.centerRight, child: Text('BALANCE DUE', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B))))),
+                const Expanded(flex: 2, child: Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Align(alignment: Alignment.centerRight, child: Text('DISC.', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))))),
+                const Expanded(flex: 2, child: Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Align(alignment: Alignment.centerRight, child: Text('FINAL AMT', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))))),
+                const Expanded(flex: 2, child: Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Align(alignment: Alignment.centerRight, child: Text('PAID / RECVD', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))))),
+                const Expanded(flex: 2, child: Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Align(alignment: Alignment.centerRight, child: Text('BALANCE DUE', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))))),
                 const SizedBox(width: 80, child: Center(child: Text('STATUS', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF737373))))),
                 const SizedBox(width: 54, child: Center(child: Text('MORE', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF737373))))),
               ],
@@ -1924,7 +1924,7 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                         ),
                         // NOTES / REMARKS
                         Expanded(
-                          flex: 3,
+                          flex: 2,
                           child: Text(
                             item.notes.isNotEmpty ? item.notes : 'No remarks',
                             style: TextStyle(
@@ -1932,17 +1932,27 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                               color: item.notes.isNotEmpty ? null : Colors.grey,
                               fontStyle: item.notes.isNotEmpty ? FontStyle.normal : FontStyle.italic,
                             ),
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         // CHALLAN AMT
                         Expanded(
                           flex: 2,
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: Text(
-                              Formatters.currency(item.challanAmount),
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  Formatters.currency(item.challanAmount),
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -1959,6 +1969,7 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                                 fontSize: 11,
                                 color: item.gstBillNo.isNotEmpty ? null : Colors.grey,
                               ),
+                              maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -1979,6 +1990,7 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                                       ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                       : Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.4),
                                 ),
+                                maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -1986,19 +1998,28 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                         ),
                         // DISCOUNT
                         Expanded(
-                          flex: 1,
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: Text(
-                              item.discountAmount > 0
-                                  ? Formatters.currency(item.discountAmount)
-                                  : '-',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w500,
-                                color: item.discountAmount > 0
-                                    ? (isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706))
-                                    : Colors.grey,
+                          flex: 2,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  item.discountAmount > 0
+                                      ? Formatters.currency(item.discountAmount)
+                                      : '-',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: item.discountAmount > 0
+                                        ? (isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706))
+                                        : Colors.grey,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -2006,16 +2027,25 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                         // FINAL AMT
                         Expanded(
                           flex: 2,
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: Text(
-                              Formatters.currency(item.finalAmount),
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: hasWarning
-                                    ? provider.getEffectiveWarningTextColor(isDark)
-                                    : (isPartialCash ? provider.getEffectivePartialTextColor(isDark) : provider.primaryColor),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  Formatters.currency(item.finalAmount),
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: hasWarning
+                                        ? provider.getEffectiveWarningTextColor(isDark)
+                                        : (isPartialCash ? provider.getEffectivePartialTextColor(isDark) : provider.primaryColor),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -2023,14 +2053,23 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                         // PAID / RECVD
                         Expanded(
                           flex: 2,
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: Text(
-                              Formatters.currency(item.paidAmount),
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: item.isFullyPaid ? provider.getEffectiveSuccessTextColor(isDark) : provider.getEffectivePartialTextColor(isDark),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  Formatters.currency(item.paidAmount),
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: item.isFullyPaid ? provider.getEffectiveSuccessTextColor(isDark) : provider.getEffectivePartialTextColor(isDark),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -2038,22 +2077,30 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                         // BALANCE DUE
                         Expanded(
                           flex: 2,
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  dueAmt > 0 ? Formatters.currency(dueAmt) : '-',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: dueAmt > 0
-                                        ? (item.isPaymentOverdue ? const Color(0xFFDC2626) : provider.getEffectiveWarningTextColor(isDark))
-                                        : Colors.grey,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerRight,
+                                    child: Text(
+                                      dueAmt > 0 ? Formatters.currency(dueAmt) : '-',
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        color: dueAmt > 0
+                                            ? (item.isPaymentOverdue ? const Color(0xFFDC2626) : provider.getEffectiveWarningTextColor(isDark))
+                                            : Colors.grey,
+                                      ),
+                                    ),
                                   ),
-                                ),
                                 if (!item.isFullyPaid && item.paymentDueDate != null)
                                   Container(
                                     margin: const EdgeInsets.only(top: 2),
@@ -2083,6 +2130,7 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                             ),
                           ),
                         ),
+                      ),
                         // STATUS
                         SizedBox(
                           width: 80,
@@ -2097,7 +2145,11 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                             child: PopupMenuButton<String>(
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                              icon: const Icon(Icons.more_vert, size: 18),
+                              icon: Icon(
+                                Icons.more_vert,
+                                size: 18,
+                                color: isDark ? Colors.white70 : const Color(0xFF475569),
+                              ),
                               tooltip: 'More Actions',
                               onSelected: (val) {
                                 if (val == 'print') _openInvoiceDialog(context, item);
@@ -2184,7 +2236,7 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                     style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
                   ),
                 ),
-                const Expanded(flex: 3, child: SizedBox()),
+                const Expanded(flex: 2, child: SizedBox()),
                 Expanded(
                   flex: 2,
                   child: Padding(
@@ -2314,11 +2366,11 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
       ),
     );
 
-    if (constraints.maxWidth < 900) {
+    if (constraints.maxWidth < 1050) {
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: SizedBox(
-          width: 900,
+          width: 1050,
           child: tableCard,
         ),
       );

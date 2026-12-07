@@ -95,7 +95,8 @@ class AppTheme {
         useMaterial3: true,
         brightness: Brightness.dark,
         visualDensity: density,
-        iconTheme: IconThemeData(size: 24 * scale),
+        iconTheme: IconThemeData(size: 24 * scale, color: const Color(0xFFE2E8F0)),
+        primaryIconTheme: IconThemeData(size: 24 * scale, color: const Color(0xFFE2E8F0)),
         colorScheme: ColorScheme.fromSeed(
           seedColor: primary,
           primary: primaryLight,
@@ -158,7 +159,8 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       visualDensity: density,
-      iconTheme: IconThemeData(size: 24 * scale),
+      iconTheme: IconThemeData(size: 24 * scale, color: const Color(0xFF0F172A)),
+      primaryIconTheme: IconThemeData(size: 24 * scale, color: const Color(0xFF0F172A)),
       colorScheme: ColorScheme.fromSeed(
         seedColor: primary,
         primary: primary,
