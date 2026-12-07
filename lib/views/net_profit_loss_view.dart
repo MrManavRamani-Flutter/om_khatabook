@@ -1758,29 +1758,43 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Row(
-                  children: [
-                    Icon(Icons.receipt_long_outlined, size: 18, color: redColor),
-                    SizedBox(width: 8),
-                    Text(
-                      'Total Expenses',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: redColor),
-                    ),
-                  ],
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: redColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: redColor.withValues(alpha: 0.3)),
+                const Expanded(
+                  child: Row(
+                    children: [
+                      Icon(Icons.receipt_long_outlined, size: 18, color: redColor),
+                      SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          'Total Expenses',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: redColor),
+                        ),
+                      ),
+                    ],
                   ),
-                  child: Text(
-                    Formatters.currency(calc.totalExpenses),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      color: redColor,
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: redColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: redColor.withValues(alpha: 0.3)),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        Formatters.currency(calc.totalExpenses),
+                        maxLines: 1,
+                        softWrap: false,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: redColor,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -2251,29 +2265,43 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Row(
-                  children: [
-                    Icon(Icons.account_balance_wallet_outlined, size: 18, color: greenColor),
-                    SizedBox(width: 8),
-                    Text(
-                      'Total Income',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: greenColor),
-                    ),
-                  ],
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: greenColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: greenColor.withValues(alpha: 0.3)),
+                const Expanded(
+                  child: Row(
+                    children: [
+                      Icon(Icons.account_balance_wallet_outlined, size: 18, color: greenColor),
+                      SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          'Total Income',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: greenColor),
+                        ),
+                      ),
+                    ],
                   ),
-                  child: Text(
-                    Formatters.currency(calc.totalIncome),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      color: greenColor,
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: greenColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: greenColor.withValues(alpha: 0.3)),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        Formatters.currency(calc.totalIncome),
+                        maxLines: 1,
+                        softWrap: false,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: greenColor,
+                        ),
+                      ),
                     ),
                   ),
                 ),

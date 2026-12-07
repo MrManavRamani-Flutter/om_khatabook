@@ -2,6 +2,15 @@
 
 All notable changes, UI improvements, performance optimizations, and build updates are documented in this file.
 
+## [2.2.0+4] — Version 2.2.0 (Build 4)
+### Added
+- **Global Font Size & UI Scale**: Added `Font Size & UI Scale` (85% – 125% presets + slider with Reset) in **Settings → Appearance & Branding**, persisted in local storage and applied globally across all screens, tables, and dialogs via `MediaQuery.textScaler` and scaled `ThemeData` density/icons/padding.
+
+### Fixed
+- **TOTAL Footer Row Layout**: Fixed wrapping and overlapping numbers in the `TOTAL` footer rows across **Challan Ledger**, **Party Ledger Detail**, **Parties Directory**, and **Net Profit & Loss** using `FittedBox(fit: BoxFit.scaleDown)`, single-line formatting, and expanded discount total alignment.
+
+---
+
 ## [2.1.0+3] — Version 2.1.0 (Build 3)
 ### Added
 - **Activity & Audit Logs in Settings**: Added a dedicated `Activity & Audit Logs` section inside Settings so all Add, Update, and Delete actions across Challans, Parties, Income/Expense entries, and Ledger Categories can be viewed directly in one place.
@@ -32,3 +41,4 @@ All notable changes, UI improvements, performance optimizations, and build updat
 - Challan & Billing Ledger with GST bill support, Cash/Cheque payment modes, and due-date tracking.
 - Parties Directory, Party Ledger Detail, Expense & Income Categories, and Net Profit & Loss.
 - Financial Reports with PDF & Excel export, Role-Based Access Control, Recycle Bin, Audit Logs, and JSON Backup & Restore.
+

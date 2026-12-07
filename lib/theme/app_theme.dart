@@ -77,7 +77,12 @@ class AppTheme {
     Color? success,
     Color? warning,
     Color? partial,
+    double uiScale = 1.0,
   }) {
+    final scale = uiScale.clamp(0.85, 1.25);
+    final density = scale <= 0.90
+        ? VisualDensity.compact
+        : (scale >= 1.12 ? VisualDensity.comfortable : VisualDensity.standard);
     final hsl = HSLColor.fromColor(primary);
     final primaryLight = hsl.withLightness((hsl.lightness + 0.15).clamp(0.0, 1.0)).toColor();
     final primaryDark = hsl.withLightness((hsl.lightness - 0.10).clamp(0.0, 1.0)).toColor();
@@ -89,6 +94,8 @@ class AppTheme {
       return ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
+        visualDensity: density,
+        iconTheme: IconThemeData(size: 24 * scale),
         colorScheme: ColorScheme.fromSeed(
           seedColor: primary,
           primary: primaryLight,
@@ -127,7 +134,10 @@ class AppTheme {
             borderRadius: BorderRadius.circular(10),
             borderSide: BorderSide(color: primaryLight, width: 2),
           ),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          contentPadding: EdgeInsets.symmetric(
+            horizontal: 16 * scale,
+            vertical: 14 * scale,
+          ),
         ),
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
@@ -135,7 +145,10 @@ class AppTheme {
             foregroundColor: Colors.black,
             elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            padding: EdgeInsets.symmetric(
+              horizontal: 20 * scale,
+              vertical: 14 * scale,
+            ),
           ),
         ),
       );
@@ -144,6 +157,8 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
+      visualDensity: density,
+      iconTheme: IconThemeData(size: 24 * scale),
       colorScheme: ColorScheme.fromSeed(
         seedColor: primary,
         primary: primary,
@@ -182,7 +197,10 @@ class AppTheme {
           borderRadius: BorderRadius.circular(10),
           borderSide: BorderSide(color: primary, width: 2),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: 16 * scale,
+          vertical: 14 * scale,
+        ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -190,7 +208,10 @@ class AppTheme {
           foregroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          padding: EdgeInsets.symmetric(
+            horizontal: 20 * scale,
+            vertical: 14 * scale,
+          ),
         ),
       ),
     );

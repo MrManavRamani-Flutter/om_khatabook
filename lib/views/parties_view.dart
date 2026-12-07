@@ -979,27 +979,45 @@ class _PartiesViewState extends State<PartiesView> {
                 ),
                 Expanded(
                   flex: 3,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      Formatters.currency(totalBilledGrand),
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.bold,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          Formatters.currency(totalBilledGrand),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
                 Expanded(
                   flex: 3,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      Formatters.currency(totalDueGrand),
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.bold,
-                        color: totalDueGrand > 0 ? AppColors.warningText : AppColors.successText,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          Formatters.currency(totalDueGrand),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.bold,
+                            color: totalDueGrand > 0 ? AppColors.warningText : AppColors.successText,
+                          ),
+                        ),
                       ),
                     ),
                   ),

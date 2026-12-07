@@ -44,6 +44,7 @@ class StorageService {
   static const String _keyCustomRoles = 'om_custom_roles_v2';
   static const String _keyIncomeExpenseEntries = 'om_income_expense_entries_v1';
   static const String _keyLedgerCategoryItems = 'om_ledger_category_items_v1';
+  static const String _keyUiScale = 'om_ui_scale_v1';
 
   late SharedPreferences _prefs;
 
@@ -270,6 +271,16 @@ class StorageService {
   bool get isDarkMode => _prefs.getBool(_keyThemeMode) ?? false;
   Future<void> setDarkMode(bool value) async {
     await _prefs.setBool(_keyThemeMode, value);
+  }
+
+  // --- GLOBAL UI & FONT SCALE ---
+  double get uiScale {
+    final val = _prefs.getDouble(_keyUiScale) ?? 1.0;
+    return val.clamp(0.85, 1.25);
+  }
+
+  Future<void> setUiScale(double scale) async {
+    await _prefs.setDouble(_keyUiScale, scale.clamp(0.85, 1.25));
   }
 
   // --- VIEW MODE (TABLE / CARDS / COMPACT) ---
@@ -716,8 +727,8 @@ class StorageService {
 
     final data = {
       'app': 'OM Mavtar Group Khata Book',
-      'version': '2.1.0',
-      'buildNumber': 3,
+      'version': '2.2.0',
+      'buildNumber': 4,
       'exportedAt': DateTime.now().toIso8601String(),
       'parties': jsonDecode(partiesStr),
       'challans': jsonDecode(challansStr),

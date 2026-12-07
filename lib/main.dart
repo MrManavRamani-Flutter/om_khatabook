@@ -39,6 +39,7 @@ class OmKhataBookApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<ChallanProvider>();
     final isDark = provider.isDarkMode;
+    final uiScale = provider.uiScale;
 
     return MaterialApp(
       theme: AppTheme.buildTheme(
@@ -47,6 +48,7 @@ class OmKhataBookApp extends StatelessWidget {
         success: provider.successColor,
         warning: provider.warningColor,
         partial: provider.partialColor,
+        uiScale: uiScale,
       ),
       darkTheme: AppTheme.buildTheme(
         isDark: true,
@@ -54,8 +56,18 @@ class OmKhataBookApp extends StatelessWidget {
         success: provider.successColor,
         warning: provider.warningColor,
         partial: provider.partialColor,
+        uiScale: uiScale,
       ),
       themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            textScaler: TextScaler.linear(uiScale),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: Consumer<AuthProvider>(
         builder: (context, auth, _) {
           if (!auth.isAuthenticated) {

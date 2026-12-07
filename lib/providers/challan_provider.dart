@@ -190,6 +190,7 @@ class ChallanProvider extends ChangeNotifier {
   String _adminName = 'OM Mavtar Admin';
   String _adminRole = 'Administrator';
   bool _isSidebarCollapsed = false;
+  double _uiScale = 1.0;
   List<AuditLogEntry> _auditLogs = [];
   List<IncomeExpenseEntry> _incomeExpenseEntries = [];
   List<LedgerCategoryItem> _ledgerCategoryItems = [];
@@ -267,6 +268,15 @@ class ChallanProvider extends ChangeNotifier {
   String get adminName => _adminName;
   String get adminRole => _adminRole;
   bool get isSidebarCollapsed => _isSidebarCollapsed;
+  double get uiScale => _uiScale;
+
+  void setUiScale(double scale) {
+    final clamped = double.parse(scale.clamp(0.85, 1.25).toStringAsFixed(2));
+    if (_uiScale == clamped) return;
+    _uiScale = clamped;
+    _storage.setUiScale(clamped);
+    notifyListeners();
+  }
 
   void toggleSidebar() {
     _isSidebarCollapsed = !_isSidebarCollapsed;
@@ -393,6 +403,7 @@ class ChallanProvider extends ChangeNotifier {
     if (ptVal != null) _partialColor = Color(ptVal);
     _isHighContrast = _storage.isHighContrast;
     _themePreset = _storage.themePresetName;
+    _uiScale = _storage.uiScale;
     final savedMode = _storage.ledgerViewMode;
     _viewMode = LedgerViewMode.values.firstWhere(
       (e) => e.name == savedMode,

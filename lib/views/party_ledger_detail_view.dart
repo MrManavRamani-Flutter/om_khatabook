@@ -2179,79 +2179,130 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                   width: 182,
                   child: Text(
                     'TOTAL (${entries.length} Entries)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
                   ),
                 ),
                 const Expanded(flex: 3, child: SizedBox()),
                 Expanded(
                   flex: 2,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      Formatters.currency(sumChallan),
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 8),
-                      child: Text(
-                        Formatters.currency(sumGst),
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ),
-                ),
-                // DESIGN NO. (empty in totals)
-                const Expanded(flex: 1, child: SizedBox()),
-                // DISCOUNT TOTAL
-                Expanded(
-                  flex: 1,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      sumDiscount > 0 ? Formatters.currency(sumDiscount) : '-',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.bold,
-                        color: sumDiscount > 0
-                            ? (isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706))
-                            : Colors.grey,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          Formatters.currency(sumChallan),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                        ),
                       ),
                     ),
                   ),
                 ),
                 Expanded(
                   flex: 2,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      Formatters.currency(sumFinal),
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.primary),
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 8, right: 4),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          Formatters.currency(sumGst),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                // DESIGN NO. (empty) + DISCOUNT TOTAL combined so discount never wraps
+                Expanded(
+                  flex: 2,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          sumDiscount > 0 ? Formatters.currency(sumDiscount) : '-',
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: sumDiscount > 0
+                                ? (isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706))
+                                : Colors.grey,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
                 Expanded(
                   flex: 2,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      Formatters.currency(sumPaid),
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.successText),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          Formatters.currency(sumFinal),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.primary),
+                        ),
+                      ),
                     ),
                   ),
                 ),
                 Expanded(
                   flex: 2,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      Formatters.currency(sumDue),
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: sumDue > 0 ? AppColors.warningText : Colors.grey),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          Formatters.currency(sumPaid),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.successText),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          Formatters.currency(sumDue),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: sumDue > 0 ? AppColors.warningText : Colors.grey),
+                        ),
+                      ),
                     ),
                   ),
                 ),

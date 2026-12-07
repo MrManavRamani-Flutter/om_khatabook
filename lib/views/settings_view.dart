@@ -464,7 +464,7 @@ class _SettingsViewState extends State<SettingsView> {
       {
         'id': 3,
         'title': 'Version & Changelog',
-        'subtitle': 'v2.1.0 (Build 3) release notes',
+        'subtitle': 'v2.2.0 (Build 4) release notes',
         'icon': Icons.new_releases_outlined,
       },
     ];
@@ -803,6 +803,10 @@ class _SettingsViewState extends State<SettingsView> {
 
           // 3.1. THEME COLOR COMBINATIONS & STATUS COLORS
           _buildThemeColorCombinationAndStatusCard(context, provider, isDark),
+          const SizedBox(height: 20),
+
+          // 3.2. GLOBAL FONT SIZE & UI SCALE
+          _buildDisplayScaleCard(context, provider, isDark),
           const SizedBox(height: 20),
 
           // 4. TEXT CASING & TYPOGRAPHY
@@ -2162,6 +2166,181 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
+  Widget _buildDisplayScaleCard(
+    BuildContext context,
+    ChallanProvider provider,
+    bool isDark,
+  ) {
+    final currentScale = provider.uiScale;
+    final pct = (currentScale * 100).round();
+    final presets = <Map<String, dynamic>>[
+      {'label': 'Compact', 'pct': '85%', 'value': 0.85},
+      {'label': 'Small', 'pct': '92%', 'value': 0.92},
+      {'label': 'Normal', 'pct': '100%', 'value': 1.00},
+      {'label': 'Large', 'pct': '110%', 'value': 1.10},
+      {'label': 'XL', 'pct': '120%', 'value': 1.20},
+    ];
+
+    return Card(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      elevation: isDark ? 0 : 1,
+      child: Padding(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.format_size_rounded, color: AppColors.primary, size: 20),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Font Size & UI Scale',
+                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Text(
+                    '$pct%',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+                if ((currentScale - 1.0).abs() > 0.005) ...[
+                  const SizedBox(width: 8),
+                  TextButton.icon(
+                    onPressed: () => provider.setUiScale(1.0),
+                    icon: const Icon(Icons.restart_alt_rounded, size: 16),
+                    label: const Text('Reset'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Scale text, tables, buttons, and dialogs across all screens (85% – 125%)',
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: presets.map((preset) {
+                final val = preset['value'] as double;
+                final isSelected = (currentScale - val).abs() < 0.015;
+                return InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => provider.setUiScale(val),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? AppColors.primary.withValues(alpha: isDark ? 0.22 : 0.12)
+                          : Theme.of(context).cardColor,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: isSelected
+                            ? AppColors.primary
+                            : Theme.of(context).dividerColor.withValues(alpha: 0.25),
+                        width: isSelected ? 1.5 : 1.0,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (isSelected) ...[
+                          Icon(Icons.check_circle, size: 15, color: AppColors.primary),
+                          const SizedBox(width: 6),
+                        ],
+                        Text(
+                          '${preset['label']} (${preset['pct']})',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                            color: isSelected ? AppColors.primary : null,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Text('A', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                Expanded(
+                  child: Slider(
+                    value: currentScale.clamp(0.85, 1.25),
+                    min: 0.85,
+                    max: 1.25,
+                    divisions: 8,
+                    label: '$pct%',
+                    activeColor: AppColors.primary,
+                    onChanged: (val) => provider.setUiScale(val),
+                  ),
+                ),
+                const Text('A', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: Theme.of(context).dividerColor.withValues(alpha: 0.2),
+                ),
+              ),
+              child: Wrap(
+                spacing: 14,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Preview: Challan #168 • MANAV FAB',
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  Text(
+                    '₹ 46,49,749.84',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildTextCasingCard(
     BuildContext context,
     ChallanProvider provider,
@@ -2531,10 +2710,22 @@ class _SettingsViewState extends State<SettingsView> {
   Widget _buildVersionAndChangelogPage(BuildContext context, bool isDark) {
     final releases = <Map<String, dynamic>>[
       {
-        'version': 'v2.1.0',
-        'build': 'Build 3',
+        'version': 'v2.2.0',
+        'build': 'Build 4',
         'date': 'Current Release',
         'isCurrent': true,
+        'title': 'Global Font & UI Scale, Clean TOTAL Footer Alignment',
+        'changes': <String>[
+          'Fixed TOTAL footer rows in Challan Ledger, Party Ledger Detail, Parties Directory, and Net Profit & Loss so large rupee figures and discounts never wrap or overlap.',
+          'Added global Font Size & UI Scale (85% – 125% presets + slider) in Settings -> Appearance & Branding, scaling text, density, icons, buttons, and dialogs across the entire app.',
+          'Updated CHANGELOG.md, Settings Version & Changelog, and JSON backup metadata for v2.2.0 (Build 4).',
+        ],
+      },
+      {
+        'version': 'v2.1.0',
+        'build': 'Build 3',
+        'date': 'Previous Release',
+        'isCurrent': false,
         'title': 'Full Scrollable Tables, Smart Confirmation & Audit Logs in Settings',
         'changes': <String>[
           'Removed 50-row truncation across Challan Ledger, Party Ledger Detail, Parties Directory, and Net Profit & Loss tables — tables now expand to fit their data cleanly without fixed inner height limits.',
@@ -2610,7 +2801,7 @@ class _SettingsViewState extends State<SettingsView> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Installed Version: 2.1.0 (Build 3)  •  macOS Desktop',
+                        'Installed Version: 2.2.0 (Build 4)  •  macOS Desktop',
                         style: TextStyle(
                           fontSize: 13,
                           color: Theme.of(context)
@@ -2636,7 +2827,7 @@ class _SettingsViewState extends State<SettingsView> {
                     ),
                   ),
                   child: Text(
-                    'v2.1.0+3',
+                    'v2.2.0+4',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
