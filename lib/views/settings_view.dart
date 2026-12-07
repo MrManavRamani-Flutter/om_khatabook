@@ -565,7 +565,7 @@ class _SettingsViewState extends State<SettingsView> {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              '${provider.companyName}  •  v2.3.0',
+                              '${provider.companyName}  •  v2.3.1',
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
@@ -2715,10 +2715,21 @@ class _SettingsViewState extends State<SettingsView> {
   Widget _buildVersionAndChangelogPage(BuildContext context, bool isDark) {
     final releases = <Map<String, dynamic>>[
       {
-        'version': 'v2.3.0',
-        'build': 'Build 5',
+        'version': 'v2.3.1',
+        'build': 'Build 6',
         'date': 'Current Release',
         'isCurrent': true,
+        'title': 'macOS Financial Reports PDF Preview & Save Fix',
+        'changes': <String>[
+          'Fixed Financial Reports Quick PDF and Export Report PDF Preview on macOS by opening an interactive in-app PDF Preview dialog with Save & Open in Preview.app and safe Print handling.',
+          'Added empty-record guards and error SnackBar feedback for Financial Reports PDF export.',
+        ],
+      },
+      {
+        'version': 'v2.3.0',
+        'build': 'Build 5',
+        'date': 'Previous Release',
+        'isCurrent': false,
         'title': 'Single-Line Amounts, Theme Icons & Clean Tabbed Settings',
         'changes': <String>[
           'Locked all table amount cells (Challan Amt, Discount, Final Amt, Paid/Recvd, Balance Due) to a single line using FittedBox so amounts never wrap to 2-3 lines.',
@@ -2819,7 +2830,7 @@ class _SettingsViewState extends State<SettingsView> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Installed Version: 2.3.0 (Build 5)  •  macOS Desktop',
+                        'Installed Version: 2.3.1 (Build 6)  •  macOS Desktop',
                         style: TextStyle(
                           fontSize: 13,
                           color: Theme.of(context)
@@ -2845,7 +2856,7 @@ class _SettingsViewState extends State<SettingsView> {
                     ),
                   ),
                   child: Text(
-                    'v2.3.0+5',
+                    'v2.3.1+6',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,

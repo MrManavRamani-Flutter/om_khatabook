@@ -8,6 +8,7 @@ import '../providers/challan_provider.dart';
 import '../services/export_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
+import 'report_pdf_preview_dialog.dart';
 
 enum ExportFormat { pdf, excel }
 enum PartyScope { all, single, multiple }
@@ -155,11 +156,18 @@ class _ExportReportDialogState extends State<ExportReportDialog> {
 
     try {
       if (previewOnly) {
-        await ExportService.printOrPreviewPdf(
-          entries: entries,
-          filterSummary: summary,
-          sortAscending: _sortAscending,
-        );
+        if (mounted) {
+          setState(() => _isGenerating = false);
+          await showDialog<void>(
+            context: context,
+            builder: (_) => ReportPdfPreviewDialog(
+              entries: entries,
+              title: provider.companyName,
+              filterSummary: summary,
+              sortAscending: _sortAscending,
+            ),
+          );
+        }
       } else {
         final path = await ExportService.savePdfToDocuments(
           entries: entries,

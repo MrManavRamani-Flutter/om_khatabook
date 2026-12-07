@@ -46,8 +46,8 @@ void main() {
       final map = decoded as Map<String, dynamic>;
 
       expect(map['app'], equals('OM Mavtar Group Khata Book'));
-      expect(map['version'], equals('2.3.0'));
-      expect(map['buildNumber'], equals(5));
+      expect(map['version'], equals('2.3.1'));
+      expect(map['buildNumber'], equals(6));
       expect(map['exportedAt'], isNotNull);
       expect(map['parties'], isA<List>());
       expect(map['challans'], isA<List>());

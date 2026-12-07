@@ -9,6 +9,7 @@ import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/billing_progress_chart_card.dart';
 import '../widgets/export_report_dialog.dart';
+import '../widgets/report_pdf_preview_dialog.dart';
 
 class SummaryReportsView extends StatelessWidget {
   const SummaryReportsView({super.key});
@@ -22,10 +23,22 @@ class SummaryReportsView extends StatelessWidget {
 
   Future<void> _quickExportPdf(BuildContext context) async {
     final provider = context.read<ChallanProvider>();
-    await ExportService.printOrPreviewPdf(
-      entries: provider.filteredChallans,
-      filterSummary: provider.activeFilterSummary,
-      sortAscending: provider.sortAscending,
+    final entries = provider.filteredChallans;
+    if (entries.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No records match the current filter for PDF export.')),
+      );
+      return;
+    }
+
+    await showDialog<void>(
+      context: context,
+      builder: (_) => ReportPdfPreviewDialog(
+        entries: entries,
+        title: provider.companyName,
+        filterSummary: provider.activeFilterSummary,
+        sortAscending: provider.sortAscending,
+      ),
     );
   }
 

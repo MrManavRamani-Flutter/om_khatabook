@@ -2,6 +2,12 @@
 
 All notable changes, UI improvements, performance optimizations, and build updates are documented in this file.
 
+## [2.3.1+6] — Version 2.3.1 (Build 6)
+### Fixed
+- **macOS Financial Reports PDF Export**: Replaced direct `Printing.layoutPdf` calls in **Financial Reports → Quick PDF** and **Export Report → Preview/Print PDF** with an interactive `ReportPdfPreviewDialog` (`PdfPreview` + **Save & Open PDF** in macOS Preview + error-handled **Print**), plus empty-record validation.
+
+---
+
 ## [2.3.0+5] — Version 2.3.0 (Build 5)
 ### Improved
 - **Single-Line Amounts & Column Proportions**: Wrapped all table amount cells (`Challan Amt`, `Discount`, `Final Amt`, `Paid / Recvd`, `Balance Due`, `Total Billed`) in `FittedBox(fit: BoxFit.scaleDown)` with `maxLines: 1` and shrunk secondary `Notes` column flex so amounts stay on one crisp line.
