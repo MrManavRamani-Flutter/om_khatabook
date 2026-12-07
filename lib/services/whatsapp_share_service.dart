@@ -1,12 +1,14 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/income_expense_entry.dart';
 import '../providers/challan_provider.dart';
 import '../utils/formatters.dart';
+import '../widgets/report_pdf_preview_dialog.dart';
 import 'export_service.dart';
 
 class WhatsAppShareService {
@@ -122,12 +124,11 @@ class WhatsAppShareService {
         companyName: cName,
         companyTagline: cTagline,
       );
-      pdfPath = await ExportService.exportProfitLossPdf(
-        calc: calc,
-        periodLabel: periodLabel,
-        companyName: cName,
-        companyTagline: cTagline,
-      );
+      final dir = await getApplicationDocumentsDirectory();
+      final fname = 'OM_Mavtar_Profit_Loss_${DateTime.now().millisecondsSinceEpoch}.pdf';
+      final file = File('${dir.path}/$fname');
+      await file.writeAsBytes(pdfBytes);
+      pdfPath = file.path;
     } catch (e) {
       debugPrint('Error generating Profit & Loss PDF: $e');
     }
@@ -295,9 +296,14 @@ class WhatsAppShareService {
                 icon: const Icon(Icons.visibility, size: 16),
                 label: const Text('Open / Print PDF', style: TextStyle(fontWeight: FontWeight.bold)),
                 onPressed: () {
-                  Printing.layoutPdf(
-                    onLayout: (format) async => pdfBytes!,
-                    name: 'OM_Mavtar_Profit_Loss_${DateTime.now().millisecondsSinceEpoch}',
+                  showDialog<void>(
+                    context: ctx,
+                    builder: (_) => ReportPdfPreviewDialog(
+                      initialBytes: pdfBytes,
+                      dialogTitle: 'Net Profit & Loss PDF Preview',
+                      fileNamePrefix: 'OM_Mavtar_Profit_Loss',
+                      filterSummary: periodLabel,
+                    ),
                   );
                 },
               ),
@@ -309,13 +315,28 @@ class WhatsAppShareService {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
                 icon: const Icon(Icons.share, size: 16),
-                label: const Text('Share PDF', style: TextStyle(fontWeight: FontWeight.bold)),
+                label: Text(
+                  Platform.isMacOS ? 'Open Saved PDF' : 'Share PDF',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
                 onPressed: () async {
                   Navigator.of(ctx).pop();
-                  await Printing.sharePdf(
-                    bytes: pdfBytes!,
-                    filename: fileName,
-                  );
+                  if (Platform.isMacOS && pdfPath != null) {
+                    await Process.run('open', [pdfPath]);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('PDF opened & saved at: $pdfPath'),
+                          backgroundColor: const Color(0xFF16A34A),
+                        ),
+                      );
+                    }
+                  } else {
+                    await Printing.sharePdf(
+                      bytes: pdfBytes!,
+                      filename: fileName,
+                    );
+                  }
                 },
               ),
           ],

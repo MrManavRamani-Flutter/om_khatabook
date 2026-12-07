@@ -565,7 +565,7 @@ class _SettingsViewState extends State<SettingsView> {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              '${provider.companyName}  •  v2.3.1',
+                              '${provider.companyName}  •  v2.3.2',
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
@@ -2715,10 +2715,22 @@ class _SettingsViewState extends State<SettingsView> {
   Widget _buildVersionAndChangelogPage(BuildContext context, bool isDark) {
     final releases = <Map<String, dynamic>>[
       {
-        'version': 'v2.3.1',
-        'build': 'Build 6',
+        'version': 'v2.3.2',
+        'build': 'Build 7',
         'date': 'Current Release',
         'isCurrent': true,
+        'title': 'App-Wide macOS PDF Preview, Save & Open Fix',
+        'changes': <String>[
+          'Fixed Net Profit & Loss Share/Open PDF on macOS to open the interactive PDF Preview dialog and save/open directly in macOS Preview.app without hanging.',
+          'Updated generic table PDF exports (Parties Directory, Recycle Bin, Expense & Income Categories) on macOS to save cleanly to Documents and open in Preview.app instead of hanging on Printing.sharePdf.',
+          'Added FutureBuilder error handling and single-pass PDF generation in ReportPdfPreviewDialog.',
+        ],
+      },
+      {
+        'version': 'v2.3.1',
+        'build': 'Build 6',
+        'date': 'Previous Release',
+        'isCurrent': false,
         'title': 'macOS Financial Reports PDF Preview & Save Fix',
         'changes': <String>[
           'Fixed Financial Reports Quick PDF and Export Report PDF Preview on macOS by opening an interactive in-app PDF Preview dialog with Save & Open in Preview.app and safe Print handling.',
@@ -2830,7 +2842,7 @@ class _SettingsViewState extends State<SettingsView> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Installed Version: 2.3.1 (Build 6)  •  macOS Desktop',
+                        'Installed Version: 2.3.2 (Build 7)  •  macOS Desktop',
                         style: TextStyle(
                           fontSize: 13,
                           color: Theme.of(context)
@@ -2856,7 +2868,7 @@ class _SettingsViewState extends State<SettingsView> {
                     ),
                   ),
                   child: Text(
-                    'v2.3.1+6',
+                    'v2.3.2+7',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,

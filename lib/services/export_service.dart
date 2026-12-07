@@ -2064,6 +2064,14 @@ class ExportService {
     );
 
     final bytes = await pdf.save();
+    if (Platform.isMacOS) {
+      final dir = await getApplicationDocumentsDirectory();
+      final safeName = filename.endsWith('.pdf') ? filename : '$filename.pdf';
+      final file = File('${dir.path}/$safeName');
+      await file.writeAsBytes(bytes);
+      await Process.run('open', [file.path]);
+      return;
+    }
     await Printing.sharePdf(bytes: bytes, filename: filename);
   }
 }

@@ -2,6 +2,12 @@
 
 All notable changes, UI improvements, performance optimizations, and build updates are documented in this file.
 
+## [2.3.2+7] — Version 2.3.2 (Build 7)
+### Fixed
+- **App-Wide macOS PDF Export & Preview**: Fixed **Net Profit & Loss** (`WhatsAppShareService.shareProfitLossStatement`) and generic table PDF exports (**Parties Directory**, **Recycle Bin**, **Expense & Income Categories** via `ExportService.shareGenericTablePdf`) so macOS never hangs on `Printing.layoutPdf` or `Printing.sharePdf` — instead opening `ReportPdfPreviewDialog` or saving to Documents and opening in macOS Preview.app.
+
+---
+
 ## [2.3.1+6] — Version 2.3.1 (Build 6)
 ### Fixed
 - **macOS Financial Reports PDF Export**: Replaced direct `Printing.layoutPdf` calls in **Financial Reports → Quick PDF** and **Export Report → Preview/Print PDF** with an interactive `ReportPdfPreviewDialog` (`PdfPreview` + **Save & Open PDF** in macOS Preview + error-handled **Print**), plus empty-record validation.

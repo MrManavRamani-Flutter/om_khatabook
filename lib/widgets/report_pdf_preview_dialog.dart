@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 import '../models/challan_entry.dart';
@@ -13,15 +14,25 @@ class ReportPdfPreviewDialog extends StatefulWidget {
   final String subtitle;
   final String filterSummary;
   final bool sortAscending;
+  final Uint8List? initialBytes;
+  final Future<Uint8List> Function()? pdfBuilder;
+  final String dialogTitle;
+  final String fileNamePrefix;
+  final PdfPageFormat pageFormat;
 
   const ReportPdfPreviewDialog({
     super.key,
-    required this.entries,
+    this.entries = const [],
     this.title = 'OM Mavtar Group',
     this.subtitle = 'Challan & Billing Ledger Report',
     this.filterSummary = 'All Records',
     this.sortAscending = false,
-  });
+    this.initialBytes,
+    this.pdfBuilder,
+    this.dialogTitle = 'Financial Report PDF Preview',
+    this.fileNamePrefix = 'OM_Mavtar_Report',
+    PdfPageFormat? pageFormat,
+  }) : pageFormat = pageFormat ?? PdfPageFormat.a4;
 
   @override
   State<ReportPdfPreviewDialog> createState() => _ReportPdfPreviewDialogState();
@@ -30,35 +41,49 @@ class ReportPdfPreviewDialog extends StatefulWidget {
 class _ReportPdfPreviewDialogState extends State<ReportPdfPreviewDialog> {
   bool _isSaving = false;
   Uint8List? _cachedBytes;
+  late final Future<Uint8List> _bytesFuture;
 
-  Future<Uint8List> _buildPdfBytes() async {
-    return _cachedBytes ??= await ExportService.generatePdfData(
+  @override
+  void initState() {
+    super.initState();
+    _cachedBytes = widget.initialBytes;
+    _bytesFuture = _loadBytes();
+  }
+
+  Future<Uint8List> _loadBytes() async {
+    if (_cachedBytes != null) return _cachedBytes!;
+    if (widget.pdfBuilder != null) {
+      _cachedBytes = await widget.pdfBuilder!();
+      return _cachedBytes!;
+    }
+    _cachedBytes = await ExportService.generatePdfData(
       entries: widget.entries,
       title: widget.title,
       subtitle: widget.subtitle,
       filterSummary: widget.filterSummary,
       sortAscending: widget.sortAscending,
     );
+    return _cachedBytes!;
   }
 
   Future<void> _saveAndOpenPdf() async {
     if (_isSaving) return;
     setState(() => _isSaving = true);
     try {
-      final path = await ExportService.savePdfToDocuments(
-        entries: widget.entries,
-        title: widget.title,
-        subtitle: widget.subtitle,
-        filterSummary: widget.filterSummary,
-        sortAscending: widget.sortAscending,
-      );
+      final bytes = await _bytesFuture;
+      final dir = await getApplicationDocumentsDirectory();
+      final filename =
+          '${widget.fileNamePrefix}_${DateTime.now().millisecondsSinceEpoch}.pdf';
+      final file = File('${dir.path}/$filename');
+      await file.writeAsBytes(bytes);
+
       if (Platform.isMacOS) {
-        await Process.run('open', [path]);
+        await Process.run('open', [file.path]);
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('PDF saved to: $path'),
+            content: Text('PDF saved to: ${file.path}'),
             backgroundColor: AppColors.primary,
           ),
         );
@@ -76,10 +101,10 @@ class _ReportPdfPreviewDialogState extends State<ReportPdfPreviewDialog> {
 
   Future<void> _printPdf() async {
     try {
-      final bytes = await _buildPdfBytes();
+      final bytes = await _bytesFuture;
       await Printing.layoutPdf(
         onLayout: (_) async => bytes,
-        name: 'OM_Mavtar_Report_${DateTime.now().millisecondsSinceEpoch}.pdf',
+        name: '${widget.fileNamePrefix}_${DateTime.now().millisecondsSinceEpoch}.pdf',
       );
     } catch (e) {
       if (mounted) {
@@ -94,6 +119,9 @@ class _ReportPdfPreviewDialogState extends State<ReportPdfPreviewDialog> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final size = MediaQuery.of(context).size;
+    final effectiveFormat = widget.pdfBuilder == null && widget.initialBytes == null
+        ? PdfPageFormat.a4.landscape
+        : widget.pageFormat;
 
     return Dialog(
       insetPadding: const EdgeInsets.all(20),
@@ -122,12 +150,14 @@ class _ReportPdfPreviewDialogState extends State<ReportPdfPreviewDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Financial Report PDF Preview',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        Text(
+                          widget.dialogTitle,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                         ),
                         Text(
-                          '${widget.entries.length} records • ${widget.filterSummary}',
+                          widget.entries.isNotEmpty
+                              ? '${widget.entries.length} records • ${widget.filterSummary}'
+                              : widget.filterSummary,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -171,26 +201,52 @@ class _ReportPdfPreviewDialogState extends State<ReportPdfPreviewDialog> {
             Expanded(
               child: ClipRRect(
                 borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
-                child: PdfPreview(
-                  build: (_) => _buildPdfBytes(),
-                  initialPageFormat: PdfPageFormat.a4.landscape,
-                  canChangePageFormat: false,
-                  canChangeOrientation: false,
-                  canDebug: false,
-                  allowPrinting: true,
-                  allowSharing: true,
-                  maxPageWidth: 960,
-                  pdfFileName: 'OM_Mavtar_Financial_Report.pdf',
-                  loadingWidget: const Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CircularProgressIndicator(),
-                        SizedBox(height: 12),
-                        Text('Generating Financial Report PDF...'),
-                      ],
-                    ),
-                  ),
+                child: FutureBuilder<Uint8List>(
+                  future: _bytesFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.error_outline, color: Colors.red, size: 40),
+                              const SizedBox(height: 12),
+                              Text(
+                                'Failed to generate PDF: ${snapshot.error}',
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+                    if (!snapshot.hasData) {
+                      return const Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            CircularProgressIndicator(),
+                            SizedBox(height: 12),
+                            Text('Generating PDF Preview...'),
+                          ],
+                        ),
+                      );
+                    }
+                    final pdfData = snapshot.data!;
+                    return PdfPreview(
+                      build: (_) async => pdfData,
+                      initialPageFormat: effectiveFormat,
+                      canChangePageFormat: false,
+                      canChangeOrientation: false,
+                      canDebug: false,
+                      allowPrinting: true,
+                      allowSharing: !Platform.isMacOS,
+                      maxPageWidth: 960,
+                      pdfFileName: '${widget.fileNamePrefix}.pdf',
+                    );
+                  },
                 ),
               ),
             ),
