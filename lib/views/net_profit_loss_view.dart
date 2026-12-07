@@ -32,9 +32,9 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
   int? _selectedExpenseIndex;
   int? _selectedIncomeIndex;
   int _expensePage = 0;
-  int _expensePageSize = 50;
+  int _expensePageSize = -1;
   int _incomePage = 0;
-  int _incomePageSize = 50;
+  int _incomePageSize = -1;
 
   @override
   void initState() {
@@ -691,27 +691,6 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
                     );
                     await provider.updateIncomeExpenseEntry(updated);
                   } else {
-                    final confirmed = await promptPasswordConfirmation(
-                      context,
-                      title: isExpense ? 'Confirm Add Expense' : 'Confirm Add Income',
-                      message: 'Enter password to confirm adding "$part" (${Formatters.currency(amt)}).',
-                      actionLabel: isExpense ? 'Save Expense' : 'Save Income',
-                      icon: isExpense ? Icons.arrow_upward : Icons.arrow_downward,
-                      iconColor: accentColor,
-                    );
-                    if (!confirmed) {
-                      if (ctx.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('Password verification cancelled. Your entry details are preserved.'),
-                            backgroundColor: AppColors.primaryDark,
-                            duration: Duration(seconds: 2),
-                          ),
-                        );
-                      }
-                      return;
-                    }
-
                     final newEntry = IncomeExpenseEntry(
                       id: 'entry_${DateTime.now().millisecondsSinceEpoch}',
                       type: type,

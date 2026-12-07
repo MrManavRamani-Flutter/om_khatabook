@@ -1,0 +1,34 @@
+# Changelog — OM Mavtar Group Khata Book
+
+All notable changes, UI improvements, performance optimizations, and build updates are documented in this file.
+
+## [2.1.0+3] — Version 2.1.0 (Build 3)
+### Added
+- **Activity & Audit Logs in Settings**: Added a dedicated `Activity & Audit Logs` section inside Settings so all Add, Update, and Delete actions across Challans, Parties, Income/Expense entries, and Ledger Categories can be viewed directly in one place.
+- **Version & Changelog Viewer in Settings**: Added `Version & Changelog` in Settings showing the current installed version (`v2.1.0 (Build 3)`) and release notes for each version/build.
+- **Backup Metadata**: Added `buildNumber: 3` alongside `version: 2.1.0` in JSON backup exports.
+
+### Changed
+- **Full Scrollable Tables**: Changed default pagination from 50 rows to All (`-1`) across Challan Ledger, Party Ledger Detail, Parties Directory, and Net Profit & Loss tables so tables expand naturally with data without truncated inner scrollbars.
+- **Smart Password Confirmation**: Removed password confirmation prompts when **adding** new records (Challans, Parties, Income, Expenses). Password confirmation now prompts **only** on **Update** and **Delete** operations.
+- **Background Isolate Audit Serialization**: Updated `StorageService.saveAuditLogs` to offload JSON encoding to a background isolate via `compute()` when 200+ audit log entries are present, keeping the UI smooth.
+
+---
+
+## [2.0.0+2] — Version 2.0.0 (Build 2)
+### Added
+- **Full-Screen Data Entry Views**: Converted Challan and Party entry dialogs into full-screen, theme-matched layouts to avoid cramped modals and unnecessary scrolling.
+- **Data Integrity Safeguards**: Added duplicate Challan Number warning, direct quick-add prompt when typing a new Party name, and eliminated discount percentage rounding drift.
+- **Keyboard Navigation & Selection**: Added theme-colored outline border highlighting and `Scrollable.ensureVisible` auto-scroll for Up/Down arrow row selection across tables.
+
+### Changed
+- **Zero-Hang Table Performance**: Replaced `AnimatedContainer` in table rows, switched `AddEditChallanDialog` from broad `context.watch` to targeted `context.read` / `Selector`, and offloaded large Parties & Challans JSON encoding (`>= 200` items) to `compute()` background isolates.
+
+---
+
+## [1.0.0+1] — Version 1.0.0 (Build 1)
+### Added
+- Initial desktop release of **OM Mavtar Group Khata Book**.
+- Challan & Billing Ledger with GST bill support, Cash/Cheque payment modes, and due-date tracking.
+- Parties Directory, Party Ledger Detail, Expense & Income Categories, and Net Profit & Loss.
+- Financial Reports with PDF & Excel export, Role-Based Access Control, Recycle Bin, Audit Logs, and JSON Backup & Restore.

@@ -67,28 +67,28 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
     const uRole = 'MASTER';
 
     final isEdit = widget.partyToEdit != null;
-    final confirmed = await promptPasswordConfirmation(
-      context,
-      title: isEdit ? 'Confirm Edit Party' : 'Confirm Add Party',
-      message: isEdit
-          ? 'Enter password to confirm updating party "$formattedName".'
-          : 'Enter password to confirm adding new party "$formattedName".',
-      actionLabel: isEdit ? 'Save Changes' : 'Add Party',
-      icon: isEdit ? Icons.edit : Icons.person_add,
-      iconColor: AppColors.primary,
-    );
+    if (isEdit) {
+      final confirmed = await promptPasswordConfirmation(
+        context,
+        title: 'Confirm Edit Party',
+        message: 'Enter password to confirm updating party "$formattedName".',
+        actionLabel: 'Save Changes',
+        icon: Icons.edit,
+        iconColor: AppColors.primary,
+      );
 
-    if (!confirmed) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Password verification cancelled. Party details preserved.'),
-            backgroundColor: AppColors.primaryDark,
-            duration: Duration(seconds: 2),
-          ),
-        );
+      if (!confirmed) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Text('Password verification cancelled. Party details preserved.'),
+              backgroundColor: AppColors.primaryDark,
+              duration: const Duration(seconds: 2),
+            ),
+          );
+        }
+        return;
       }
-      return;
     }
 
     if (widget.partyToEdit != null) {

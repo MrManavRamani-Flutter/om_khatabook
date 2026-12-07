@@ -601,7 +601,10 @@ class StorageService {
     // Keep up to 2000 most recent logs
     final trimmed = logs.length > 2000 ? logs.sublist(0, 2000) : logs;
     final list = trimmed.map((l) => l.toJson()).toList();
-    await _prefs.setString(_keyAuditLogs, jsonEncode(list));
+    final encoded = list.length >= 200
+        ? await compute(_encodeJsonList, list)
+        : jsonEncode(list);
+    await _prefs.setString(_keyAuditLogs, encoded);
   }
 
   // --- INCOME & EXPENSE LEDGER ENTRIES (PROFIT & LOSS) ---
@@ -714,6 +717,7 @@ class StorageService {
     final data = {
       'app': 'OM Mavtar Group Khata Book',
       'version': '2.1.0',
+      'buildNumber': 3,
       'exportedAt': DateTime.now().toIso8601String(),
       'parties': jsonDecode(partiesStr),
       'challans': jsonDecode(challansStr),

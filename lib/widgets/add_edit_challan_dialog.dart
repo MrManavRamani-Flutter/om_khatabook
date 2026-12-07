@@ -545,28 +545,28 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     const uRole = 'MASTER';
 
     final isEdit = widget.entryToEdit != null;
-    final confirmed = await promptPasswordConfirmation(
-      context,
-      title: isEdit ? 'Confirm Update Challan' : 'Confirm Add Challan',
-      message: isEdit
-          ? 'Enter password to confirm updating Challan #$formattedChallanNo for $formattedPartyName.'
-          : 'Enter password to confirm adding Challan #$formattedChallanNo for $formattedPartyName.',
-      actionLabel: isEdit ? 'Update Entry' : 'Add Challan',
-      icon: isEdit ? Icons.edit_note : Icons.add_circle_outline,
-      iconColor: AppColors.primary,
-    );
+    if (isEdit) {
+      final confirmed = await promptPasswordConfirmation(
+        context,
+        title: 'Confirm Update Challan',
+        message: 'Enter password to confirm updating Challan #$formattedChallanNo for $formattedPartyName.',
+        actionLabel: 'Update Entry',
+        icon: Icons.edit_note,
+        iconColor: AppColors.primary,
+      );
 
-    if (!confirmed) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Password verification cancelled. Your form details are preserved.'),
-            backgroundColor: AppColors.primaryDark,
-            duration: Duration(seconds: 2),
-          ),
-        );
+      if (!confirmed) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Text('Password verification cancelled. Your form details are preserved.'),
+              backgroundColor: AppColors.primaryDark,
+              duration: const Duration(seconds: 2),
+            ),
+          );
+        }
+        return;
       }
-      return;
     }
 
     final dueDateToSave = (_paymentOption == PaymentOption.cash && _cashPaymentMode == CashPaymentMode.fullyPaid)

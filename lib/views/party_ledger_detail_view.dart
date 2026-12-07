@@ -39,7 +39,7 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
   bool _sortAscending = false;
   int? _selectedRowIndex;
   int _currentPage = 0;
-  int _pageSize = 50;
+  int _pageSize = -1;
 
   void _openAddChallan(BuildContext context, Party party) {
     showDialog(

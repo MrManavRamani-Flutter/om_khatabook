@@ -9,6 +9,7 @@ import '../theme/app_theme.dart';
 import '../widgets/branding_dialogs.dart';
 import '../widgets/import_backup_dialog.dart';
 import '../widgets/password_confirmation_dialog.dart';
+import 'audit_log_view.dart';
 
 class SettingsView extends StatefulWidget {
   final int initialCategoryIndex;
@@ -454,6 +455,18 @@ class _SettingsViewState extends State<SettingsView> {
         'subtitle': 'JSON exports, restore & database',
         'icon': Icons.backup_outlined,
       },
+      {
+        'id': 2,
+        'title': 'Activity & Audit Logs',
+        'subtitle': 'Add, update & delete history',
+        'icon': Icons.history_rounded,
+      },
+      {
+        'id': 3,
+        'title': 'Version & Changelog',
+        'subtitle': 'v2.1.0 (Build 3) release notes',
+        'icon': Icons.new_releases_outlined,
+      },
     ];
 
     if (isMobile) {
@@ -472,18 +485,22 @@ class _SettingsViewState extends State<SettingsView> {
                   ),
                 ),
               ),
-              child: Row(
-                children: categories.map((cat) {
-                  final catId = cat['id'] as int;
-                  final isSelected = _selectedCategoryIndex == catId;
-                  return Expanded(
-                    child: Padding(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: categories.map((cat) {
+                    final catId = cat['id'] as int;
+                    final isSelected = _selectedCategoryIndex == catId;
+                    return Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: InkWell(
                         onTap: () => setState(() => _selectedCategoryIndex = catId),
                         borderRadius: BorderRadius.circular(10),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
                           decoration: BoxDecoration(
                             color: isSelected
                                 ? AppColors.primary.withValues(alpha: isDark ? 0.2 : 0.1)
@@ -496,7 +513,7 @@ class _SettingsViewState extends State<SettingsView> {
                             ),
                           ),
                           child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
                                 cat['icon'] as IconData,
@@ -504,24 +521,21 @@ class _SettingsViewState extends State<SettingsView> {
                                 color: isSelected ? AppColors.primary : Colors.grey,
                               ),
                               const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  cat['title'] as String,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                    color: isSelected ? AppColors.primary : null,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
+                              Text(
+                                cat['title'] as String,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                  color: isSelected ? AppColors.primary : null,
                                 ),
                               ),
                             ],
                           ),
                         ),
                       ),
-                    ),
-                  );
-                }).toList(),
+                    );
+                  }).toList(),
+                ),
               ),
             ),
 
@@ -727,6 +741,10 @@ class _SettingsViewState extends State<SettingsView> {
         return _buildAppearanceAndBrandingPage(context, provider, auth, isDark);
       case 1:
         return _buildBackupAndDatabasePage(context, provider, auth, isDark);
+      case 2:
+        return const AuditLogView();
+      case 3:
+        return _buildVersionAndChangelogPage(context, isDark);
       default:
         return _buildAppearanceAndBrandingPage(context, provider, auth, isDark);
     }
@@ -2505,6 +2523,238 @@ class _SettingsViewState extends State<SettingsView> {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVersionAndChangelogPage(BuildContext context, bool isDark) {
+    final releases = <Map<String, dynamic>>[
+      {
+        'version': 'v2.1.0',
+        'build': 'Build 3',
+        'date': 'Current Release',
+        'isCurrent': true,
+        'title': 'Full Scrollable Tables, Smart Confirmation & Audit Logs in Settings',
+        'changes': <String>[
+          'Removed 50-row truncation across Challan Ledger, Party Ledger Detail, Parties Directory, and Net Profit & Loss tables — tables now expand to fit their data cleanly without fixed inner height limits.',
+          'Removed password confirmation prompt when adding new Challans, Parties, Income, or Expenses; password confirmation now triggers only on Update and Delete actions.',
+          'Added Activity & Audit Logs directly inside Settings so all Add, Update, and Delete entries are easy to inspect in one place.',
+          'Added Version & Changelog viewer in Settings along with CHANGELOG.md tracking all releases and build updates.',
+          'Optimized Audit Log serialization for large datasets (200+ logs offloaded via compute()) and added buildNumber metadata to JSON backups.',
+        ],
+      },
+      {
+        'version': 'v2.0.0',
+        'build': 'Build 2',
+        'date': 'Performance & Integrity Release',
+        'isCurrent': false,
+        'title': 'Zero-Hang Performance, Full-Screen Entry & Data Safeguards',
+        'changes': <String>[
+          'Converted Challan & Party entry dialogs into full-screen theme-matched views for faster keyboard-driven data entry.',
+          'Removed heavy AnimatedContainer rebuilds in table rows and added theme-colored outline border + auto-scroll on Up/Down arrow key selection.',
+          'Added duplicate Challan Number warning, quick-add Party prompt, and eliminated discount percentage rounding drift.',
+          'Offloaded large Parties & Challans JSON encoding to background isolates using compute().',
+        ],
+      },
+      {
+        'version': 'v1.0.0',
+        'build': 'Build 1',
+        'date': 'Initial Desktop Release',
+        'isCurrent': false,
+        'title': 'OM Mavtar Group Khata Book Core Platform',
+        'changes': <String>[
+          'Challan & Billing Ledger with GST bill support, Cash/Cheque modes, and due-date tracking.',
+          'Parties Directory, Party Ledger Details, Expense & Income Categories, and Net Profit & Loss.',
+          'Financial Reports with PDF & Excel export, Role-Based Access Control, Recycle Bin, and JSON Backup/Restore.',
+        ],
+      },
+    ];
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: AppColors.primary.withValues(alpha: 0.35),
+              ),
+            ),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 24,
+                  backgroundColor: AppColors.primary.withValues(alpha: 0.14),
+                  child: Icon(
+                    Icons.verified_outlined,
+                    color: AppColors.primary,
+                    size: 26,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'OM Mavtar Group Khata Book',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Installed Version: 2.1.0 (Build 3)  •  macOS Desktop',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.color
+                              ?.withValues(alpha: 0.75),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Text(
+                    'v2.1.0+3',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          const Text(
+            'Release History & Changelog',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 12),
+          ...releases.map((release) {
+            final isCurrent = release['isCurrent'] as bool;
+            final changes = release['changes'] as List<String>;
+            return Container(
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: isCurrent
+                      ? AppColors.primary.withValues(alpha: 0.4)
+                      : Theme.of(context).dividerColor.withValues(alpha: 0.18),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isCurrent
+                              ? AppColors.primary
+                              : Theme.of(context)
+                                  .dividerColor
+                                  .withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '${release['version']} (${release['build']})',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: isCurrent ? Colors.white : null,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        release['date'] as String,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.color
+                              ?.withValues(alpha: 0.7),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    release['title'] as String,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  ...changes.map(
+                    (item) => Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Icon(
+                              Icons.circle,
+                              size: 6,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              item,
+                              style: TextStyle(
+                                fontSize: 13,
+                                height: 1.4,
+                                color: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.color
+                                    ?.withValues(alpha: 0.9),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
         ],
       ),
     );

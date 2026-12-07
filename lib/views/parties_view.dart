@@ -27,7 +27,7 @@ class _PartiesViewState extends State<PartiesView> {
   String _sortBy = 'name'; // 'name', 'billed_desc', 'due_desc'
   int? _selectedRowIndex;
   int _currentPage = 0;
-  int _pageSize = 50;
+  int _pageSize = -1;
 
   void _openAddParty(BuildContext context) {
     showDialog(

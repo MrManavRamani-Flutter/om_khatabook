@@ -25,7 +25,7 @@ class ChallanListView extends StatefulWidget {
 class _ChallanListViewState extends State<ChallanListView> {
   int? _selectedRowIndex;
   int _currentPage = 0;
-  int _pageSize = 50; // 50, 100, or -1 (All)
+  int _pageSize = -1; // -1 = All (full scroll), or 50 / 100
 
   void _openAddDialog(BuildContext context) {
     showDialog(
