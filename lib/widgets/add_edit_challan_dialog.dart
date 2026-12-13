@@ -657,7 +657,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
           ),
           body: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1180),
+              constraints: const BoxConstraints(maxWidth: 1380),
               child: Padding(
                 padding: EdgeInsets.all(isMobile ? 12 : 20),
                 child: Form(
@@ -673,7 +673,140 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                       padding: const EdgeInsets.only(top: 8, bottom: 4),
                       child: Builder(
                         builder: (context) {
-                          final useTwoColumns = screenWidth >= 920;
+                          final useExcelRow = screenWidth >= 920;
+
+                          Widget buildDateField() => InkWell(
+                                onTap: _pickDate,
+                                borderRadius: BorderRadius.circular(10),
+                                child: InputDecorator(
+                                  decoration: const InputDecoration(
+                                    labelText: 'Date *',
+                                    isDense: true,
+                                    prefixIcon: Icon(Icons.calendar_today, size: 17),
+                                  ),
+                                  child: Text(
+                                    Formatters.date(_selectedDate),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                              );
+
+                          Widget buildChallanNoField() => TextFormField(
+                                controller: _challanNoController,
+                                autofocus: !isEdit,
+                                textInputAction: TextInputAction.next,
+                                onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                                inputFormatters: const [DynamicCaseTextInputFormatter(TextCasingStyle.uppercase)],
+                                textCapitalization: TextCapitalization.characters,
+                                decoration: const InputDecoration(
+                                  labelText: 'Challan No. *',
+                                  isDense: true,
+                                  prefixIcon: Icon(Icons.tag, size: 17),
+                                  hintText: '168',
+                                ),
+                                validator: (v) => v == null || v.trim().isEmpty
+                                    ? 'Required'
+                                    : null,
+                              );
+
+                          Widget buildDesignNoField() => TextFormField(
+                                controller: _designNoController,
+                                textInputAction: TextInputAction.next,
+                                onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                                inputFormatters: const [DynamicCaseTextInputFormatter(TextCasingStyle.uppercase)],
+                                textCapitalization: TextCapitalization.characters,
+                                decoration: const InputDecoration(
+                                  labelText: 'Design No.',
+                                  isDense: true,
+                                  prefixIcon: Icon(Icons.style_outlined, size: 17),
+                                  hintText: 'D-101 / 550',
+                                ),
+                              );
+
+                          Widget buildChallanAmtField() => TextFormField(
+                                controller: _challanAmountController,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                textInputAction: TextInputAction.next,
+                                onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                                decoration: const InputDecoration(
+                                  labelText: 'Challan Amt (₹)',
+                                  isDense: true,
+                                  prefixIcon: Padding(
+                                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                                    child: Text('₹', style: TextStyle(fontWeight: FontWeight.bold)),
+                                  ),
+                                  prefixIconConstraints: BoxConstraints(minWidth: 0, minHeight: 0),
+                                  hintText: '0.00',
+                                ),
+                                validator: (v) {
+                                  if (v == null || v.trim().isEmpty) return null;
+                                  final n = double.tryParse(v.trim());
+                                  if (n == null || n < 0) return 'Invalid';
+                                  return null;
+                                },
+                                onChanged: _onChallanAmountChanged,
+                              );
+
+                          Widget buildDiscountField() => TextFormField(
+                                controller: _discountController,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                textInputAction: TextInputAction.next,
+                                onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                                decoration: InputDecoration(
+                                  labelText: 'Disc (%)',
+                                  isDense: true,
+                                  labelStyle: TextStyle(
+                                    color: isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706),
+                                  ),
+                                  prefixIcon: const Padding(
+                                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                                    child: Text('%', style: TextStyle(fontWeight: FontWeight.bold)),
+                                  ),
+                                  prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+                                  hintText: '0',
+                                  helper: ValueListenableBuilder<int>(
+                                    valueListenable: _calcVersion,
+                                    builder: (_, _, _) => Text(
+                                      _discountHelperText(),
+                                      style: const TextStyle(fontSize: 10),
+                                    ),
+                                  ),
+                                ),
+                                validator: (v) {
+                                  if (v == null || v.trim().isEmpty) return null;
+                                  final n = double.tryParse(v.trim());
+                                  if (n == null || n < 0 || n > 100) return '0-100%';
+                                  return null;
+                                },
+                                onChanged: _onDiscountChanged,
+                              );
+
+                          Widget buildFinalAmtField() => TextFormField(
+                                controller: _finalAmountController,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                textInputAction: TextInputAction.next,
+                                onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                                decoration: const InputDecoration(
+                                  labelText: 'Final Amt (₹)',
+                                  isDense: true,
+                                  prefixIcon: Padding(
+                                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                                    child: Text('₹', style: TextStyle(fontWeight: FontWeight.bold)),
+                                  ),
+                                  prefixIconConstraints: BoxConstraints(minWidth: 0, minHeight: 0),
+                                  hintText: '0.00',
+                                ),
+                                validator: (v) {
+                                  if (v == null || v.trim().isEmpty) return null;
+                                  final n = double.tryParse(v.trim());
+                                  if (n == null || n < 0) return 'Invalid';
+                                  return null;
+                                },
+                                onChanged: _onFinalAmountChanged,
+                              );
+
                           final basicDetailsColumn = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -681,106 +814,21 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                         if (isMobile) ...[
                           Row(
                             children: [
-                              Expanded(
-                                flex: 4,
-                                child: InkWell(
-                                  onTap: _pickDate,
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: InputDecorator(
-                                    decoration: const InputDecoration(
-                                      labelText: 'Date *',
-                                      prefixIcon: Icon(Icons.calendar_today, size: 18),
-                                    ),
-                                    child: Text(
-                                      Formatters.date(_selectedDate),
-                                      style: const TextStyle(fontWeight: FontWeight.bold),
-                                    ),
-                                  ),
-                                ),
-                              ),
+                              Expanded(flex: 4, child: buildDateField()),
                               const SizedBox(width: 10),
-                              Expanded(
-                                flex: 5,
-                                child: TextFormField(
-                                  controller: _challanNoController,
-                                  autofocus: !isEdit,
-                                  inputFormatters: const [DynamicCaseTextInputFormatter(TextCasingStyle.uppercase)],
-                                  textCapitalization: TextCapitalization.characters,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Challan No. *',
-                                    prefixIcon: Icon(Icons.tag, size: 18),
-                                    hintText: 'e.g. 168',
-                                  ),
-                                  validator: (v) => v == null || v.trim().isEmpty
-                                      ? 'Challan Number is required'
-                                      : null,
-                                ),
-                              ),
+                              Expanded(flex: 5, child: buildChallanNoField()),
                             ],
                           ),
                           const SizedBox(height: 12),
-                          TextFormField(
-                            controller: _designNoController,
-                            inputFormatters: const [DynamicCaseTextInputFormatter(TextCasingStyle.uppercase)],
-                            textCapitalization: TextCapitalization.characters,
-                            decoration: const InputDecoration(
-                              labelText: 'Design No. (Optional)',
-                              prefixIcon: Icon(Icons.style_outlined, size: 18),
-                              hintText: 'e.g. D-101 / 550 / BEADS',
-                            ),
-                          ),
+                          buildDesignNoField(),
                         ] else ...[
                           Row(
                             children: [
-                              Expanded(
-                                flex: 4,
-                                child: InkWell(
-                                  onTap: _pickDate,
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: InputDecorator(
-                                    decoration: const InputDecoration(
-                                      labelText: 'Date *',
-                                      prefixIcon: Icon(Icons.calendar_today, size: 18),
-                                    ),
-                                    child: Text(
-                                      Formatters.date(_selectedDate),
-                                      style: const TextStyle(fontWeight: FontWeight.bold),
-                                    ),
-                                  ),
-                                ),
-                              ),
+                              Expanded(flex: 4, child: buildDateField()),
                               const SizedBox(width: 12),
-                              Expanded(
-                                flex: 4,
-                                child: TextFormField(
-                                  controller: _challanNoController,
-                                  autofocus: !isEdit,
-                                  inputFormatters: const [DynamicCaseTextInputFormatter(TextCasingStyle.uppercase)],
-                                  textCapitalization: TextCapitalization.characters,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Challan No. *',
-                                    prefixIcon: Icon(Icons.tag, size: 18),
-                                    hintText: 'e.g. 168',
-                                  ),
-                                  validator: (v) => v == null || v.trim().isEmpty
-                                      ? 'Challan Number is required'
-                                      : null,
-                                ),
-                              ),
+                              Expanded(flex: 4, child: buildChallanNoField()),
                               const SizedBox(width: 12),
-                              Expanded(
-                                flex: 4,
-                                child: TextFormField(
-                                  controller: _designNoController,
-                                  inputFormatters: const [DynamicCaseTextInputFormatter(TextCasingStyle.uppercase)],
-                                  textCapitalization: TextCapitalization.characters,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Design No. (Optional)',
-                                    prefixIcon: Icon(Icons.style_outlined, size: 18),
-                                    hintText: 'e.g. D-101 / 550',
-                                  ),
-                                ),
-                              ),
+                              Expanded(flex: 4, child: buildDesignNoField()),
                             ],
                           ),
                         ],
@@ -1935,13 +1983,58 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                       ],
                     );
 
-                    if (useTwoColumns) {
-                      return Row(
+                    if (useExcelRow) {
+                      return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(flex: 5, child: basicDetailsColumn),
-                          const SizedBox(width: 22),
-                          Expanded(flex: 5, child: paymentColumn),
+                          Text(
+                            'EXCEL ROW ENTRY (Press Tab or Enter to move to next field)',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.4,
+                              color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          // FULL-WIDTH ROW 1: DATE | CHALLAN NO | DESIGN NO | CHALLAN AMT | DISC % | FINAL AMT
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(flex: 3, child: buildDateField()),
+                              const SizedBox(width: 10),
+                              Expanded(flex: 3, child: buildChallanNoField()),
+                              const SizedBox(width: 10),
+                              Expanded(flex: 3, child: buildDesignNoField()),
+                              const SizedBox(width: 10),
+                              Expanded(flex: 3, child: buildChallanAmtField()),
+                              const SizedBox(width: 10),
+                              Expanded(flex: 2, child: buildDiscountField()),
+                              const SizedBox(width: 10),
+                              Expanded(flex: 3, child: buildFinalAmtField()),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          // ROW 2: PARTY + GST (LEFT) | PAYMENT + NOTES (RIGHT)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                flex: 5,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    // Party & GST extracted from basicDetailsColumn (desktop indices 2 & 6)
+                                    basicDetailsColumn.children[2],
+                                    const SizedBox(height: 14),
+                                    basicDetailsColumn.children[6],
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 18),
+                              Expanded(flex: 5, child: paymentColumn),
+                            ],
+                          ),
                         ],
                       );
                     }

@@ -174,34 +174,63 @@ class _AddEditLedgerItemDialogState extends State<AddEditLedgerItemDialog> {
                 ),
                 const SizedBox(height: 16),
 
-                // ITEM NAME / PARTICULAR
-                TextFormField(
-                  controller: _nameController,
-                  autofocus: true,
-                  decoration: InputDecoration(
-                    labelText: 'Item Name / Particular *',
-                    hintText: isExpense ? 'e.g. Electricity Bill, Tea & Snacks' : 'e.g. Scrap Sales, Commission',
-                    prefixIcon: const Icon(Icons.label_outline, size: 20),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty) {
-                      return 'Please enter item name';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 14),
-
-                // CATEGORY GROUP
-                TextFormField(
-                  controller: _categoryController,
-                  decoration: InputDecoration(
-                    labelText: 'Category Group',
-                    hintText: isExpense ? 'e.g. Utility & Bills' : 'e.g. Party Sales',
-                    prefixIcon: const Icon(Icons.folder_outlined, size: 20),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
+                // ROW-WISE EXCEL ENTRY: ITEM NAME | CATEGORY | DEFAULT AMOUNT
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: TextFormField(
+                        controller: _nameController,
+                        autofocus: true,
+                        textInputAction: TextInputAction.next,
+                        onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                        decoration: InputDecoration(
+                          labelText: 'Item Name *',
+                          isDense: true,
+                          hintText: isExpense ? 'Electricity Bill' : 'Scrap Sales',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        validator: (val) {
+                          if (val == null || val.trim().isEmpty) {
+                            return 'Required';
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: TextFormField(
+                        controller: _categoryController,
+                        textInputAction: TextInputAction.next,
+                        onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                        decoration: InputDecoration(
+                          labelText: 'Category',
+                          isDense: true,
+                          hintText: isExpense ? 'Utility & Bills' : 'Party Sales',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: TextFormField(
+                        controller: _amountController,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _save(),
+                        decoration: InputDecoration(
+                          labelText: 'Default Amt (₹)',
+                          isDense: true,
+                          hintText: '0.00',
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 8),
 
@@ -223,19 +252,6 @@ class _AddEditLedgerItemDialogState extends State<AddEditLedgerItemDialog> {
                       },
                     );
                   }).toList(),
-                ),
-                const SizedBox(height: 14),
-
-                // OPTIONAL DEFAULT AMOUNT
-                TextFormField(
-                  controller: _amountController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(
-                    labelText: 'Default Amount (Optional)',
-                    hintText: '0.00 (leave empty if amount varies)',
-                    prefixIcon: const Icon(Icons.currency_rupee, size: 18),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
                 ),
               ],
             ),

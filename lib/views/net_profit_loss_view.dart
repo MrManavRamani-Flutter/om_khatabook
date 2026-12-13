@@ -531,27 +531,32 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
                           ],
                         ),
                       ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
 
-                    // AMOUNT
-                    TextField(
-                      controller: amountController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(
-                        labelText: 'Amount (₹) *',
-                        hintText: '0.00',
-                        prefixIcon: const Icon(Icons.currency_rupee, size: 20),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                        filled: true,
-                        fillColor: isDark ? Colors.white.withValues(alpha: 0.03) : Colors.grey.shade50,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
-                    // DATE & PAYMENT MODE ROW
+                    // EXCEL-STYLE HORIZONTAL ROW: AMOUNT | DATE | PAYMENT MODE | CATEGORY
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
+                          flex: 2,
+                          child: TextField(
+                            controller: amountController,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            textInputAction: TextInputAction.next,
+                            onSubmitted: (_) => FocusScope.of(ctx).nextFocus(),
+                            decoration: InputDecoration(
+                              labelText: 'Amount (₹) *',
+                              hintText: '0.00',
+                              isDense: true,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                              filled: true,
+                              fillColor: isDark ? Colors.white.withValues(alpha: 0.03) : Colors.grey.shade50,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 2,
                           child: InkWell(
                             onTap: () async {
                               final picked = await showDatePicker(
@@ -568,20 +573,27 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
                             child: InputDecorator(
                               decoration: InputDecoration(
                                 labelText: 'Date',
-                                prefixIcon: const Icon(Icons.calendar_today, size: 18),
+                                isDense: true,
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                               ),
                               child: Text(_dateFormat.format(selectedDate)),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 10),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Expanded(
+                          flex: 2,
                           child: DropdownButtonFormField<String>(
                             initialValue: paymentMode,
                             decoration: InputDecoration(
                               labelText: 'Payment Mode',
-                              prefixIcon: const Icon(Icons.payment, size: 18),
+                              isDense: true,
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                             ),
                             items: const [
@@ -595,30 +607,35 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
                             },
                           ),
                         ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 2,
+                          child: TextField(
+                            controller: categoryController,
+                            textInputAction: TextInputAction.next,
+                            onSubmitted: (_) => FocusScope.of(ctx).nextFocus(),
+                            decoration: InputDecoration(
+                              labelText: 'Category',
+                              hintText: 'Utility, Salary, Rent',
+                              isDense: true,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                          ),
+                        ),
                       ],
                     ),
-                    const SizedBox(height: 14),
-
-                    // CATEGORY
-                    TextField(
-                      controller: categoryController,
-                      decoration: InputDecoration(
-                        labelText: 'Category',
-                        hintText: 'e.g. Utility, Salary, Rent, Sales',
-                        prefixIcon: const Icon(Icons.category_outlined, size: 18),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 10),
 
                     // NOTES / DETAILS
                     TextField(
                       controller: notesController,
-                      maxLines: 3,
+                      maxLines: 2,
+                      minLines: 1,
+                      textInputAction: TextInputAction.done,
                       decoration: InputDecoration(
-                        labelText: 'Notes / Remarks 📝 (Breakdown, Details, Ref)',
-                        hintText: 'e.g. BEADS=571140/400=370598, bill breakdown, vendor ref...',
-                        prefixIcon: const Icon(Icons.note_alt_outlined, size: 18),
+                        labelText: 'Notes / Remarks (Breakdown, Ref)',
+                        hintText: 'e.g. BEADS=571140/400=370598, vendor ref...',
+                        isDense: true,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                         filled: true,
                         fillColor: isDark ? Colors.white.withValues(alpha: 0.03) : Colors.grey.shade50,
