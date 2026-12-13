@@ -2,6 +2,14 @@
 
 All notable changes, UI improvements, performance optimizations, and build updates are documented in this file.
 
+## [2.4.0+8] — Version 2.4.0 (Build 8)
+### Added & Fixed
+- **Search Up/Down Arrow Navigation**: Added `SearchTableArrowWrapper` so pressing Up/Down arrows inside Search fields navigates table rows directly across Challan Ledger, Parties Directory, and Party Ledger Detail, and highlighted `Autocomplete` options with auto-scroll.
+- **Excel-Style Row-Wise Forms**: Updated Challan Entry, Party Entry, Ledger Category Item, and Expense/Income Entry forms to horizontal row-wise layouts with Tab/Enter field progression.
+- **PDF & Excel Export Updates**: Added `Design #` column and `Due Date` details to Challan PDF reports, and added `Payment Due Date` column to Excel exports.
+
+---
+
 ## [2.3.2+7] — Version 2.3.2 (Build 7)
 ### Fixed
 - **App-Wide macOS PDF Export & Preview**: Fixed **Net Profit & Loss** (`WhatsAppShareService.shareProfitLossStatement`) and generic table PDF exports (**Parties Directory**, **Recycle Bin**, **Expense & Income Categories** via `ExportService.shareGenericTablePdf`) so macOS never hangs on `Printing.layoutPdf` or `Printing.sharePdf` — instead opening `ReportPdfPreviewDialog` or saving to Documents and opening in macOS Preview.app.

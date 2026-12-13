@@ -1118,6 +1118,7 @@ class ExportService {
       TextCellValue('GST Amount (INR)'),
       TextCellValue('Payment Option'),
       TextCellValue('Payment Status'),
+      TextCellValue('Payment Due Date'),
       TextCellValue('Cheque No.'),
       TextCellValue('Bank Name'),
       TextCellValue('Cheque Date'),
@@ -1175,6 +1176,7 @@ class ExportService {
         DoubleCellValue(c.gstAmount),
         TextCellValue(c.paymentOption.label),
         TextCellValue(c.statusDisplay),
+        TextCellValue(c.paymentDueDate != null ? Formatters.date(c.paymentDueDate!) : '-'),
         TextCellValue(chkNo),
         TextCellValue(chkBank),
         TextCellValue(chkDate),
@@ -1425,6 +1427,7 @@ class ExportService {
       'Date',
       'Challan #',
       'Party Name',
+      'Design #',
       'Challan Amt',
       'Discount',
       'Final Amt',
@@ -1490,6 +1493,11 @@ class ExportService {
         bgColor = PdfColors.red50;
       }
 
+      if (!c.isFullyPaid && c.paymentDueDate != null) {
+        final dueDateStr = 'Due Date: ${Formatters.shortDate(c.paymentDueDate!)}';
+        subText = subText.isEmpty ? dueDateStr : '$subText | $dueDateStr';
+      }
+
       return pw.Padding(
         padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
         child: pw.Column(
@@ -1526,23 +1534,24 @@ class ExportService {
     return pw.Table(
       border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
       columnWidths: {
-        0: const pw.FixedColumnWidth(56),
-        1: const pw.FixedColumnWidth(46),
-        2: const pw.FlexColumnWidth(2.2),
-        3: const pw.FixedColumnWidth(68),
-        4: const pw.FixedColumnWidth(58),
-        5: const pw.FixedColumnWidth(72),
-        6: const pw.FixedColumnWidth(70),
-        7: const pw.FixedColumnWidth(40),
-        8: const pw.FlexColumnWidth(1.9),
+        0: const pw.FixedColumnWidth(52),
+        1: const pw.FixedColumnWidth(44),
+        2: const pw.FlexColumnWidth(2.0),
+        3: const pw.FixedColumnWidth(46),
+        4: const pw.FixedColumnWidth(64),
+        5: const pw.FixedColumnWidth(54),
+        6: const pw.FixedColumnWidth(68),
+        7: const pw.FixedColumnWidth(66),
+        8: const pw.FixedColumnWidth(38),
+        9: const pw.FlexColumnWidth(1.9),
       },
       children: [
         pw.TableRow(
           repeat: true,
           decoration: const pw.BoxDecoration(color: PdfColors.teal800),
           children: List.generate(headers.length, (i) {
-            final isRight = i == 3 || i == 4 || i == 5;
-            final isCenter = i == 7;
+            final isRight = i == 4 || i == 5 || i == 6;
+            final isCenter = i == 8;
             return pw.Padding(
               padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 6),
               child: pw.Text(
@@ -1568,6 +1577,7 @@ class ExportService {
               cellText(Formatters.shortDate(c.date)),
               cellText(c.challanNo, bold: true),
               cellText(c.partyName),
+              cellText(c.designNo.isNotEmpty ? c.designNo : '-'),
               cellText(Formatters.currencyPdf(c.challanAmount), align: pw.TextAlign.right),
               cellText(
                 c.discountAmount > 0 ? Formatters.currencyPdf(c.discountAmount) : '-',

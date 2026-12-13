@@ -565,7 +565,7 @@ class _SettingsViewState extends State<SettingsView> {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              '${provider.companyName}  •  v2.3.2',
+                              '${provider.companyName}  •  v2.4.0',
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
@@ -2715,10 +2715,22 @@ class _SettingsViewState extends State<SettingsView> {
   Widget _buildVersionAndChangelogPage(BuildContext context, bool isDark) {
     final releases = <Map<String, dynamic>>[
       {
-        'version': 'v2.3.2',
-        'build': 'Build 7',
+        'version': 'v2.4.0',
+        'build': 'Build 8',
         'date': 'Current Release',
         'isCurrent': true,
+        'title': 'Search Up/Down Arrows, Excel-Row Data Entry & PDF/Excel Updates',
+        'changes': <String>[
+          'Fixed Up/Down arrow navigation directly from Search fields across Challan Ledger, Parties Directory, and Party Ledger Detail, plus Autocomplete option highlight & auto-scroll.',
+          'Converted Challan Entry, Party Entry, Ledger Category Item, and Expense/Income Entry forms into clean Excel-style horizontal row-wise entry with Tab/Enter progression.',
+          'Updated PDF & Excel exports to include Design No. and Payment Due Date columns cleanly.',
+        ],
+      },
+      {
+        'version': 'v2.3.2',
+        'build': 'Build 7',
+        'date': 'Previous Release',
+        'isCurrent': false,
         'title': 'App-Wide macOS PDF Preview, Save & Open Fix',
         'changes': <String>[
           'Fixed Net Profit & Loss Share/Open PDF on macOS to open the interactive PDF Preview dialog and save/open directly in macOS Preview.app without hanging.',
@@ -2842,7 +2854,7 @@ class _SettingsViewState extends State<SettingsView> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Installed Version: 2.3.2 (Build 7)  •  macOS Desktop',
+                        'Installed Version: 2.4.0 (Build 8)  •  macOS Desktop',
                         style: TextStyle(
                           fontSize: 13,
                           color: Theme.of(context)
@@ -2868,7 +2880,7 @@ class _SettingsViewState extends State<SettingsView> {
                     ),
                   ),
                   child: Text(
-                    'v2.3.2+7',
+                    'v2.4.0+8',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,

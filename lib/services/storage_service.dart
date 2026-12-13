@@ -727,8 +727,8 @@ class StorageService {
 
     final data = {
       'app': 'OM Mavtar Group Khata Book',
-      'version': '2.3.2',
-      'buildNumber': 7,
+      'version': '2.4.0',
+      'buildNumber': 8,
       'exportedAt': DateTime.now().toIso8601String(),
       'parties': jsonDecode(partiesStr),
       'challans': jsonDecode(challansStr),
