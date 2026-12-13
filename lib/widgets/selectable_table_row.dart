@@ -158,13 +158,13 @@ class _SelectableTableRowBoxState extends State<SelectableTableRowBox> {
 
         if (current > topOffset) {
           pos.animateTo(
-            (topOffset - 16).clamp(pos.minScrollExtent, pos.maxScrollExtent),
+            (topOffset - 64).clamp(pos.minScrollExtent, pos.maxScrollExtent),
             duration: const Duration(milliseconds: 90),
             curve: Curves.easeOut,
           );
         } else if (current < bottomOffset) {
           pos.animateTo(
-            (bottomOffset + 16).clamp(pos.minScrollExtent, pos.maxScrollExtent),
+            (bottomOffset + 64).clamp(pos.minScrollExtent, pos.maxScrollExtent),
             duration: const Duration(milliseconds: 90),
             curve: Curves.easeOut,
           );

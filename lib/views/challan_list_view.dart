@@ -26,6 +26,7 @@ class _ChallanListViewState extends State<ChallanListView> {
   int? _selectedRowIndex;
   int _currentPage = 0;
   int _pageSize = -1; // -1 = All (full scroll), or 50 / 100
+  bool _overdueExpanded = false;
 
   void _openAddDialog(BuildContext context) {
     showDialog(
@@ -478,12 +479,12 @@ class _ChallanListViewState extends State<ChallanListView> {
                 );
               },
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 10),
 
-            // OVERDUE PAYMENT WARNING ALERT BANNER (PERSISTS AT TOP UNTIL DETAILS ARE ENTERED)
+            // OVERDUE PAYMENT WARNING ALERT BANNER (COMPACT & COLLAPSIBLE)
             if (provider.overdueChallans.isNotEmpty) ...[
               _buildOverdueWarningBanner(context, provider, isMobile),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
             ],
 
             // FILTERS & SEARCH TOOLBAR
@@ -2832,6 +2833,23 @@ class _ChallanListViewState extends State<ChallanListView> {
                 ),
               ),
               if (!isMobile) ...[
+                TextButton.icon(
+                  onPressed: () => setState(() => _overdueExpanded = !_overdueExpanded),
+                  icon: Icon(
+                    _overdueExpanded ? Icons.expand_less : Icons.expand_more,
+                    size: 16,
+                    color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B),
+                  ),
+                  label: Text(
+                    _overdueExpanded ? 'Hide' : 'Show Details',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFDC2626),
@@ -2853,34 +2871,43 @@ class _ChallanListViewState extends State<ChallanListView> {
           ),
           if (isMobile) ...[
             const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFDC2626),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFDC2626),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    icon: Icon(
+                      provider.statusFilter == 'overdue' ? Icons.filter_list_off : Icons.filter_list,
+                      size: 16,
+                    ),
+                    label: Text(provider.statusFilter == 'overdue' ? 'Show All' : 'Filter Overdue ($overdueCount)'),
+                    onPressed: () {
+                      provider.setStatusFilter(provider.statusFilter == 'overdue' ? null : 'overdue');
+                    },
+                  ),
                 ),
-                icon: Icon(
-                  provider.statusFilter == 'overdue' ? Icons.filter_list_off : Icons.filter_list,
-                  size: 16,
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  onPressed: () => setState(() => _overdueExpanded = !_overdueExpanded),
+                  child: Text(_overdueExpanded ? 'Hide' : 'Details'),
                 ),
-                label: Text(provider.statusFilter == 'overdue' ? 'Show All' : 'Filter Overdue ($overdueCount)'),
-                onPressed: () {
-                  provider.setStatusFilter(provider.statusFilter == 'overdue' ? null : 'overdue');
-                },
-              ),
+              ],
             ),
           ],
-          const SizedBox(height: 10),
-          const Divider(height: 1, color: Color(0xFFFCA5A5)),
-          const SizedBox(height: 8),
-          // OVERDUE CHIPS (Clicking an entry directly opens Edit Entry to enter cash/cheque details!)
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: overdueList.take(6).map((item) {
+          if (_overdueExpanded) ...[
+            const SizedBox(height: 10),
+            const Divider(height: 1, color: Color(0xFFFCA5A5)),
+            const SizedBox(height: 8),
+            // OVERDUE CHIPS (Clicking an entry directly opens Edit Entry to enter cash/cheque details!)
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: overdueList.take(6).map((item) {
               return ActionChip(
                 visualDensity: VisualDensity.compact,
                 backgroundColor: isDark ? Colors.black26 : Colors.white,
@@ -2895,6 +2922,7 @@ class _ChallanListViewState extends State<ChallanListView> {
               );
             }).toList(),
           ),
+          ],
         ],
       ),
     );
