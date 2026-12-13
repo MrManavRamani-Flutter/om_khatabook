@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
 
@@ -123,11 +124,51 @@ class _SelectableTableRowBoxState extends State<SelectableTableRowBox> {
     if (!oldWidget.isSelected && widget.isSelected) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        Scrollable.ensureVisible(
-          context,
-          duration: const Duration(milliseconds: 120),
-          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-        );
+        final renderObject = context.findRenderObject();
+        if (renderObject == null || !renderObject.attached) return;
+
+        ScrollableState? verticalScrollable;
+        context.visitAncestorElements((element) {
+          if (element is StatefulElement && element.state is ScrollableState) {
+            final s = element.state as ScrollableState;
+            if (s.widget.axis == Axis.vertical) {
+              verticalScrollable = s;
+              return false;
+            }
+          }
+          return true;
+        });
+
+        if (verticalScrollable == null) return;
+        final pos = verticalScrollable!.position;
+        if (!pos.hasPixels) return;
+
+        final viewport = RenderAbstractViewport.maybeOf(renderObject);
+        if (viewport == null) {
+          Scrollable.ensureVisible(
+            context,
+            duration: const Duration(milliseconds: 90),
+          );
+          return;
+        }
+
+        final topOffset = viewport.getOffsetToReveal(renderObject, 0.0).offset;
+        final bottomOffset = viewport.getOffsetToReveal(renderObject, 1.0).offset;
+        final current = pos.pixels;
+
+        if (current > topOffset) {
+          pos.animateTo(
+            (topOffset - 16).clamp(pos.minScrollExtent, pos.maxScrollExtent),
+            duration: const Duration(milliseconds: 90),
+            curve: Curves.easeOut,
+          );
+        } else if (current < bottomOffset) {
+          pos.animateTo(
+            (bottomOffset + 16).clamp(pos.minScrollExtent, pos.maxScrollExtent),
+            duration: const Duration(milliseconds: 90),
+            curve: Curves.easeOut,
+          );
+        }
       });
     }
   }
