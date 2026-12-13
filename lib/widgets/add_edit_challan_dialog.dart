@@ -227,15 +227,25 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   String _formatCleanAmount(double v) =>
       v % 1 == 0 ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 
+  /// Rounds positive amounts to nearest whole rupee:
+  /// < 0.50 -> floor (e.g. 102.04 -> 102, 5.49 -> 5)
+  /// >= 0.50 -> ceil / +1 (e.g. 102.50 -> 103, 35.6 -> 36, 38.99 -> 39)
+  double _roundHalfUp(double value) {
+    if (value <= 0) return 0.0;
+    final floored = value.floorToDouble();
+    final frac = value - floored;
+    return frac >= 0.5 - 1e-9 ? floored + 1.0 : floored;
+  }
+
   double _computePreGstBaseAmount() {
     final challanAmt = double.tryParse(_challanAmountController.text.trim()) ?? 0.0;
     if (challanAmt > 0) {
-      return (challanAmt - _computeDiscountAmount(challanAmt)).clamp(0.0, double.infinity);
+      return _roundHalfUp((challanAmt - _computeDiscountAmount(challanAmt)).clamp(0.0, double.infinity));
     }
     if (_manualPreGstFinalAmt != null) {
-      return _manualPreGstFinalAmt!;
+      return _roundHalfUp(_manualPreGstFinalAmt!);
     }
-    return double.tryParse(_finalAmountController.text.trim()) ?? 0.0;
+    return _roundHalfUp(double.tryParse(_finalAmountController.text.trim()) ?? 0.0);
   }
 
   void _syncPaymentFieldsWithFinalAmount(String val) {
@@ -265,11 +275,12 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       _gstAmountController.text = '0';
       if (updateFinalAmount) {
         if (challanAmt > 0) {
-          final netAmt = (challanAmt - _computeDiscountAmount(challanAmt)).clamp(0.0, double.infinity);
+          final netAmt = _roundHalfUp((challanAmt - _computeDiscountAmount(challanAmt)).clamp(0.0, double.infinity));
           _finalAmountController.text = netAmt > 0 ? _formatCleanAmount(netAmt) : '';
         } else if (_manualPreGstFinalAmt != null) {
+          final roundedManual = _roundHalfUp(_manualPreGstFinalAmt!);
           _finalAmountController.text =
-              _manualPreGstFinalAmt! > 0 ? _formatCleanAmount(_manualPreGstFinalAmt!) : '';
+              roundedManual > 0 ? _formatCleanAmount(roundedManual) : '';
         }
         _syncPaymentFieldsWithFinalAmount(_finalAmountController.text);
       }
@@ -283,11 +294,11 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       return;
     }
     final percent = double.tryParse(_gstPercentageController.text.trim()) ?? 5.0;
-    final calculatedGst = (baseAmt * percent) / 100.0;
+    final calculatedGst = _roundHalfUp((baseAmt * percent) / 100.0);
     _gstAmountController.text = _formatCleanAmount(calculatedGst);
 
     if (updateFinalAmount) {
-      final totalWithGst = baseAmt + calculatedGst;
+      final totalWithGst = _roundHalfUp(baseAmt + calculatedGst);
       _finalAmountController.text = totalWithGst > 0 ? _formatCleanAmount(totalWithGst) : '';
       _syncPaymentFieldsWithFinalAmount(_finalAmountController.text);
     }
@@ -298,11 +309,11 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     if (!_hasGst) return;
     final challanAmt = double.tryParse(_challanAmountController.text.trim()) ?? 0.0;
     final baseAmt = challanAmt > 0
-        ? (challanAmt - _computeDiscountAmount(challanAmt)).clamp(0.0, double.infinity)
-        : (_manualPreGstFinalAmt ?? 0.0);
+        ? _roundHalfUp((challanAmt - _computeDiscountAmount(challanAmt)).clamp(0.0, double.infinity))
+        : _roundHalfUp(_manualPreGstFinalAmt ?? 0.0);
     if (baseAmt > 0) {
-      final manualGst = (double.tryParse(val.trim()) ?? 0.0).clamp(0.0, double.infinity);
-      final totalWithGst = baseAmt + manualGst;
+      final manualGst = _roundHalfUp((double.tryParse(val.trim()) ?? 0.0).clamp(0.0, double.infinity));
+      final totalWithGst = _roundHalfUp(baseAmt + manualGst);
       _finalAmountController.text = totalWithGst > 0 ? _formatCleanAmount(totalWithGst) : '';
       _syncPaymentFieldsWithFinalAmount(_finalAmountController.text);
     }
@@ -356,7 +367,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     if (challanAmt <= 0) return 0.0;
     final pct = (double.tryParse(_discountController.text.trim()) ?? 0.0).clamp(0.0, 100.0);
     if (pct <= 0) return 0.0;
-    return (challanAmt * pct) / 100.0;
+    return _roundHalfUp((challanAmt * pct) / 100.0);
   }
 
   String _discountHelperText() {
@@ -364,9 +375,10 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     final pct = double.tryParse(_discountController.text.trim()) ?? 0.0;
     if (challanAmt > 0 && pct > 0) {
       final discAmt = _computeDiscountAmount(challanAmt);
-      return '${pct % 1 == 0 ? pct.toStringAsFixed(0) : pct.toStringAsFixed(2)}% = ₹${Formatters.currency(discAmt)}';
+      final afterDisc = _roundHalfUp((challanAmt - discAmt).clamp(0.0, double.infinity));
+      return 'Disc: ${Formatters.currency(discAmt)} • Net: ${Formatters.currency(afterDisc)}';
     }
-    return 'Challan - Discount (%) = Final';
+    return 'Challan - Discount (%) = Net';
   }
 
   void _applyPartyDefaultDiscount(Party party) {
@@ -443,7 +455,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         _recalculateGst(updateFinalAmount: true);
       } else {
         final discountAmt = _computeDiscountAmount(challanAmt);
-        final finalAmt = (challanAmt - discountAmt).clamp(0.0, double.infinity);
+        final finalAmt = _roundHalfUp((challanAmt - discountAmt).clamp(0.0, double.infinity));
         _finalAmountController.text = finalAmt > 0 ? _formatCleanAmount(finalAmt) : '';
         _syncPaymentFieldsWithFinalAmount(_finalAmountController.text);
         _calcVersion.value++;
@@ -467,7 +479,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         _recalculateGst(updateFinalAmount: true);
       } else {
         final discountAmt = _computeDiscountAmount(challanAmt);
-        final finalAmt = (challanAmt - discountAmt).clamp(0.0, double.infinity);
+        final finalAmt = _roundHalfUp((challanAmt - discountAmt).clamp(0.0, double.infinity));
         _finalAmountController.text = finalAmt > 0 ? _formatCleanAmount(finalAmt) : '';
         _syncPaymentFieldsWithFinalAmount(_finalAmountController.text);
         _calcVersion.value++;
@@ -1015,20 +1027,37 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                   helper: ValueListenableBuilder<int>(
                                     valueListenable: _calcVersion,
                                     builder: (_, _, _) {
+                                      final challanAmt = double.tryParse(_challanAmountController.text.trim()) ?? 0.0;
+                                      final discAmt = _computeDiscountAmount(challanAmt);
+                                      final afterDisc = challanAmt > 0
+                                          ? _roundHalfUp((challanAmt - discAmt).clamp(0.0, double.infinity))
+                                          : _roundHalfUp(_manualPreGstFinalAmt ?? 0.0);
                                       final gstAmt = _hasGst
                                           ? (double.tryParse(_gstAmountController.text.trim()) ?? 0.0)
                                           : 0.0;
-                                      if (!_hasGst || gstAmt <= 0) {
-                                        return const SizedBox.shrink();
+                                      if (_hasGst && gstAmt > 0) {
+                                        return Text(
+                                          afterDisc > 0
+                                              ? 'After Disc ${Formatters.currency(afterDisc)} + GST ${Formatters.currency(gstAmt)}'
+                                              : 'Includes GST (+${Formatters.currency(gstAmt)})',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.primary,
+                                          ),
+                                        );
                                       }
-                                      return Text(
-                                        'Includes GST (+${Formatters.currency(gstAmt)})',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.primary,
-                                        ),
-                                      );
+                                      if (challanAmt > 0 && discAmt > 0) {
+                                        return Text(
+                                          'After Disc: ${Formatters.currency(afterDisc)}',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.primary,
+                                          ),
+                                        );
+                                      }
+                                      return const SizedBox.shrink();
                                     },
                                   ),
                                 ),
