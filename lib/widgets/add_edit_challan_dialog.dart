@@ -821,23 +821,55 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                           itemBuilder: (context, index) {
                                             final party = options.elementAt(index);
                                             final displayName = casingStyle.apply(party.name);
-                                            return ListTile(
-                                              dense: true,
-                                              leading: const Icon(Icons.business, size: 18),
-                                              title: Text(
-                                                displayName,
-                                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                            final bool isHighlighted =
+                                                AutocompleteHighlightedOption.of(context) == index;
+                                            if (isHighlighted) {
+                                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                                if (context.mounted) {
+                                                  Scrollable.ensureVisible(
+                                                    context,
+                                                    alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+                                                  );
+                                                }
+                                              });
+                                            }
+                                            return Container(
+                                              margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                              decoration: BoxDecoration(
+                                                color: isHighlighted
+                                                    ? AppColors.primary.withValues(alpha: 0.14)
+                                                    : Colors.transparent,
+                                                borderRadius: BorderRadius.circular(8),
+                                                border: isHighlighted
+                                                    ? Border.all(color: AppColors.primary, width: 1.2)
+                                                    : null,
                                               ),
-                                              subtitle: party.phone.isNotEmpty || party.gstNumber.isNotEmpty
-                                                  ? Text(
-                                                      [
-                                                        if (party.phone.isNotEmpty) party.phone,
-                                                        if (party.gstNumber.isNotEmpty) 'GST: ${party.gstNumber}',
-                                                      ].join(' • '),
-                                                      style: const TextStyle(fontSize: 11),
-                                                    )
-                                                  : null,
-                                              onTap: () => onSelected(party),
+                                              child: ListTile(
+                                                dense: true,
+                                                leading: Icon(
+                                                  Icons.business,
+                                                  size: 18,
+                                                  color: isHighlighted ? AppColors.primary : null,
+                                                ),
+                                                title: Text(
+                                                  displayName,
+                                                  style: TextStyle(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 13,
+                                                    color: isHighlighted ? AppColors.primary : null,
+                                                  ),
+                                                ),
+                                                subtitle: party.phone.isNotEmpty || party.gstNumber.isNotEmpty
+                                                    ? Text(
+                                                        [
+                                                          if (party.phone.isNotEmpty) party.phone,
+                                                          if (party.gstNumber.isNotEmpty) 'GST: ${party.gstNumber}',
+                                                        ].join(' • '),
+                                                        style: const TextStyle(fontSize: 11),
+                                                      )
+                                                    : null,
+                                                onTap: () => onSelected(party),
+                                              ),
                                             );
                                           },
                                         ),

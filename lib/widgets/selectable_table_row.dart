@@ -51,6 +51,51 @@ class KeyboardTableNavigator extends StatelessWidget {
   }
 }
 
+/// Wraps a search field so Up/Down arrow keys navigate table rows even while
+/// the search TextField has focus.
+class SearchTableArrowWrapper extends StatelessWidget {
+  final int itemCount;
+  final int? selectedIndex;
+  final ValueChanged<int> onSelectIndex;
+  final Widget child;
+
+  const SearchTableArrowWrapper({
+    super.key,
+    required this.itemCount,
+    required this.selectedIndex,
+    required this.onSelectIndex,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      skipTraversal: true,
+      onKeyEvent: (node, event) {
+        if (itemCount <= 0) return KeyEventResult.ignored;
+        if (event is KeyDownEvent || event is KeyRepeatEvent) {
+          if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+            final next = selectedIndex == null
+                ? 0
+                : (selectedIndex! + 1).clamp(0, itemCount - 1);
+            onSelectIndex(next);
+            return KeyEventResult.handled;
+          }
+          if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+            final next = selectedIndex == null
+                ? itemCount - 1
+                : (selectedIndex! - 1).clamp(0, itemCount - 1);
+            onSelectIndex(next);
+            return KeyEventResult.handled;
+          }
+        }
+        return KeyEventResult.ignored;
+      },
+      child: child,
+    );
+  }
+}
+
 /// Renders a table row with a crisp theme-colored outline border when selected
 /// and auto-scrolls the row into view on Up/Down arrow navigation.
 class SelectableTableRowBox extends StatefulWidget {

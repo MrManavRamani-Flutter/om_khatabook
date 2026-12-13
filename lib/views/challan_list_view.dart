@@ -562,23 +562,44 @@ class _ChallanListViewState extends State<ChallanListView> {
                           // SEARCH
                           Expanded(
                             flex: 4,
-                            child: TextField(
-                              decoration: InputDecoration(
-                                hintText: 'Search by Challan No, Party, GST Bill, or Cheque...',
-                                prefixIcon: const Icon(Icons.search, size: 20),
-                                isDense: true,
-                                suffixIcon: provider.searchQuery.isNotEmpty
-                                    ? IconButton(
-                                        icon: const Icon(Icons.clear, size: 18),
-                                        onPressed: () => provider.setSearchQuery(''),
-                                      )
-                                    : null,
-                              ),
-                              controller: TextEditingController(text: provider.searchQuery)
-                                ..selection = TextSelection.fromPosition(
-                                  TextPosition(offset: provider.searchQuery.length),
+                            child: SearchTableArrowWrapper(
+                              itemCount: provider.filteredChallans.length,
+                              selectedIndex: _selectedRowIndex,
+                              onSelectIndex: (idx) => setState(() => _selectedRowIndex = idx),
+                              child: TextField(
+                                decoration: InputDecoration(
+                                  hintText: 'Search by Challan No, Party, GST Bill, or Cheque...',
+                                  prefixIcon: const Icon(Icons.search, size: 20),
+                                  isDense: true,
+                                  suffixIcon: provider.searchQuery.isNotEmpty
+                                      ? IconButton(
+                                          icon: const Icon(Icons.clear, size: 18),
+                                          onPressed: () {
+                                            setState(() => _selectedRowIndex = null);
+                                            provider.setSearchQuery('');
+                                          },
+                                        )
+                                      : null,
                                 ),
-                              onChanged: (val) => provider.setSearchQuery(val),
+                                controller: TextEditingController(text: provider.searchQuery)
+                                  ..selection = TextSelection.fromPosition(
+                                    TextPosition(offset: provider.searchQuery.length),
+                                  ),
+                                onChanged: (val) {
+                                  if (_selectedRowIndex != null) {
+                                    setState(() => _selectedRowIndex = null);
+                                  }
+                                  provider.setSearchQuery(val);
+                                },
+                                onSubmitted: (_) {
+                                  final list = provider.filteredChallans;
+                                  if (_selectedRowIndex != null &&
+                                      _selectedRowIndex! >= 0 &&
+                                      _selectedRowIndex! < list.length) {
+                                    _openViewDialog(context, list[_selectedRowIndex!]);
+                                  }
+                                },
+                              ),
                             ),
                           ),
                           const SizedBox(width: 12),

@@ -810,23 +810,41 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                         children: [
                           Expanded(
                             flex: 4,
-                            child: TextField(
-                              decoration: InputDecoration(
-                                hintText: 'Search Challan No, GST Bill, Cheque No, or Notes...',
-                                prefixIcon: const Icon(Icons.search, size: 20),
-                                isDense: true,
-                                suffixIcon: _searchQuery.isNotEmpty
-                                    ? IconButton(
-                                        icon: const Icon(Icons.clear, size: 18),
-                                        onPressed: () => setState(() => _searchQuery = ''),
-                                      )
-                                    : null,
-                              ),
-                              controller: TextEditingController(text: _searchQuery)
-                                ..selection = TextSelection.fromPosition(
-                                  TextPosition(offset: _searchQuery.length),
+                            child: SearchTableArrowWrapper(
+                              itemCount: filtered.length,
+                              selectedIndex: _selectedRowIndex,
+                              onSelectIndex: (idx) => setState(() => _selectedRowIndex = idx),
+                              child: TextField(
+                                decoration: InputDecoration(
+                                  hintText: 'Search Challan No, GST Bill, Cheque No, or Notes...',
+                                  prefixIcon: const Icon(Icons.search, size: 20),
+                                  isDense: true,
+                                  suffixIcon: _searchQuery.isNotEmpty
+                                      ? IconButton(
+                                          icon: const Icon(Icons.clear, size: 18),
+                                          onPressed: () => setState(() {
+                                            _searchQuery = '';
+                                            _selectedRowIndex = null;
+                                          }),
+                                        )
+                                      : null,
                                 ),
-                              onChanged: (val) => setState(() => _searchQuery = val),
+                                controller: TextEditingController(text: _searchQuery)
+                                  ..selection = TextSelection.fromPosition(
+                                    TextPosition(offset: _searchQuery.length),
+                                  ),
+                                onChanged: (val) => setState(() {
+                                  _searchQuery = val;
+                                  _selectedRowIndex = null;
+                                }),
+                                onSubmitted: (_) {
+                                  if (_selectedRowIndex != null &&
+                                      _selectedRowIndex! >= 0 &&
+                                      _selectedRowIndex! < filtered.length) {
+                                    _openViewChallan(context, filtered[_selectedRowIndex!]);
+                                  }
+                                },
+                              ),
                             ),
                           ),
                           const SizedBox(width: 12),

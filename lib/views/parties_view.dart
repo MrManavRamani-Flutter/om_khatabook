@@ -326,19 +326,43 @@ class _PartiesViewState extends State<PartiesView> {
                           );
                         },
                       )
-                    : TextField(
-                        decoration: InputDecoration(
-                          hintText: 'Search party by name, phone, city, or GSTIN...',
-                          prefixIcon: const Icon(Icons.search, size: 20),
-                          isDense: true,
-                          suffixIcon: _searchQuery.isNotEmpty
-                              ? IconButton(
-                                  icon: const Icon(Icons.clear, size: 18),
-                                  onPressed: () => setState(() => _searchQuery = ''),
-                                )
-                              : null,
+                    : SearchTableArrowWrapper(
+                        itemCount: filtered.length,
+                        selectedIndex: _selectedRowIndex,
+                        onSelectIndex: (idx) => setState(() => _selectedRowIndex = idx),
+                        child: TextField(
+                          decoration: InputDecoration(
+                            hintText: 'Search party by name, phone, city, or GSTIN...',
+                            prefixIcon: const Icon(Icons.search, size: 20),
+                            isDense: true,
+                            suffixIcon: _searchQuery.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(Icons.clear, size: 18),
+                                    onPressed: () => setState(() {
+                                      _searchQuery = '';
+                                      _selectedRowIndex = null;
+                                    }),
+                                  )
+                                : null,
+                          ),
+                          onChanged: (val) => setState(() {
+                            _searchQuery = val;
+                            _selectedRowIndex = null;
+                          }),
+                          onSubmitted: (_) {
+                            if (_selectedRowIndex != null &&
+                                _selectedRowIndex! >= 0 &&
+                                _selectedRowIndex! < filtered.length) {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => PartyLedgerDetailView(
+                                    partyId: filtered[_selectedRowIndex!].id,
+                                  ),
+                                ),
+                              );
+                            }
+                          },
                         ),
-                        onChanged: (val) => setState(() => _searchQuery = val),
                       ),
               ),
             ),
