@@ -860,6 +860,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                   return [...startsWith, ...contains];
                                 },
                                 optionsViewBuilder: (context, onSelected, options) {
+                                  final optionList = options.toList(growable: false);
                                   return Align(
                                     alignment: Alignment.topLeft,
                                     child: Material(
@@ -867,65 +868,63 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                       borderRadius: BorderRadius.circular(10),
                                       color: Theme.of(context).cardColor,
                                       child: ConstrainedBox(
-                                        constraints: const BoxConstraints(maxHeight: 250, maxWidth: 380),
-                                        child: ListView.builder(
+                                        constraints: const BoxConstraints(maxHeight: 260, maxWidth: 400),
+                                        child: SingleChildScrollView(
                                           padding: const EdgeInsets.symmetric(vertical: 4),
-                                          shrinkWrap: true,
-                                          itemCount: options.length,
-                                          itemBuilder: (context, index) {
-                                            final party = options.elementAt(index);
-                                            final displayName = casingStyle.apply(party.name);
-                                            final bool isHighlighted =
-                                                AutocompleteHighlightedOption.of(context) == index;
-                                            if (isHighlighted) {
-                                              WidgetsBinding.instance.addPostFrameCallback((_) {
-                                                if (context.mounted) {
-                                                  Scrollable.ensureVisible(
-                                                    context,
-                                                    alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: List.generate(optionList.length, (index) {
+                                              final party = optionList[index];
+                                              final displayName = casingStyle.apply(party.name);
+                                              return Builder(
+                                                builder: (optContext) {
+                                                  final isHighlighted =
+                                                      AutocompleteHighlightedOption.of(optContext) == index;
+                                                  return _HighlightedScrollOption(
+                                                    isHighlighted: isHighlighted,
+                                                    child: Container(
+                                                      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                                      decoration: BoxDecoration(
+                                                        color: isHighlighted
+                                                            ? AppColors.primary.withValues(alpha: 0.16)
+                                                            : Colors.transparent,
+                                                        borderRadius: BorderRadius.circular(8),
+                                                        border: isHighlighted
+                                                            ? Border.all(color: AppColors.primary, width: 1.4)
+                                                            : null,
+                                                      ),
+                                                      child: ListTile(
+                                                        dense: true,
+                                                        leading: Icon(
+                                                          Icons.business,
+                                                          size: 18,
+                                                          color: isHighlighted ? AppColors.primary : null,
+                                                        ),
+                                                        title: Text(
+                                                          displayName,
+                                                          style: TextStyle(
+                                                            fontWeight: FontWeight.bold,
+                                                            fontSize: 13,
+                                                            color: isHighlighted ? AppColors.primary : null,
+                                                          ),
+                                                        ),
+                                                        subtitle: party.phone.isNotEmpty || party.gstNumber.isNotEmpty
+                                                            ? Text(
+                                                                [
+                                                                  if (party.phone.isNotEmpty) party.phone,
+                                                                  if (party.gstNumber.isNotEmpty) 'GST: ${party.gstNumber}',
+                                                                ].join(' • '),
+                                                                style: const TextStyle(fontSize: 11),
+                                                              )
+                                                            : null,
+                                                        onTap: () => onSelected(party),
+                                                      ),
+                                                    ),
                                                   );
-                                                }
-                                              });
-                                            }
-                                            return Container(
-                                              margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                                              decoration: BoxDecoration(
-                                                color: isHighlighted
-                                                    ? AppColors.primary.withValues(alpha: 0.14)
-                                                    : Colors.transparent,
-                                                borderRadius: BorderRadius.circular(8),
-                                                border: isHighlighted
-                                                    ? Border.all(color: AppColors.primary, width: 1.2)
-                                                    : null,
-                                              ),
-                                              child: ListTile(
-                                                dense: true,
-                                                leading: Icon(
-                                                  Icons.business,
-                                                  size: 18,
-                                                  color: isHighlighted ? AppColors.primary : null,
-                                                ),
-                                                title: Text(
-                                                  displayName,
-                                                  style: TextStyle(
-                                                    fontWeight: FontWeight.bold,
-                                                    fontSize: 13,
-                                                    color: isHighlighted ? AppColors.primary : null,
-                                                  ),
-                                                ),
-                                                subtitle: party.phone.isNotEmpty || party.gstNumber.isNotEmpty
-                                                    ? Text(
-                                                        [
-                                                          if (party.phone.isNotEmpty) party.phone,
-                                                          if (party.gstNumber.isNotEmpty) 'GST: ${party.gstNumber}',
-                                                        ].join(' • '),
-                                                        style: const TextStyle(fontSize: 11),
-                                                      )
-                                                    : null,
-                                                onTap: () => onSelected(party),
-                                              ),
-                                            );
-                                          },
+                                                },
+                                              );
+                                            }),
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -2351,4 +2350,49 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       ],
     );
   }
+}
+
+class _HighlightedScrollOption extends StatefulWidget {
+  final bool isHighlighted;
+  final Widget child;
+
+  const _HighlightedScrollOption({
+    required this.isHighlighted,
+    required this.child,
+  });
+
+  @override
+  State<_HighlightedScrollOption> createState() => _HighlightedScrollOptionState();
+}
+
+class _HighlightedScrollOptionState extends State<_HighlightedScrollOption> {
+  void _scrollIntoView() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Scrollable.ensureVisible(
+        context,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 60),
+      );
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isHighlighted) {
+      _scrollIntoView();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _HighlightedScrollOption oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.isHighlighted && widget.isHighlighted) {
+      _scrollIntoView();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
