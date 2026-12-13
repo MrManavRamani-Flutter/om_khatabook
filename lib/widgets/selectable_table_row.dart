@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
 
@@ -178,8 +177,10 @@ class _SelectableTableRowBoxState extends State<SelectableTableRowBox> {
         final pos = verticalScrollable!.position;
         if (!pos.hasPixels) return;
 
-        final viewport = RenderAbstractViewport.maybeOf(renderObject);
-        if (viewport == null) {
+        final rowBox = renderObject is RenderBox ? renderObject : null;
+        final scrollRender = verticalScrollable!.context.findRenderObject();
+        final scrollBox = scrollRender is RenderBox ? scrollRender : null;
+        if (rowBox == null || scrollBox == null || !scrollBox.attached) {
           Scrollable.ensureVisible(
             context,
             duration: const Duration(milliseconds: 90),
@@ -187,22 +188,27 @@ class _SelectableTableRowBoxState extends State<SelectableTableRowBox> {
           return;
         }
 
-        final topOffset = viewport.getOffsetToReveal(renderObject, 0.0).offset;
-        final bottomOffset = viewport.getOffsetToReveal(renderObject, 1.0).offset;
-        final current = pos.pixels;
+        const edgePadding = 64.0;
+        final rowTop = rowBox.localToGlobal(Offset.zero, ancestor: scrollBox).dy;
+        final rowBottom = rowTop + rowBox.size.height;
+        final viewportHeight = scrollBox.size.height;
 
-        if (current > topOffset) {
-          pos.animateTo(
-            (topOffset - 64).clamp(pos.minScrollExtent, pos.maxScrollExtent),
-            duration: const Duration(milliseconds: 90),
-            curve: Curves.easeOut,
-          );
-        } else if (current < bottomOffset) {
-          pos.animateTo(
-            (bottomOffset + 64).clamp(pos.minScrollExtent, pos.maxScrollExtent),
-            duration: const Duration(milliseconds: 90),
-            curve: Curves.easeOut,
-          );
+        double? targetOffset;
+        if (rowTop < edgePadding) {
+          targetOffset = pos.pixels + (rowTop - edgePadding);
+        } else if (rowBottom > viewportHeight - edgePadding) {
+          targetOffset = pos.pixels + (rowBottom - (viewportHeight - edgePadding));
+        }
+
+        if (targetOffset != null) {
+          final clamped = targetOffset.clamp(pos.minScrollExtent, pos.maxScrollExtent);
+          if ((clamped - pos.pixels).abs() > 0.5) {
+            pos.animateTo(
+              clamped,
+              duration: const Duration(milliseconds: 90),
+              curve: Curves.easeOut,
+            );
+          }
         }
       });
     }
