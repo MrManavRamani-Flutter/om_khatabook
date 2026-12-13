@@ -814,6 +814,10 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                               itemCount: filtered.length,
                               selectedIndex: _selectedRowIndex,
                               onSelectIndex: (idx) => setState(() => _selectedRowIndex = idx),
+                              onClear: () => setState(() {
+                                _searchQuery = '';
+                                _selectedRowIndex = null;
+                              }),
                               child: TextField(
                                 decoration: InputDecoration(
                                   hintText: 'Search Challan No, GST Bill, Cheque No, or Notes...',
@@ -1874,6 +1878,15 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
             selectedIndex: _selectedRowIndex,
             onSelectIndex: (idx) => setState(() => _selectedRowIndex = idx),
             onActivateIndex: (idx) => _openViewChallan(context, entries[idx]),
+            onEditIndex: context.read<AuthProvider>().canEditChallan
+                ? (idx) => _openEditChallan(context, entries[idx])
+                : null,
+            onDeleteIndex: context.read<AuthProvider>().canDeleteChallan
+                ? (idx) => _confirmDeleteChallan(context, entries[idx])
+                : null,
+            onPrintIndex: context.read<AuthProvider>().canPrintInvoice
+                ? (idx) => _openInvoiceDialog(context, entries[idx])
+                : null,
             child: ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),

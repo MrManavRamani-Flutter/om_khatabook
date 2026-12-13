@@ -3,12 +3,16 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
 
-/// Wraps a table list with Up/Down arrow + Enter keyboard navigation.
+/// Wraps a table list with Up/Down arrow, PageUp/PageDown, Home/End, Enter,
+/// and quick-action (F2/E Edit, P Print, Delete) keyboard navigation.
 class KeyboardTableNavigator extends StatelessWidget {
   final int itemCount;
   final int? selectedIndex;
   final ValueChanged<int> onSelectIndex;
   final ValueChanged<int>? onActivateIndex;
+  final ValueChanged<int>? onEditIndex;
+  final ValueChanged<int>? onDeleteIndex;
+  final ValueChanged<int>? onPrintIndex;
   final Widget child;
 
   const KeyboardTableNavigator({
@@ -17,6 +21,9 @@ class KeyboardTableNavigator extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelectIndex,
     this.onActivateIndex,
+    this.onEditIndex,
+    this.onDeleteIndex,
+    this.onPrintIndex,
     required this.child,
   });
 
@@ -29,10 +36,14 @@ class KeyboardTableNavigator extends StatelessWidget {
     onSelectIndex(next);
   }
 
-  void _activate() {
-    if (itemCount <= 0 || selectedIndex == null || onActivateIndex == null) return;
-    final idx = selectedIndex!.clamp(0, itemCount - 1);
-    onActivateIndex!(idx);
+  void _jumpTo(int index) {
+    if (itemCount <= 0) return;
+    onSelectIndex(index.clamp(0, itemCount - 1));
+  }
+
+  void _runAction(ValueChanged<int>? action) {
+    if (itemCount <= 0 || selectedIndex == null || action == null) return;
+    action(selectedIndex!.clamp(0, itemCount - 1));
   }
 
   @override
@@ -41,8 +52,23 @@ class KeyboardTableNavigator extends StatelessWidget {
       bindings: {
         const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(1),
         const SingleActivator(LogicalKeyboardKey.arrowUp): () => _move(-1),
-        const SingleActivator(LogicalKeyboardKey.enter): _activate,
-        const SingleActivator(LogicalKeyboardKey.numpadEnter): _activate,
+        const SingleActivator(LogicalKeyboardKey.pageDown): () => _move(10),
+        const SingleActivator(LogicalKeyboardKey.pageUp): () => _move(-10),
+        const SingleActivator(LogicalKeyboardKey.home): () => _jumpTo(0),
+        const SingleActivator(LogicalKeyboardKey.end): () => _jumpTo(itemCount - 1),
+        const SingleActivator(LogicalKeyboardKey.enter): () => _runAction(onActivateIndex),
+        const SingleActivator(LogicalKeyboardKey.numpadEnter): () => _runAction(onActivateIndex),
+        if (onEditIndex != null) ...{
+          const SingleActivator(LogicalKeyboardKey.f2): () => _runAction(onEditIndex),
+          const SingleActivator(LogicalKeyboardKey.keyE): () => _runAction(onEditIndex),
+        },
+        if (onPrintIndex != null)
+          const SingleActivator(LogicalKeyboardKey.keyP): () => _runAction(onPrintIndex),
+        if (onDeleteIndex != null) ...{
+          const SingleActivator(LogicalKeyboardKey.delete): () => _runAction(onDeleteIndex),
+          const SingleActivator(LogicalKeyboardKey.backspace, meta: true): () => _runAction(onDeleteIndex),
+          const SingleActivator(LogicalKeyboardKey.backspace, control: true): () => _runAction(onDeleteIndex),
+        },
       },
       child: Focus(
         canRequestFocus: true,
@@ -53,11 +79,12 @@ class KeyboardTableNavigator extends StatelessWidget {
 }
 
 /// Wraps a search field so Up/Down arrow keys navigate table rows even while
-/// the search TextField has focus.
+/// the search TextField has focus, and Escape clears the search.
 class SearchTableArrowWrapper extends StatelessWidget {
   final int itemCount;
   final int? selectedIndex;
   final ValueChanged<int> onSelectIndex;
+  final VoidCallback? onClear;
   final Widget child;
 
   const SearchTableArrowWrapper({
@@ -65,6 +92,7 @@ class SearchTableArrowWrapper extends StatelessWidget {
     required this.itemCount,
     required this.selectedIndex,
     required this.onSelectIndex,
+    this.onClear,
     required this.child,
   });
 
@@ -73,8 +101,12 @@ class SearchTableArrowWrapper extends StatelessWidget {
     return Focus(
       skipTraversal: true,
       onKeyEvent: (node, event) {
-        if (itemCount <= 0) return KeyEventResult.ignored;
         if (event is KeyDownEvent || event is KeyRepeatEvent) {
+          if (event.logicalKey == LogicalKeyboardKey.escape && onClear != null) {
+            onClear!();
+            return KeyEventResult.handled;
+          }
+          if (itemCount <= 0) return KeyEventResult.ignored;
           if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
             final next = selectedIndex == null
                 ? 0

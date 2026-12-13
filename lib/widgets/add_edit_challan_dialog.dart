@@ -647,6 +647,9 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         const SingleActivator(LogicalKeyboardKey.numpadEnter): _handleEnterKey,
         const SingleActivator(LogicalKeyboardKey.enter, control: true): _saveEntry,
         const SingleActivator(LogicalKeyboardKey.enter, meta: true): _saveEntry,
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true): _saveEntry,
+        const SingleActivator(LogicalKeyboardKey.keyS, meta: true): _saveEntry,
+        const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.of(context).pop(),
       },
       child: Dialog.fullscreen(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,

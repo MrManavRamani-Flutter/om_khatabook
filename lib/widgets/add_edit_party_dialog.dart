@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/challan_entry.dart';
 import '../models/party.dart';
@@ -123,7 +124,15 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 600;
 
-    return Dialog.fullscreen(
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true): _submit,
+        const SingleActivator(LogicalKeyboardKey.keyS, meta: true): _submit,
+        const SingleActivator(LogicalKeyboardKey.enter, control: true): _submit,
+        const SingleActivator(LogicalKeyboardKey.enter, meta: true): _submit,
+        const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.of(context).pop(),
+      },
+      child: Dialog.fullscreen(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       child: Scaffold(
         appBar: AppBar(
@@ -397,6 +406,7 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
           ),
         ),
       ),
+    ),
     );
   }
 }

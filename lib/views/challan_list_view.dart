@@ -567,6 +567,10 @@ class _ChallanListViewState extends State<ChallanListView> {
                               itemCount: provider.filteredChallans.length,
                               selectedIndex: _selectedRowIndex,
                               onSelectIndex: (idx) => setState(() => _selectedRowIndex = idx),
+                              onClear: () {
+                                setState(() => _selectedRowIndex = null);
+                                provider.setSearchQuery('');
+                              },
                               child: TextField(
                                 decoration: InputDecoration(
                                   hintText: 'Search by Challan No, Party, GST Bill, or Cheque...',
@@ -1828,6 +1832,15 @@ class _ChallanListViewState extends State<ChallanListView> {
             selectedIndex: _selectedRowIndex,
             onSelectIndex: (idx) => setState(() => _selectedRowIndex = idx),
             onActivateIndex: (idx) => _openViewDialog(context, entries[idx]),
+            onEditIndex: context.read<AuthProvider>().canEditChallan
+                ? (idx) => _openEditDialog(context, entries[idx])
+                : null,
+            onDeleteIndex: context.read<AuthProvider>().canDeleteChallan
+                ? (idx) => _confirmDelete(context, entries[idx])
+                : null,
+            onPrintIndex: context.read<AuthProvider>().canPrintInvoice
+                ? (idx) => _openInvoiceDialog(context, entries[idx])
+                : null,
             child: ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),

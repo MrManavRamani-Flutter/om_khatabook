@@ -330,6 +330,10 @@ class _PartiesViewState extends State<PartiesView> {
                         itemCount: filtered.length,
                         selectedIndex: _selectedRowIndex,
                         onSelectIndex: (idx) => setState(() => _selectedRowIndex = idx),
+                        onClear: () => setState(() {
+                          _searchQuery = '';
+                          _selectedRowIndex = null;
+                        }),
                         child: TextField(
                           decoration: InputDecoration(
                             hintText: 'Search party by name, phone, city, or GSTIN...',
@@ -736,6 +740,8 @@ class _PartiesViewState extends State<PartiesView> {
                 ),
               );
             },
+            onEditIndex: (idx) => _openEditParty(context, parties[idx]),
+            onDeleteIndex: (idx) => _confirmDelete(context, parties[idx]),
             child: ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),

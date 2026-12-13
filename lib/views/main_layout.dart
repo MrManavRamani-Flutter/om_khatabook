@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/challan_provider.dart';
@@ -222,7 +223,41 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
     }
 
     // Desktop & Tablet Layout with animated collapsible sidebar
-    return Scaffold(
+    void switchTab(int index) {
+      if (_selectedIndex != index) {
+        setState(() => _selectedIndex = index);
+      }
+    }
+
+    return CallbackShortcuts(
+      bindings: {
+        if (auth.canCreateChallan)
+          const SingleActivator(LogicalKeyboardKey.keyN, meta: true): () => _openAddChallan(context),
+        if (auth.canCreateChallan)
+          const SingleActivator(LogicalKeyboardKey.keyN, control: true): () => _openAddChallan(context),
+        const SingleActivator(LogicalKeyboardKey.keyB, meta: true): () => provider.toggleSidebar(),
+        const SingleActivator(LogicalKeyboardKey.keyB, control: true): () => provider.toggleSidebar(),
+        const SingleActivator(LogicalKeyboardKey.digit1, meta: true): () => switchTab(0),
+        const SingleActivator(LogicalKeyboardKey.digit1, control: true): () => switchTab(0),
+        const SingleActivator(LogicalKeyboardKey.digit2, meta: true): () => switchTab(1),
+        const SingleActivator(LogicalKeyboardKey.digit2, control: true): () => switchTab(1),
+        const SingleActivator(LogicalKeyboardKey.digit3, meta: true): () => switchTab(2),
+        const SingleActivator(LogicalKeyboardKey.digit3, control: true): () => switchTab(2),
+        const SingleActivator(LogicalKeyboardKey.digit4, meta: true): () => switchTab(3),
+        const SingleActivator(LogicalKeyboardKey.digit4, control: true): () => switchTab(3),
+        const SingleActivator(LogicalKeyboardKey.digit5, meta: true): () => switchTab(4),
+        const SingleActivator(LogicalKeyboardKey.digit5, control: true): () => switchTab(4),
+        const SingleActivator(LogicalKeyboardKey.digit6, meta: true): () => switchTab(5),
+        const SingleActivator(LogicalKeyboardKey.digit6, control: true): () => switchTab(5),
+        const SingleActivator(LogicalKeyboardKey.digit7, meta: true): () => switchTab(6),
+        const SingleActivator(LogicalKeyboardKey.digit7, control: true): () => switchTab(6),
+        const SingleActivator(LogicalKeyboardKey.f1): () => _showShortcutsDialog(context),
+        const SingleActivator(LogicalKeyboardKey.slash, meta: true): () => _showShortcutsDialog(context),
+        const SingleActivator(LogicalKeyboardKey.slash, control: true): () => _showShortcutsDialog(context),
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
       body: Row(
         children: [
           AnimatedContainer(
@@ -249,6 +284,83 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
             ),
           ),
           Expanded(child: contentBody),
+        ],
+      ),
+    ),
+      ),
+    );
+  }
+
+  void _showShortcutsDialog(BuildContext context) {
+    final shortcuts = const <MapEntry<String, String>>[
+      MapEntry('⌘ / Ctrl + N', 'New Challan & Bill Entry'),
+      MapEntry('⌘ / Ctrl + F', 'Focus Search Box (in Ledger / Parties)'),
+      MapEntry('⌘ / Ctrl + 1..7', 'Switch Sidebar Screen (1: Ledger .. 7: Settings)'),
+      MapEntry('⌘ / Ctrl + B', 'Collapse / Expand Sidebar'),
+      MapEntry('↑ / ↓', 'Move Table Selection Up / Down (auto-scrolls)'),
+      MapEntry('PageUp / PageDown', 'Jump 10 Rows Up / Down'),
+      MapEntry('Home / End', 'Jump to First / Last Row'),
+      MapEntry('Enter', 'Open / View Selected Row (or select Party in dropdown)'),
+      MapEntry('F2 or E', 'Edit Selected Row'),
+      MapEntry('P', 'Print Tax Invoice (Selected Challan)'),
+      MapEntry('⌘ + Backspace / Del', 'Delete Selected Row'),
+      MapEntry('Tab / Enter (in Forms)', 'Move to Next Field (Excel Row Flow)'),
+      MapEntry('⌘ / Ctrl + S or Enter', 'Save Entry in Form'),
+      MapEntry('Esc', 'Clear Search / Close Form'),
+    ];
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        title: const Row(
+          children: [
+            Icon(Icons.keyboard_alt_outlined, size: 22),
+            SizedBox(width: 10),
+            Text('Keyboard Shortcuts', style: TextStyle(fontWeight: FontWeight.bold)),
+          ],
+        ),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: shortcuts.map((s) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+                        ),
+                        child: Text(
+                          s.key,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(s.value, style: const TextStyle(fontSize: 13)),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Close'),
+          ),
         ],
       ),
     );
