@@ -13,6 +13,7 @@ class KeyboardTableNavigator extends StatelessWidget {
   final ValueChanged<int>? onEditIndex;
   final ValueChanged<int>? onDeleteIndex;
   final ValueChanged<int>? onPrintIndex;
+  final bool autofocus;
   final Widget child;
 
   const KeyboardTableNavigator({
@@ -24,6 +25,7 @@ class KeyboardTableNavigator extends StatelessWidget {
     this.onEditIndex,
     this.onDeleteIndex,
     this.onPrintIndex,
+    this.autofocus = true,
     required this.child,
   });
 
@@ -31,7 +33,7 @@ class KeyboardTableNavigator extends StatelessWidget {
     if (itemCount <= 0) return;
     final current = selectedIndex;
     final next = current == null
-        ? (delta > 0 ? 0 : itemCount - 1)
+        ? 0
         : (current + delta).clamp(0, itemCount - 1);
     onSelectIndex(next);
   }
@@ -71,6 +73,7 @@ class KeyboardTableNavigator extends StatelessWidget {
         },
       },
       child: Focus(
+        autofocus: autofocus,
         canRequestFocus: true,
         child: child,
       ),
@@ -116,7 +119,7 @@ class SearchTableArrowWrapper extends StatelessWidget {
           }
           if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
             final next = selectedIndex == null
-                ? itemCount - 1
+                ? 0
                 : (selectedIndex! - 1).clamp(0, itemCount - 1);
             onSelectIndex(next);
             return KeyEventResult.handled;

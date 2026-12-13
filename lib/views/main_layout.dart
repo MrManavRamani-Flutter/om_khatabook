@@ -256,7 +256,6 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
         const SingleActivator(LogicalKeyboardKey.slash, control: true): () => _showShortcutsDialog(context),
       },
       child: Focus(
-        autofocus: true,
         child: Scaffold(
       body: Row(
         children: [

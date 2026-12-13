@@ -37,7 +37,7 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
   int? _selectedYear;
   ChallanSortField _sortField = ChallanSortField.date;
   bool _sortAscending = false;
-  int? _selectedRowIndex;
+  int? _selectedRowIndex = 0;
   int _currentPage = 0;
   int _pageSize = -1;
 

@@ -23,7 +23,7 @@ class ChallanListView extends StatefulWidget {
 }
 
 class _ChallanListViewState extends State<ChallanListView> {
-  int? _selectedRowIndex;
+  int? _selectedRowIndex = 0;
   int _currentPage = 0;
   int _pageSize = -1; // -1 = All (full scroll), or 50 / 100
   bool _overdueExpanded = false;

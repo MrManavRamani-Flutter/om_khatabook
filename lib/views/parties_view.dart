@@ -25,7 +25,7 @@ class _PartiesViewState extends State<PartiesView> {
   String _searchQuery = '';
   String _statusFilter = 'all'; // 'all', 'due', 'settled'
   String _sortBy = 'name'; // 'name', 'billed_desc', 'due_desc'
-  int? _selectedRowIndex;
+  int? _selectedRowIndex = 0;
   int _currentPage = 0;
   int _pageSize = -1;
 
