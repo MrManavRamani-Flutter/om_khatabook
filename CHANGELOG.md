@@ -4,9 +4,12 @@ All notable changes, UI improvements, performance optimizations, and build updat
 
 ## [2.4.0+8] — Version 2.4.0 (Build 8)
 ### Added & Fixed
-- **Search Up/Down Arrow Navigation**: Added `SearchTableArrowWrapper` so pressing Up/Down arrows inside Search fields navigates table rows directly across Challan Ledger, Parties Directory, and Party Ledger Detail, and highlighted `Autocomplete` options with auto-scroll.
-- **Excel-Style Row-Wise Forms**: Updated Challan Entry, Party Entry, Ledger Category Item, and Expense/Income Entry forms to horizontal row-wise layouts with Tab/Enter field progression.
+- **Search Up/Down Arrow Navigation & Auto-Fill**: Added `SearchTableArrowWrapper` so pressing Up/Down arrows inside Search fields navigates table rows directly across Challan Ledger, Parties Directory, and Party Ledger Detail; fixed Party/GST `Autocomplete` to scroll highlighted options cleanly, select the highlighted item on `Enter`, and fill the full party name.
+- **First-Row Default Selection & Vertical Auto-Scroll**: Defaulted table selection to row `0`, prevented `ArrowDown` from jumping to the bottom of the screen, and updated `SelectableTableRowBox` to locate the outer vertical `ScrollableState` with `64px` breathing room.
+- **Keyboard-First Shortcuts**: Added `Cmd/Ctrl + N` (New Challan), `Cmd/Ctrl + 1..7` (Switch tabs), `Cmd/Ctrl + B` (Toggle sidebar), `F1` / `Cmd/Ctrl + /` (Shortcuts Cheat Sheet), `F2`/`E` (Edit), `P` (Print), `Del`/`Cmd+Backspace` (Delete), `PageUp`/`PageDown`, `Home`/`End`, `Esc`, and `Cmd/Ctrl + S`.
+- **Excel-Style Row-Wise Forms & Full-Screen Views**: Updated Challan Entry, Party Entry, Ledger Category Item, Expense/Income Entry, Export Report, Invoice Preview, and Report PDF Preview to full-screen (`Dialog.fullscreen`) layouts with Tab/Enter row progression.
 - **PDF & Excel Export Updates**: Added `Design #` column and `Due Date` details to Challan PDF reports, and added `Payment Due Date` column to Excel exports.
+- **CI Windows Runner Fix & Regression Guard**: Ensured `unzip` is installed in `.github/workflows/build_all_platforms.yml` before `flutter-action`, and added `ISSUES_AND_REGRESSION_GUARD.md` + `test/regression_guard_test.dart`.
 
 ---
 
