@@ -71,3 +71,4 @@ Before any commit or Desktop `.app` release:
 flutter test
 ```
 All tests (including `test/regression_guard_test.dart`) must pass with **0 failures**.
+

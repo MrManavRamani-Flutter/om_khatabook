@@ -54,11 +54,81 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
     super.dispose();
   }
 
+  String? _validatePhone(String? v) {
+    if (v == null || v.trim().isEmpty) return null;
+    final digits = v.replaceAll(RegExp(r'[\s\-\+\(\)]'), '');
+    if (!RegExp(r'^\d{10,15}$').hasMatch(digits)) {
+      return 'Enter 10-15 digit phone';
+    }
+    return null;
+  }
+
+  String? _validateGstin(String? v) {
+    if (v == null || v.trim().isEmpty) return null;
+    final cleaned = v.trim().toUpperCase();
+    if (!RegExp(r'^[0-9A-Z]{15}$').hasMatch(cleaned)) {
+      return 'GSTIN must be 15 chars';
+    }
+    return null;
+  }
+
+  String? _validateDiscount(String? v) {
+    if (v == null || v.trim().isEmpty) return null;
+    final n = double.tryParse(v.trim());
+    if (n == null || n < 0 || n > 100) {
+      return '0-100%';
+    }
+    return null;
+  }
+
+  Future<bool> _confirmDuplicateParty(String partyName) async {
+    final proceed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.orange),
+            SizedBox(width: 8),
+            Expanded(child: Text('Duplicate Party Name')),
+          ],
+        ),
+        content: Text(
+          'Party "$partyName" already exists in your directory.\n\n'
+          'Do you still want to save this entry?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Save Anyway'),
+          ),
+        ],
+      ),
+    );
+    return proceed == true;
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     final provider = context.read<ChallanProvider>();
 
     final formattedName = provider.formatCasedText(_nameController.text.trim());
+    final duplicate = provider.parties.any(
+      (p) =>
+          p.id != widget.partyToEdit?.id &&
+          p.name.trim().toLowerCase() == formattedName.toLowerCase(),
+    );
+    if (duplicate) {
+      final proceed = await _confirmDuplicateParty(formattedName);
+      if (!proceed || !mounted) return;
+    }
     final formattedAddress = provider.formatCasedText(_addressController.text.trim());
     final phone = _phoneController.text.trim();
     final gstin = _gstController.text.trim().toUpperCase();
@@ -206,6 +276,7 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
                                     keyboardType: TextInputType.phone,
                                     textInputAction: TextInputAction.next,
                                     onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                                    validator: _validatePhone,
                                     decoration: const InputDecoration(
                                       labelText: 'Phone',
                                       isDense: true,
@@ -241,6 +312,7 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
                                     textInputAction: TextInputAction.next,
                                     onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
                                     textCapitalization: TextCapitalization.characters,
+                                    validator: _validateGstin,
                                     decoration: const InputDecoration(
                                       labelText: 'GSTIN (Optional)',
                                       isDense: true,
@@ -261,14 +333,7 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
                                       isDense: true,
                                       hintText: 'e.g. 5',
                                     ),
-                                    validator: (v) {
-                                      if (v == null || v.trim().isEmpty) return null;
-                                      final n = double.tryParse(v.trim());
-                                      if (n == null || n < 0 || n > 100) {
-                                        return '0-100%';
-                                      }
-                                      return null;
-                                    },
+                                    validator: _validateDiscount,
                                   ),
                                 ),
                               ],
@@ -324,6 +389,7 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
                               keyboardType: TextInputType.phone,
                               textInputAction: TextInputAction.next,
                               onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                              validator: _validatePhone,
                               decoration: const InputDecoration(
                                 labelText: 'Contact Phone Number',
                                 prefixIcon: Icon(Icons.phone, size: 20),
@@ -353,6 +419,7 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
                               textInputAction: TextInputAction.next,
                               onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
                               textCapitalization: TextCapitalization.characters,
+                              validator: _validateGstin,
                               decoration: const InputDecoration(
                                 labelText: 'GSTIN Number (Optional)',
                                 prefixIcon: Icon(Icons.verified, size: 20),
@@ -370,14 +437,7 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
                                 prefixIcon: Icon(Icons.percent, size: 20),
                                 hintText: 'e.g. 2 or 5 (auto-applied in Challan)',
                               ),
-                              validator: (v) {
-                                if (v == null || v.trim().isEmpty) return null;
-                                final n = double.tryParse(v.trim());
-                                if (n == null || n < 0 || n > 100) {
-                                  return 'Enter % between 0 and 100';
-                                }
-                                return null;
-                              },
+                              validator: _validateDiscount,
                             ),
                             const SizedBox(height: 20),
                             SizedBox(

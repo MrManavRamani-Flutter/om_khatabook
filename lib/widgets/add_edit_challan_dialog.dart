@@ -44,6 +44,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   final _gstPercentageController = TextEditingController(text: '5');
   final _notesController = TextEditingController();
   final _saveButtonFocusNode = FocusNode();
+  final _challanNoFocusNode = FocusNode();
   final ValueNotifier<int> _calcVersion = ValueNotifier<int>(0);
 
   TextEditingController? _partyTextEditingController;
@@ -54,6 +55,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   VoidCallback? _gstOnEditingComplete;
   String? _selectedGstPrefix;
   bool _hasGst = false;
+  double? _manualPreGstFinalAmt;
   Party? _selectedParty;
   PaymentOption _paymentOption = PaymentOption.cash;
   CashPaymentMode _cashPaymentMode = CashPaymentMode.unpaid;
@@ -116,11 +118,14 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
             ? e.challanAmount.toStringAsFixed(0)
             : e.challanAmount.toStringAsFixed(2);
       }
-      final pct = e.discountPercent > 0
+      final rawPct = e.discountPercent > 0
           ? e.discountPercent
           : (e.discountAmount > 0 && e.challanAmount > 0
               ? (e.discountAmount / e.challanAmount) * 100.0
               : 0.0);
+      final pct = (rawPct - rawPct.round()).abs() < 0.02
+          ? rawPct.round().toDouble()
+          : rawPct;
       if (pct > 0) {
         _discountController.text = pct % 1 == 0
             ? pct.toStringAsFixed(0)
@@ -200,37 +205,110 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     _chequeAmountController.dispose();
     _customDaysController.dispose();
     _saveButtonFocusNode.dispose();
+    _challanNoFocusNode.dispose();
     _calcVersion.dispose();
     super.dispose();
   }
 
-  String _calcHintText() {
-    final finalAmt = double.tryParse(_finalAmountController.text.trim()) ?? 0.0;
+  String _formatCleanAmount(double v) =>
+      v % 1 == 0 ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+
+  double _computePreGstBaseAmount() {
     final challanAmt = double.tryParse(_challanAmountController.text.trim()) ?? 0.0;
+    if (challanAmt > 0) {
+      return (challanAmt - _computeDiscountAmount(challanAmt)).clamp(0.0, double.infinity);
+    }
+    if (_manualPreGstFinalAmt != null) {
+      return _manualPreGstFinalAmt!;
+    }
+    return double.tryParse(_finalAmountController.text.trim()) ?? 0.0;
+  }
+
+  void _syncPaymentFieldsWithFinalAmount(String val) {
+    if (_chequeAmountController.text.isEmpty && val.isNotEmpty) {
+      _chequeAmountController.text = val;
+    }
+    if (_cashPaymentMode == CashPaymentMode.fullyPaid) {
+      _paidAmountController.text = val;
+    }
+  }
+
+  String _calcHintText() {
+    final baseAmt = _computePreGstBaseAmount();
     final pct = double.tryParse(_gstPercentageController.text.trim()) ?? 5.0;
-    if (finalAmt > 0) {
-      return 'Auto: ₹${finalAmt.toStringAsFixed(0)} × $pct%';
-    } else if (challanAmt > 0) {
-      return 'Auto: ₹${challanAmt.toStringAsFixed(0)} × $pct%';
+    if (baseAmt > 0) {
+      return 'Auto: ₹${baseAmt.toStringAsFixed(0)} × $pct% (added to Final)';
     }
     return 'Optional: Manual or auto';
   }
 
-  void _recalculateGst() {
+  void _recalculateGst({bool updateFinalAmount = true}) {
+    final challanAmt = double.tryParse(_challanAmountController.text.trim()) ?? 0.0;
     if (!_hasGst) {
       _gstAmountController.text = '0';
+      if (updateFinalAmount) {
+        if (challanAmt > 0) {
+          final netAmt = (challanAmt - _computeDiscountAmount(challanAmt)).clamp(0.0, double.infinity);
+          _finalAmountController.text = netAmt > 0 ? _formatCleanAmount(netAmt) : '';
+        } else if (_manualPreGstFinalAmt != null) {
+          _finalAmountController.text =
+              _manualPreGstFinalAmt! > 0 ? _formatCleanAmount(_manualPreGstFinalAmt!) : '';
+        }
+        _syncPaymentFieldsWithFinalAmount(_finalAmountController.text);
+      }
+      _calcVersion.value++;
       return;
     }
-    final finalAmt = double.tryParse(_finalAmountController.text.trim()) ?? 0.0;
-    final challanAmt = double.tryParse(_challanAmountController.text.trim()) ?? 0.0;
-    // 1st Priority: Final Amount if > 0, else Challan Amount
-    final baseAmt = finalAmt > 0 ? finalAmt : challanAmt;
+
+    final baseAmt = _computePreGstBaseAmount();
     if (baseAmt <= 0) {
+      _calcVersion.value++;
       return;
     }
     final percent = double.tryParse(_gstPercentageController.text.trim()) ?? 5.0;
     final calculatedGst = (baseAmt * percent) / 100.0;
-    _gstAmountController.text = calculatedGst.toStringAsFixed(calculatedGst % 1 == 0 ? 0 : 2);
+    _gstAmountController.text = _formatCleanAmount(calculatedGst);
+
+    if (updateFinalAmount) {
+      final totalWithGst = baseAmt + calculatedGst;
+      _finalAmountController.text = totalWithGst > 0 ? _formatCleanAmount(totalWithGst) : '';
+      _syncPaymentFieldsWithFinalAmount(_finalAmountController.text);
+    }
+    _calcVersion.value++;
+  }
+
+  void _onManualGstAmountChanged(String val) {
+    if (!_hasGst) return;
+    final challanAmt = double.tryParse(_challanAmountController.text.trim()) ?? 0.0;
+    final baseAmt = challanAmt > 0
+        ? (challanAmt - _computeDiscountAmount(challanAmt)).clamp(0.0, double.infinity)
+        : (_manualPreGstFinalAmt ?? 0.0);
+    if (baseAmt > 0) {
+      final manualGst = (double.tryParse(val.trim()) ?? 0.0).clamp(0.0, double.infinity);
+      final totalWithGst = baseAmt + manualGst;
+      _finalAmountController.text = totalWithGst > 0 ? _formatCleanAmount(totalWithGst) : '';
+      _syncPaymentFieldsWithFinalAmount(_finalAmountController.text);
+    }
+    _calcVersion.value++;
+  }
+
+  void _toggleGst(bool value) {
+    setState(() {
+      _hasGst = value;
+      final challanAmt = double.tryParse(_challanAmountController.text.trim()) ?? 0.0;
+      if (_hasGst) {
+        if (challanAmt <= 0) {
+          _manualPreGstFinalAmt = double.tryParse(_finalAmountController.text.trim()) ?? 0.0;
+        } else {
+          _manualPreGstFinalAmt = null;
+        }
+        _recalculateGst(updateFinalAmount: true);
+      } else {
+        _gstBillNoController.clear();
+        _gstBillTextController?.clear();
+        _recalculateGst(updateFinalAmount: true);
+      }
+    });
   }
 
   Future<void> _pickDate() async {
@@ -343,40 +421,50 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   void _onChallanAmountChanged(String val) {
     final challanAmt = double.tryParse(val.trim()) ?? 0.0;
     if (challanAmt > 0) {
-      final discountAmt = _computeDiscountAmount(challanAmt);
-      final finalAmt = (challanAmt - discountAmt).clamp(0.0, double.infinity);
-      _finalAmountController.text = finalAmt > 0
-          ? (finalAmt % 1 == 0 ? finalAmt.toStringAsFixed(0) : finalAmt.toStringAsFixed(2))
-          : '';
-      _onFinalAmountChanged(_finalAmountController.text);
+      _manualPreGstFinalAmt = null;
+      if (_hasGst) {
+        _recalculateGst(updateFinalAmount: true);
+      } else {
+        final discountAmt = _computeDiscountAmount(challanAmt);
+        final finalAmt = (challanAmt - discountAmt).clamp(0.0, double.infinity);
+        _finalAmountController.text = finalAmt > 0 ? _formatCleanAmount(finalAmt) : '';
+        _syncPaymentFieldsWithFinalAmount(_finalAmountController.text);
+        _calcVersion.value++;
+      }
     } else {
+      _manualPreGstFinalAmt = null;
       _finalAmountController.clear();
-      _onFinalAmountChanged('');
+      _syncPaymentFieldsWithFinalAmount('');
+      if (_hasGst) {
+        _gstAmountController.text = '0';
+      }
+      _calcVersion.value++;
     }
   }
 
   void _onDiscountChanged(String val) {
     final challanAmt = double.tryParse(_challanAmountController.text.trim()) ?? 0.0;
     if (challanAmt > 0) {
-      final discountAmt = _computeDiscountAmount(challanAmt);
-      final finalAmt = (challanAmt - discountAmt).clamp(0.0, double.infinity);
-      _finalAmountController.text = finalAmt > 0
-          ? (finalAmt % 1 == 0 ? finalAmt.toStringAsFixed(0) : finalAmt.toStringAsFixed(2))
-          : '';
-      _onFinalAmountChanged(_finalAmountController.text);
+      _manualPreGstFinalAmt = null;
+      if (_hasGst) {
+        _recalculateGst(updateFinalAmount: true);
+      } else {
+        final discountAmt = _computeDiscountAmount(challanAmt);
+        final finalAmt = (challanAmt - discountAmt).clamp(0.0, double.infinity);
+        _finalAmountController.text = finalAmt > 0 ? _formatCleanAmount(finalAmt) : '';
+        _syncPaymentFieldsWithFinalAmount(_finalAmountController.text);
+        _calcVersion.value++;
+      }
     } else {
       _calcVersion.value++;
     }
   }
 
   void _onFinalAmountChanged(String val) {
-    if (_chequeAmountController.text.isEmpty && val.isNotEmpty) {
-      _chequeAmountController.text = val;
+    _syncPaymentFieldsWithFinalAmount(val);
+    if (!_hasGst) {
+      _manualPreGstFinalAmt = double.tryParse(val.trim());
     }
-    if (_cashPaymentMode == CashPaymentMode.fullyPaid) {
-      _paidAmountController.text = val;
-    }
-    _recalculateGst();
     _calcVersion.value++;
   }
 
@@ -471,7 +559,48 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     return result == true;
   }
 
-  Future<void> _saveEntry() async {
+  void _resetForNextEntry() {
+    final prevNo = _challanNoController.text.trim();
+    final numericNo = int.tryParse(prevNo);
+    setState(() {
+      if (numericNo != null) {
+        _challanNoController.text = '${numericNo + 1}';
+      } else {
+        _challanNoController.clear();
+      }
+      _designNoController.clear();
+      _selectedParty = null;
+      _partySearchController.clear();
+      _partyTextEditingController?.clear();
+      _challanAmountController.clear();
+      _discountController.clear();
+      _finalAmountController.clear();
+      _paidAmountController.clear();
+      _hasGst = false;
+      _manualPreGstFinalAmt = null;
+      _gstBillNoController.clear();
+      _gstBillTextController?.clear();
+      _gstAmountController.clear();
+      _gstPercentageController.text = '5';
+      _notesController.clear();
+      _paymentOption = PaymentOption.cash;
+      _cashPaymentMode = CashPaymentMode.unpaid;
+      _paymentDueDate = null;
+      _chequeDate = DateTime.now();
+      _chequeNoController.clear();
+      _bankNameController.clear();
+      _chequeAmountController.clear();
+      _chequeStatus = ChequeStatus.pending;
+      _customDaysController.clear();
+      _calcVersion.value++;
+    });
+    _formKey.currentState?.reset();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _challanNoFocusNode.requestFocus();
+    });
+  }
+
+  Future<void> _saveEntry({bool addNext = false}) async {
     if (!_formKey.currentState!.validate()) return;
 
     final partyName = (_selectedParty != null ? _selectedParty!.name : _partySearchController.text).trim();
@@ -572,7 +701,8 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
 
     ChequeDetails? cheque;
     if (_paymentOption == PaymentOption.cheque) {
-      final chkAmt = double.tryParse(_chequeAmountController.text.trim()) ?? finalAmt;
+      final parsedChk = double.tryParse(_chequeAmountController.text.trim()) ?? 0.0;
+      final chkAmt = parsedChk > 0 ? parsedChk : finalAmt;
       cheque = ChequeDetails(
         chequeDate: _chequeDate,
         chequeNo: _chequeNoController.text.trim(),
@@ -670,6 +800,20 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       );
     }
 
+    if (addNext && widget.entryToEdit == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Challan #$formattedChallanNo saved! Ready for next entry.'),
+            backgroundColor: AppColors.primary,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+        _resetForNextEntry();
+      }
+      return;
+    }
+
     if (mounted) Navigator.of(context).pop(true);
   }
 
@@ -688,10 +832,10 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       bindings: {
         const SingleActivator(LogicalKeyboardKey.enter): _handleEnterKey,
         const SingleActivator(LogicalKeyboardKey.numpadEnter): _handleEnterKey,
-        const SingleActivator(LogicalKeyboardKey.enter, control: true): _saveEntry,
-        const SingleActivator(LogicalKeyboardKey.enter, meta: true): _saveEntry,
-        const SingleActivator(LogicalKeyboardKey.keyS, control: true): _saveEntry,
-        const SingleActivator(LogicalKeyboardKey.keyS, meta: true): _saveEntry,
+        const SingleActivator(LogicalKeyboardKey.enter, control: true): () => _saveEntry(),
+        const SingleActivator(LogicalKeyboardKey.enter, meta: true): () => _saveEntry(),
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true): () => _saveEntry(),
+        const SingleActivator(LogicalKeyboardKey.keyS, meta: true): () => _saveEntry(),
         const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.of(context).pop(),
       },
       child: Dialog.fullscreen(
@@ -730,6 +874,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                           Widget buildDateField() => InkWell(
                                 onTap: _pickDate,
                                 borderRadius: BorderRadius.circular(10),
+                                focusColor: AppColors.primary.withValues(alpha: 0.14),
                                 child: InputDecorator(
                                   decoration: const InputDecoration(
                                     labelText: 'Date *',
@@ -747,6 +892,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
 
                           Widget buildChallanNoField() => TextFormField(
                                 controller: _challanNoController,
+                                focusNode: _challanNoFocusNode,
                                 autofocus: !isEdit,
                                 textInputAction: TextInputAction.next,
                                 onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
@@ -840,15 +986,34 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                 textInputAction: TextInputAction.next,
                                 onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
-                                decoration: const InputDecoration(
+                                decoration: InputDecoration(
                                   labelText: 'Final Amt (₹)',
                                   isDense: true,
-                                  prefixIcon: Padding(
+                                  prefixIcon: const Padding(
                                     padding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                                     child: Text('₹', style: TextStyle(fontWeight: FontWeight.bold)),
                                   ),
-                                  prefixIconConstraints: BoxConstraints(minWidth: 0, minHeight: 0),
+                                  prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
                                   hintText: '0.00',
+                                  helper: ValueListenableBuilder<int>(
+                                    valueListenable: _calcVersion,
+                                    builder: (_, _, _) {
+                                      final gstAmt = _hasGst
+                                          ? (double.tryParse(_gstAmountController.text.trim()) ?? 0.0)
+                                          : 0.0;
+                                      if (!_hasGst || gstAmt <= 0) {
+                                        return const SizedBox.shrink();
+                                      }
+                                      return Text(
+                                        'Includes GST (+${Formatters.currency(gstAmt)})',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.primary,
+                                        ),
+                                      );
+                                    },
+                                  ),
                                 ),
                                 validator: (v) {
                                   if (v == null || v.trim().isEmpty) return null;
@@ -1334,32 +1499,12 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                     child: Checkbox(
                                       value: _hasGst,
                                       activeColor: AppColors.primary,
-                                      onChanged: (val) {
-                                        setState(() {
-                                          _hasGst = val ?? false;
-                                          if (_hasGst) {
-                                            _recalculateGst();
-                                          } else {
-                                            _gstAmountController.text = '0';
-                                            _gstBillNoController.clear();
-                                          }
-                                        });
-                                      },
+                                      onChanged: (val) => _toggleGst(val ?? false),
                                     ),
                                   ),
                                   const SizedBox(width: 8),
                                   InkWell(
-                                    onTap: () {
-                                      setState(() {
-                                        _hasGst = !_hasGst;
-                                        if (_hasGst) {
-                                          _recalculateGst();
-                                        } else {
-                                          _gstAmountController.text = '0';
-                                          _gstBillNoController.clear();
-                                        }
-                                      });
-                                    },
+                                    onTap: () => _toggleGst(!_hasGst),
                                     child: const Text(
                                       'Apply GST Bill',
                                       style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
@@ -1601,6 +1746,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                             controller: _gstAmountController,
                                             keyboardType:
                                                 const TextInputType.numberWithOptions(decimal: true),
+                                            onChanged: _onManualGstAmountChanged,
                                             decoration: const InputDecoration(
                                               labelText: 'GST Amount (₹)',
                                               prefixIcon: Padding(
@@ -2044,6 +2190,10 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                             if (v == null || v.trim().isEmpty) {
                                               return 'Required';
                                             }
+                                            final amt = double.tryParse(v.trim());
+                                            if (amt == null || amt <= 0) {
+                                              return 'Must be > 0';
+                                            }
                                           }
                                           return null;
                                         },
@@ -2179,10 +2329,23 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                       onPressed: () => Navigator.of(context).pop(),
                       child: const Text('Cancel'),
                     ),
+                    if (!isEdit) ...[
+                      const SizedBox(width: 10),
+                      OutlinedButton.icon(
+                        onPressed: () => _saveEntry(addNext: true),
+                        icon: const Icon(Icons.add_circle_outline, size: 18),
+                        label: const Text('Save & Add Next'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          side: BorderSide(color: AppColors.primary),
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                        ),
+                      ),
+                    ],
                     const SizedBox(width: 12),
                     ElevatedButton.icon(
                       focusNode: _saveButtonFocusNode,
-                      onPressed: _saveEntry,
+                      onPressed: () => _saveEntry(),
                       icon: const Icon(Icons.save),
                       label: Text(isEdit ? 'Update Entry' : 'Save Challan Entry'),
                       style: ElevatedButton.styleFrom(

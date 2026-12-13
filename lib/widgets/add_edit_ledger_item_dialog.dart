@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 import '../models/income_expense_entry.dart';
@@ -72,7 +73,54 @@ class _AddEditLedgerItemDialogState extends State<AddEditLedgerItemDialog> {
     super.dispose();
   }
 
-  void _save() {
+  void _setType(EntryType newType) {
+    setState(() {
+      _type = newType;
+      if (_categoryController.text.trim().isEmpty ||
+          _categoryController.text == 'Utility & Bills' ||
+          _categoryController.text == 'Party Sales') {
+        _categoryController.text =
+            _type == EntryType.expense ? 'Utility & Bills' : 'Party Sales';
+      }
+    });
+  }
+
+  Future<bool> _confirmDuplicateItem(String name) async {
+    final typeLabel = _type == EntryType.expense ? 'Expense' : 'Income';
+    final proceed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.orange),
+            SizedBox(width: 8),
+            Expanded(child: Text('Duplicate Ledger Item')),
+          ],
+        ),
+        content: Text(
+          '$typeLabel item "$name" already exists.\n\n'
+          'Do you still want to save this entry?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Save Anyway'),
+          ),
+        ],
+      ),
+    );
+    return proceed == true;
+  }
+
+  Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
     final name = _nameController.text.trim();
@@ -81,6 +129,16 @@ class _AddEditLedgerItemDialogState extends State<AddEditLedgerItemDialog> {
     final defaultAmount = double.tryParse(amtText) ?? 0.0;
 
     final provider = context.read<ChallanProvider>();
+    final duplicate = provider.ledgerCategoryItems.any(
+      (i) =>
+          i.id != widget.itemToEdit?.id &&
+          i.type == _type &&
+          i.name.trim().toLowerCase() == name.toLowerCase(),
+    );
+    if (duplicate) {
+      final proceed = await _confirmDuplicateItem(name);
+      if (!proceed || !mounted) return;
+    }
 
     if (widget.itemToEdit == null) {
       final newItem = LedgerCategoryItem(
@@ -91,7 +149,7 @@ class _AddEditLedgerItemDialogState extends State<AddEditLedgerItemDialog> {
         defaultAmount: defaultAmount,
         createdAt: DateTime.now(),
       );
-      provider.addLedgerCategoryItem(newItem);
+      await provider.addLedgerCategoryItem(newItem);
     } else {
       final updated = widget.itemToEdit!.copyWith(
         name: name,
@@ -99,10 +157,10 @@ class _AddEditLedgerItemDialogState extends State<AddEditLedgerItemDialog> {
         category: category,
         defaultAmount: defaultAmount,
       );
-      provider.updateLedgerCategoryItem(updated);
+      await provider.updateLedgerCategoryItem(updated);
     }
 
-    Navigator.of(context).pop(true);
+    if (mounted) Navigator.of(context).pop(true);
   }
 
   @override
@@ -113,7 +171,20 @@ class _AddEditLedgerItemDialogState extends State<AddEditLedgerItemDialog> {
     final accentColor = isExpense ? const Color(0xFFE11D48) : const Color(0xFF059669);
     final categorySuggestions = isExpense ? _expenseCategorySuggestions : _incomeCategorySuggestions;
 
-    return Dialog.fullscreen(
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            Navigator.of(context).pop(false),
+        const SingleActivator(LogicalKeyboardKey.keyS, meta: true): _save,
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true): _save,
+        const SingleActivator(LogicalKeyboardKey.enter, meta: true): _save,
+        const SingleActivator(LogicalKeyboardKey.enter, control: true): _save,
+        const SingleActivator(LogicalKeyboardKey.digit1, alt: true): () =>
+            _setType(EntryType.expense),
+        const SingleActivator(LogicalKeyboardKey.digit2, alt: true): () =>
+            _setType(EntryType.income),
+      },
+      child: Dialog.fullscreen(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       child: Scaffold(
         appBar: AppBar(
@@ -144,7 +215,9 @@ class _AddEditLedgerItemDialogState extends State<AddEditLedgerItemDialog> {
               child: Card(
                 child: Padding(
                   padding: const EdgeInsets.all(20),
-                  child: Form(
+                  child: FocusTraversalGroup(
+                    policy: OrderedTraversalPolicy(),
+                    child: Form(
                     key: _formKey,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -165,17 +238,7 @@ class _AddEditLedgerItemDialogState extends State<AddEditLedgerItemDialog> {
                     ),
                   ],
                   selected: {_type},
-                  onSelectionChanged: (newSet) {
-                    setState(() {
-                      _type = newSet.first;
-                      if (_categoryController.text.trim().isEmpty ||
-                          _categoryController.text == 'Utility & Bills' ||
-                          _categoryController.text == 'Party Sales') {
-                        _categoryController.text =
-                            _type == EntryType.expense ? 'Utility & Bills' : 'Party Sales';
-                      }
-                    });
-                  },
+                  onSelectionChanged: (newSet) => _setType(newSet.first),
                 ),
                 const SizedBox(height: 16),
 
@@ -227,6 +290,12 @@ class _AddEditLedgerItemDialogState extends State<AddEditLedgerItemDialog> {
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         textInputAction: TextInputAction.done,
                         onFieldSubmitted: (_) => _save(),
+                        validator: (val) {
+                          if (val == null || val.trim().isEmpty) return null;
+                          final n = double.tryParse(val.trim());
+                          if (n == null || n < 0) return 'Invalid amt';
+                          return null;
+                        },
                         decoration: InputDecoration(
                           labelText: 'Default Amt (₹)',
                           isDense: true,
@@ -285,6 +354,8 @@ class _AddEditLedgerItemDialogState extends State<AddEditLedgerItemDialog> {
           ),
         ),
       ),
+    ),
+    ),
     ),
     ),
     ),
