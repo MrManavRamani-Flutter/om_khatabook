@@ -917,7 +917,7 @@ class ChallanProvider extends ChangeNotifier {
   List<LedgerCategoryItem> get incomeCategoryItems =>
       _ledgerCategoryItems.where((i) => i.isIncome).toList();
 
-  // --- CASH BOOK (ROJMEL / GREEN-RED LEDGER) ---
+  // --- CASH BOOK (GREEN-RED LEDGER) ---
   List<CashBookEntry> get cashBookEntries => List.unmodifiable(_cashBookEntries);
   List<CashBookEntry> get cashBookInEntries =>
       _cashBookEntries.where((e) => e.isCashIn).toList();

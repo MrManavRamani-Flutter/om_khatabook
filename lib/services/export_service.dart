@@ -2251,7 +2251,7 @@ class ExportService {
                     ),
                   ),
                   pw.Text(
-                    'CASH BOOK / ROJMEL (GREEN IN | RED OUT) - $companyTagline',
+                    'CASH BOOK (GREEN IN | RED OUT) - $companyTagline',
                     style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
                   ),
                 ],

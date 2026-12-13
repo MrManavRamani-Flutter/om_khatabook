@@ -249,7 +249,7 @@ void main() {
       expect(challans.first.challanNo, '99');
     });
 
-    test('Cash Book (Rojmel) dynamically calculates Green In - Red Out balance, alert limit, and 2-column PDF', () async {
+    test('Cash Book dynamically calculates Green In - Red Out balance, alert limit, and 2-column PDF', () async {
       SharedPreferences.setMockInitialValues({});
       final storage = StorageService();
       await storage.init();

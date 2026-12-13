@@ -443,7 +443,7 @@ class _CashBookViewState extends State<CashBookView> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Jab aapka Cash Balance is amount se kam ya barabar hoga, tab aapko Low Balance Alert dikhega (0 = alert off).',
+              'You will receive a Low Balance Alert whenever your Cash Balance drops to or below this amount (0 = alert off).',
               style: TextStyle(fontSize: 12.5),
             ),
             const SizedBox(height: 12),
@@ -558,7 +558,7 @@ class _CashBookViewState extends State<CashBookView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Cash Book (Rojmel)',
+                      'Cash Book',
                       style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                     ),
                     Text(
@@ -1049,3 +1049,4 @@ class _CashBookViewState extends State<CashBookView> {
     );
   }
 }
+

@@ -526,7 +526,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                 index: 7,
                 icon: Icons.account_balance_wallet_outlined,
                 activeIcon: Icons.account_balance_wallet,
-                label: 'Cash Book (Rojmel)',
+                label: 'Cash Book',
                 badge: provider.isCashBookLowBalance
                     ? 'Low Alert'
                     : (provider.cashBookEntries.isNotEmpty

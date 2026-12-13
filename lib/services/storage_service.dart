@@ -670,7 +670,7 @@ class StorageService {
     await _prefs.setString(_keyIncomeExpenseEntries, jsonEncode(list));
   }
 
-  // --- CASH BOOK (ROJMEL / GREEN-RED LEDGER) ---
+  // --- CASH BOOK (GREEN-RED LEDGER) ---
   Future<List<CashBookEntry>> loadCashBookEntries() async {
     return _safeDecodeList(
       _prefs.getString(_keyCashBookEntries),
