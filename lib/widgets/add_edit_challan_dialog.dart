@@ -936,10 +936,16 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                     _selectedParty = selection;
                                     _partySearchController.text = formattedName;
                                     if (_partyTextEditingController != null) {
-                                      _partyTextEditingController!.text = formattedName;
+                                      _partyTextEditingController!.value = TextEditingValue(
+                                        text: formattedName,
+                                        selection: TextSelection.collapsed(offset: formattedName.length),
+                                      );
                                     }
                                   });
                                   _applyPartyDefaultDiscount(selection);
+                                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                                    if (mounted) FocusScope.of(context).nextFocus();
+                                  });
                                 },
                                 fieldViewBuilder: (context, controller, focusNode, onEditingComplete) {
                                   _partyTextEditingController = controller;
@@ -1034,9 +1040,12 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                       hintText: casingStyle.apply('Type to search or select party...'),
                                     ),
                                     onFieldSubmitted: (val) {
+                                      // Let RawAutocomplete select the Up/Down highlighted option first
+                                      onEditingComplete();
+                                      if (_selectedParty != null) return;
+
                                       final q = val.trim().toLowerCase();
                                       if (q.isNotEmpty) {
-                                        // Pick first matching suggestion on Enter
                                         final match = parties.cast<Party?>().firstWhere(
                                           (p) => p?.name.trim().toLowerCase() == q,
                                           orElse: () => parties.cast<Party?>().firstWhere(
@@ -1053,13 +1062,18 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                           final formatted = casingStyle.apply(match.name);
                                           setState(() {
                                             _selectedParty = match;
-                                            controller.text = formatted;
+                                            controller.value = TextEditingValue(
+                                              text: formatted,
+                                              selection: TextSelection.collapsed(offset: formatted.length),
+                                            );
                                             _partySearchController.text = formatted;
                                           });
                                           _applyPartyDefaultDiscount(match);
+                                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                                            if (mounted) FocusScope.of(context).nextFocus();
+                                          });
                                         }
                                       }
-                                      onEditingComplete();
                                     },
                                     validator: (v) {
                                       if (_selectedParty == null) {
