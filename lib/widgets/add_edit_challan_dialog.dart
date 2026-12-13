@@ -50,6 +50,8 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   TextEditingController? _gstBillTextController;
   FocusNode? _partyAutocompleteFocusNode;
   FocusNode? _gstAutocompleteFocusNode;
+  VoidCallback? _partyOnEditingComplete;
+  VoidCallback? _gstOnEditingComplete;
   String? _selectedGstPrefix;
   bool _hasGst = false;
   Party? _selectedParty;
@@ -286,8 +288,49 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   }
 
   void _handleEnterKey() {
-    if ((_partyAutocompleteFocusNode?.hasFocus == true && _selectedParty == null) ||
-        _gstAutocompleteFocusNode?.hasFocus == true) {
+    if (_partyAutocompleteFocusNode?.hasFocus == true && _selectedParty == null) {
+      _partyOnEditingComplete?.call();
+      if (_selectedParty == null) {
+        final q = (_partyTextEditingController?.text ?? _partySearchController.text).trim().toLowerCase();
+        if (q.isNotEmpty) {
+          final parties = context.read<ChallanProvider>().parties;
+          final match = parties.cast<Party?>().firstWhere(
+            (p) => p?.name.trim().toLowerCase() == q,
+            orElse: () => parties.cast<Party?>().firstWhere(
+              (p) => p?.name.trim().toLowerCase().startsWith(q) ?? false,
+              orElse: () => parties.cast<Party?>().firstWhere(
+                (p) =>
+                    (p?.name.trim().toLowerCase().contains(q) ?? false) ||
+                    (p?.phone.contains(q) ?? false),
+                orElse: () => null,
+              ),
+            ),
+          );
+          if (match != null) {
+            final casingStyle = context.read<ChallanProvider>().textCasingStyle;
+            final formatted = casingStyle.apply(match.name);
+            setState(() {
+              _selectedParty = match;
+              _partySearchController.text = formatted;
+              if (_partyTextEditingController != null) {
+                _partyTextEditingController!.value = TextEditingValue(
+                  text: formatted,
+                  selection: TextSelection.collapsed(offset: formatted.length),
+                );
+              }
+            });
+            _applyPartyDefaultDiscount(match);
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) FocusScope.of(context).nextFocus();
+            });
+          }
+        }
+      }
+      return;
+    }
+    if (_gstAutocompleteFocusNode?.hasFocus == true) {
+      _gstOnEditingComplete?.call();
+      FocusScope.of(context).nextFocus();
       return;
     }
     if (_saveButtonFocusNode.hasFocus) {
@@ -953,6 +996,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                 fieldViewBuilder: (context, controller, focusNode, onEditingComplete) {
                                   _partyTextEditingController = controller;
                                   _partyAutocompleteFocusNode = focusNode;
+                                  _partyOnEditingComplete = onEditingComplete;
                                   final isLocked = _selectedParty != null;
 
                                   // If locked, ensure controller always holds the formatted selected party name
@@ -1477,6 +1521,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                           (context, controller, focusNode, onEditingComplete) {
                                         _gstBillTextController = controller;
                                         _gstAutocompleteFocusNode = focusNode;
+                                        _gstOnEditingComplete = onEditingComplete;
                                         if (_gstBillNoController.text.isNotEmpty &&
                                             controller.text.isEmpty) {
                                           controller.text = _gstBillNoController.text;
