@@ -56,6 +56,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   String? _selectedGstPrefix;
   bool _hasGst = false;
   double? _manualPreGstFinalAmt;
+  String? _lastSyncedFinalAmount;
   Party? _selectedParty;
   PaymentOption _paymentOption = PaymentOption.cash;
   CashPaymentMode _cashPaymentMode = CashPaymentMode.unpaid;
@@ -143,13 +144,25 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
           break;
         }
       }
-      _gstAmountController.text = e.gstAmount.toStringAsFixed(0);
+      _gstAmountController.text = e.gstAmount > 0 ? _formatCleanAmount(e.gstAmount) : '0';
       _hasGst = e.gstAmount > 0 || e.gstBillNo.isNotEmpty;
       if (_hasGst) {
-        final base = e.finalAmount > 0 ? e.finalAmount : e.challanAmount;
-        if (base > 0 && e.gstAmount > 0) {
-          final pct = (e.gstAmount / base) * 100;
-          _gstPercentageController.text = pct.toStringAsFixed(pct % 1 == 0 ? 0 : 1);
+        final netAfterDisc = (e.challanAmount - e.discountAmount).clamp(0.0, double.infinity);
+        final finalIncludesGst = e.gstAmount > 0 &&
+            e.finalAmount > e.gstAmount &&
+            (e.challanAmount <= 0 || e.finalAmount > netAfterDisc + 0.5);
+        final preGstBase = finalIncludesGst
+            ? (e.finalAmount - e.gstAmount).clamp(0.0, double.infinity)
+            : (e.finalAmount > 0 ? e.finalAmount : e.challanAmount);
+        if (e.challanAmount <= 0 && e.finalAmount > 0) {
+          _manualPreGstFinalAmt = preGstBase;
+        }
+        if (preGstBase > 0 && e.gstAmount > 0) {
+          final pct = (e.gstAmount / preGstBase) * 100;
+          final snapped = (pct - pct.round()).abs() < 0.05 ? pct.round().toDouble() : pct;
+          _gstPercentageController.text = snapped % 1 == 0
+              ? snapped.toStringAsFixed(0)
+              : snapped.toStringAsFixed(1);
         }
       }
       _notesController.text = e.notes;
@@ -157,10 +170,10 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       if (e.paymentOption == PaymentOption.cash) {
         if (e.isPartiallyPaid) {
           _cashPaymentMode = CashPaymentMode.partiallyPaid;
-          _paidAmountController.text = e.paidAmount.toStringAsFixed(0);
+          _paidAmountController.text = _formatCleanAmount(e.paidAmount);
         } else if (e.isCashPaid || e.paidAmount >= e.finalAmount) {
           _cashPaymentMode = CashPaymentMode.fullyPaid;
-          _paidAmountController.text = e.finalAmount.toStringAsFixed(0);
+          _paidAmountController.text = _formatCleanAmount(e.finalAmount);
         } else {
           _cashPaymentMode = CashPaymentMode.unpaid;
           _paidAmountController.text = '0';
@@ -172,7 +185,8 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         _chequeDate = c.chequeDate;
         _chequeNoController.text = c.chequeNo;
         _bankNameController.text = c.bankName;
-        _chequeAmountController.text = c.chequeAmount.toStringAsFixed(0);
+        _chequeAmountController.text = _formatCleanAmount(c.chequeAmount);
+        _lastSyncedFinalAmount = _chequeAmountController.text;
         _chequeStatus = c.status;
       }
     } else if (widget.initialParty != null) {
@@ -225,8 +239,11 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   }
 
   void _syncPaymentFieldsWithFinalAmount(String val) {
-    if (_chequeAmountController.text.isEmpty && val.isNotEmpty) {
+    if (val.isNotEmpty &&
+        (_chequeAmountController.text.isEmpty ||
+            _chequeAmountController.text == _lastSyncedFinalAmount)) {
       _chequeAmountController.text = val;
+      _lastSyncedFinalAmount = val;
     }
     if (_cashPaymentMode == CashPaymentMode.fullyPaid) {
       _paidAmountController.text = val;
@@ -318,7 +335,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       firstDate: DateTime(2020),
       lastDate: DateTime(2035),
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(() => _selectedDate = picked);
     }
   }
@@ -330,7 +347,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       firstDate: DateTime(2020),
       lastDate: DateTime(2035),
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(() => _chequeDate = picked);
     }
   }
@@ -1512,20 +1529,28 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                   ),
                                   const Spacer(),
                                   if (_hasGst)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.primary.withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                      child: Text(
-                                        'Auto-calculated (5%)',
-                                        style: TextStyle(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.primary,
-                                        ),
-                                      ),
+                                    ValueListenableBuilder<int>(
+                                      valueListenable: _calcVersion,
+                                      builder: (_, _, _) {
+                                        final rate = _gstPercentageController.text.trim().isEmpty
+                                            ? '5'
+                                            : _gstPercentageController.text.trim();
+                                        return Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.primary.withValues(alpha: 0.12),
+                                            borderRadius: BorderRadius.circular(4),
+                                          ),
+                                          child: Text(
+                                            'Auto-calculated ($rate%)',
+                                            style: TextStyle(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.primary,
+                                            ),
+                                          ),
+                                        );
+                                      },
                                     ),
                                 ],
                               ),
@@ -1713,7 +1738,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                               labelText: 'GST Rate %',
                                               suffixText: '%',
                                             ),
-                                            onChanged: (_) => _recalculateGst(),
+                                            onChanged: (_) => setState(() => _recalculateGst()),
                                           ),
                                           const SizedBox(height: 6),
                                           Wrap(
@@ -1727,8 +1752,10 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                                 selectedColor: AppColors.primary.withValues(alpha: 0.2),
                                                 onSelected: (selected) {
                                                   if (selected) {
-                                                    _gstPercentageController.text = rate;
-                                                    _recalculateGst();
+                                                    setState(() {
+                                                      _gstPercentageController.text = rate;
+                                                      _recalculateGst();
+                                                    });
                                                   }
                                                 },
                                               );
@@ -1955,7 +1982,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                       _cashPaymentMode = mode;
                                       final finalAmt = double.tryParse(_finalAmountController.text.trim()) ?? 0.0;
                                       if (mode == CashPaymentMode.fullyPaid) {
-                                        _paidAmountController.text = finalAmt > 0 ? finalAmt.toStringAsFixed(0) : '';
+                                        _paidAmountController.text = finalAmt > 0 ? _formatCleanAmount(finalAmt) : '';
                                       } else if (mode == CashPaymentMode.unpaid) {
                                         _paidAmountController.text = '0';
                                       } else {
@@ -2457,7 +2484,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                       firstDate: DateTime(2020),
                       lastDate: DateTime(2035),
                     );
-                    if (picked != null) {
+                    if (picked != null && mounted) {
                       setState(() => _paymentDueDate = picked);
                     }
                   },

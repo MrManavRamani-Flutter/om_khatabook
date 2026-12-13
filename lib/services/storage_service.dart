@@ -402,20 +402,35 @@ class StorageService {
   String get themePresetName => _prefs.getString('om_theme_preset') ?? 'Teal';
   Future<void> setThemePresetName(String name) => _prefs.setString('om_theme_preset', name);
 
+  List<T> _safeDecodeList<T>(
+    String? str,
+    T Function(Map<String, dynamic>) fromJson,
+    String label,
+  ) {
+    if (str == null || str.isEmpty) return [];
+    try {
+      final decoded = jsonDecode(str);
+      if (decoded is! List) return [];
+      final items = <T>[];
+      for (final e in decoded) {
+        if (e is Map) {
+          try {
+            items.add(fromJson(Map<String, dynamic>.from(e)));
+          } catch (itemErr) {
+            debugPrint('Skipped malformed $label record: $itemErr');
+          }
+        }
+      }
+      return items;
+    } catch (e) {
+      debugPrint('Error loading $label: $e');
+      return [];
+    }
+  }
+
   // --- PARTIES ---
   Future<List<Party>> loadParties() async {
-    final str = _prefs.getString(_keyParties);
-    if (str != null && str.isNotEmpty) {
-      try {
-        final list = jsonDecode(str) as List<dynamic>;
-        return list
-            .map((e) => Party.fromJson(e as Map<String, dynamic>))
-            .toList();
-      } catch (e) {
-        debugPrint('Error loading parties: $e');
-      }
-    }
-    return [];
+    return _safeDecodeList(_prefs.getString(_keyParties), Party.fromJson, 'parties');
   }
 
   Future<void> saveParties(List<Party> parties) async {
@@ -428,18 +443,7 @@ class StorageService {
 
   // --- CHALLAN ENTRIES ---
   Future<List<ChallanEntry>> loadChallans() async {
-    final str = _prefs.getString(_keyChallans);
-    if (str != null && str.isNotEmpty) {
-      try {
-        final list = jsonDecode(str) as List<dynamic>;
-        return list
-            .map((e) => ChallanEntry.fromJson(e as Map<String, dynamic>))
-            .toList();
-      } catch (e) {
-        debugPrint('Error loading challan entries: $e');
-      }
-    }
-    return [];
+    return _safeDecodeList(_prefs.getString(_keyChallans), ChallanEntry.fromJson, 'challan entries');
   }
 
   Future<void> saveChallans(List<ChallanEntry> challans) async {
@@ -452,18 +456,7 @@ class StorageService {
 
   // --- USERS & AUTHENTICATION (RBAC) ---
   Future<List<AppUser>> loadUsers() async {
-    final str = _prefs.getString(_keyUsers);
-    if (str != null && str.isNotEmpty) {
-      try {
-        final list = jsonDecode(str) as List<dynamic>;
-        return list
-            .map((e) => AppUser.fromJson(e as Map<String, dynamic>))
-            .toList();
-      } catch (e) {
-        debugPrint('Error loading users: $e');
-      }
-    }
-    return [];
+    return _safeDecodeList(_prefs.getString(_keyUsers), AppUser.fromJson, 'users');
   }
 
   Future<void> saveUsers(List<AppUser> users) async {
@@ -557,18 +550,7 @@ class StorageService {
 
   // --- AUDIT TRAIL & HISTORY LOGS ---
   Future<List<AuditLogEntry>> loadAuditLogs() async {
-    final str = _prefs.getString(_keyAuditLogs);
-    List<AuditLogEntry> logs = [];
-    if (str != null && str.isNotEmpty) {
-      try {
-        final list = jsonDecode(str) as List<dynamic>;
-        logs = list
-            .map((e) => AuditLogEntry.fromJson(e as Map<String, dynamic>))
-            .toList();
-      } catch (e) {
-        debugPrint('Error loading audit logs: $e');
-      }
-    }
+    final logs = _safeDecodeList(_prefs.getString(_keyAuditLogs), AuditLogEntry.fromJson, 'audit logs');
 
     // Normalize any legacy/default entries to the single master operator OM MAVTAR [MASTER]
     bool needsResave = false;
@@ -673,16 +655,11 @@ class StorageService {
         ),
       ];
     }
-    try {
-      final List decoded = jsonDecode(str) as List;
-      return decoded
-          .map((e) => IncomeExpenseEntry.fromJson(e as Map<String, dynamic>))
-          .where((e) => !e.isDeleted)
-          .toList();
-    } catch (e) {
-      debugPrint('Error loading income/expense entries: $e');
-      return [];
-    }
+    return _safeDecodeList(
+      str,
+      IncomeExpenseEntry.fromJson,
+      'income/expense entries',
+    ).where((e) => !e.isDeleted).toList();
   }
 
   Future<void> saveIncomeExpenseEntries(List<IncomeExpenseEntry> entries) async {
@@ -725,22 +702,39 @@ class StorageService {
     final entriesStr = _prefs.getString(_keyIncomeExpenseEntries) ?? '[]';
     final categoryItemsStr = _prefs.getString(_keyLedgerCategoryItems) ?? '[]';
 
+    dynamic safeDecode(String? raw, dynamic fallback) {
+      if (raw == null || raw.isEmpty) return fallback;
+      try {
+        return jsonDecode(raw);
+      } catch (_) {
+        return fallback;
+      }
+    }
+
     final data = {
       'app': 'OM Mavtar Group Khata Book',
-      'version': '2.4.0',
-      'buildNumber': 8,
+      'version': '2.5.0',
+      'buildNumber': 9,
       'exportedAt': DateTime.now().toIso8601String(),
-      'parties': jsonDecode(partiesStr),
-      'challans': jsonDecode(challansStr),
-      'users': jsonDecode(usersStr),
-      'auditLogs': jsonDecode(auditStr),
-      'rolePermissions': jsonDecode(permissionsStr),
-      'customRoles': jsonDecode(customRolesStr),
-      'incomeExpenseEntries': jsonDecode(entriesStr),
-      'ledgerCategoryItems': jsonDecode(categoryItemsStr),
+      'parties': safeDecode(partiesStr, []),
+      'challans': safeDecode(challansStr, []),
+      'users': safeDecode(usersStr, []),
+      'auditLogs': safeDecode(auditStr, []),
+      'rolePermissions': safeDecode(permissionsStr, {}),
+      'customRoles': safeDecode(customRolesStr, []),
+      'incomeExpenseEntries': safeDecode(entriesStr, []),
+      'ledgerCategoryItems': safeDecode(categoryItemsStr, []),
       'branding': {
         'companyName': companyName,
         'companyTagline': companyTagline,
+        'companyAddress': companyAddress,
+        'companyGstin': companyGstin,
+        'companyPhone': companyPhone,
+        'companyEmail': companyEmail,
+        'bankName': bankName,
+        'bankAccountNo': bankAccountNo,
+        'bankIfsc': bankIfsc,
+        'bankBranch': bankBranch,
         'adminName': adminName,
         'adminRole': adminRole,
         'appLogoBase64': appLogoBase64,
@@ -748,6 +742,8 @@ class StorageService {
         'textCasingStyle': textCasingStyle,
         'ledgerViewMode': ledgerViewMode,
         'partyViewMode': partyViewMode,
+        'uiScale': uiScale,
+        'isDarkMode': isDarkMode,
       },
     };
     return const JsonEncoder.withIndent('  ').convert(data);
@@ -814,7 +810,12 @@ class StorageService {
 
   Future<bool> importBackupJson(String jsonString) async {
     try {
-      final data = jsonDecode(jsonString) as Map<String, dynamic>;
+      final decoded = jsonDecode(jsonString);
+      final Map<String, dynamic> data = decoded is Map
+          ? Map<String, dynamic>.from(decoded)
+          : (decoded is List
+              ? {'challans': decoded}
+              : throw const FormatException('Unsupported backup JSON root'));
       if (data.containsKey('parties')) {
         await _prefs.setString(_keyParties, jsonEncode(data['parties']));
       }
@@ -913,23 +914,32 @@ class StorageService {
         }
       }
 
-      if (data.containsKey('branding') &&
-          data['branding'] is Map<String, dynamic>) {
-        final b = data['branding'] as Map<String, dynamic>;
-        if (b['companyName'] != null) await setCompanyName(b['companyName'] as String);
-        if (b['companyTagline'] != null) await setCompanyTagline(b['companyTagline'] as String);
-        if (b['adminName'] != null) await setAdminName(b['adminName'] as String);
-        if (b['adminRole'] != null) await setAdminRole(b['adminRole'] as String);
-        if (b['appLogoBase64'] != null) await setAppLogoBase64(b['appLogoBase64'] as String);
-        if (b['profileLogoBase64'] != null) await setProfileLogoBase64(b['profileLogoBase64'] as String);
-        if (b['textCasingStyle'] != null) await setTextCasingStyle(b['textCasingStyle'] as String);
-        if (b['ledgerViewMode'] != null) await setLedgerViewMode(b['ledgerViewMode'] as String);
-        if (b['partyViewMode'] != null) await setPartyViewMode(b['partyViewMode'] as String);
+      if (data.containsKey('branding') && data['branding'] is Map) {
+        final b = Map<String, dynamic>.from(data['branding'] as Map);
+        if (b['companyName'] is String) await setCompanyName(b['companyName'] as String);
+        if (b['companyTagline'] is String) await setCompanyTagline(b['companyTagline'] as String);
+        if (b['companyAddress'] is String) await setCompanyAddress(b['companyAddress'] as String);
+        if (b['companyGstin'] is String) await setCompanyGstin(b['companyGstin'] as String);
+        if (b['companyPhone'] is String) await setCompanyPhone(b['companyPhone'] as String);
+        if (b['companyEmail'] is String) await setCompanyEmail(b['companyEmail'] as String);
+        if (b['bankName'] is String) await setBankName(b['bankName'] as String);
+        if (b['bankAccountNo'] is String) await setBankAccountNo(b['bankAccountNo'] as String);
+        if (b['bankIfsc'] is String) await setBankIfsc(b['bankIfsc'] as String);
+        if (b['bankBranch'] is String) await setBankBranch(b['bankBranch'] as String);
+        if (b['adminName'] is String) await setAdminName(b['adminName'] as String);
+        if (b['adminRole'] is String) await setAdminRole(b['adminRole'] as String);
+        if (b['appLogoBase64'] is String) await setAppLogoBase64(b['appLogoBase64'] as String);
+        if (b['profileLogoBase64'] is String) await setProfileLogoBase64(b['profileLogoBase64'] as String);
+        if (b['textCasingStyle'] is String) await setTextCasingStyle(b['textCasingStyle'] as String);
+        if (b['ledgerViewMode'] is String) await setLedgerViewMode(b['ledgerViewMode'] as String);
+        if (b['partyViewMode'] is String) await setPartyViewMode(b['partyViewMode'] as String);
+        if (b['uiScale'] is num) await setUiScale((b['uiScale'] as num).toDouble());
+        if (b['isDarkMode'] is bool) await setDarkMode(b['isDarkMode'] as bool);
       }
-      if (data.containsKey('appLogoBase64')) {
+      if (data['appLogoBase64'] is String) {
         await setAppLogoBase64(data['appLogoBase64'] as String);
       }
-      if (data.containsKey('profileLogoBase64')) {
+      if (data['profileLogoBase64'] is String) {
         await setProfileLogoBase64(data['profileLogoBase64'] as String);
       }
       return true;

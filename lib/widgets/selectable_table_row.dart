@@ -220,7 +220,7 @@ class _SelectableTableRowBoxState extends State<SelectableTableRowBox> {
             : widget.baseColor,
         border: Border.all(
           color: widget.isSelected ? borderColor : Colors.transparent,
-          width: widget.isSelected ? 1.8 : 0,
+          width: 1.8,
         ),
         borderRadius:
             widget.isSelected ? BorderRadius.circular(6) : BorderRadius.zero,

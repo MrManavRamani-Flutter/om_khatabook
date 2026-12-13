@@ -2,6 +2,16 @@
 
 All notable changes, UI improvements, performance optimizations, and build updates are documented in this file.
 
+## [2.5.0+9] — Version 2.5.0 (Build 9)
+### Added & Fixed
+- **GST Auto-Addition & Double-GST Prevention**: Ticking `Apply GST Bill` in `AddEditChallanDialog` now automatically adds GST to `Final Amount` (and reverts cleanly when unticked); updated `ExportService.generateSingleInvoicePdfData` and edit-mode GST % reverse calculation to detect both legacy pre-GST and new GST-inclusive `finalAmount` entries without double-counting GST.
+- **Data Entry & Form Hardening**: Added `Save & Add Next` in Challan entry, Cheque amount live sync on GST/discount edits, decimal preservation (`_formatCleanAmount`) in edit mode, Phone/GSTIN/Cheque `> 0` validators, duplicate checks in Party / Ledger Item / Net P&L forms, and unified Excel-row layout + `Esc` / `Cmd+S` shortcuts across all dialogs.
+- **Export, PDF, Excel & WhatsApp Fixes**: Forwarded company/bank metadata in `InvoicePreviewDialog` Save/Print and `ExportService` helpers; fixed Excel `TOTAL` row 20th column alignment; removed duplicate `Rs. Rs.` in P&L PDF & Parties PDF and duplicate `Rs. ₹` / `₹₹` in WhatsApp share; fixed `ExportReportDialog` date range time-of-day boundary bug & dynamic year list.
+- **Storage, Backup & Provider Integrity**: Added per-record JSON fault tolerance in `StorageService` so one malformed record never wipes the whole list; added full branding/scale/theme fields to backup export with safe `List`-root & legacy backup import; fixed `emptyRecycleBin` to purge deleted P&L entries, case-insensitive `computeProfitLoss` grouping (excluding uncleared cheques), `updateParty` redundant saves, and `AuthProvider` `firstWhere` crashes.
+- **UI & Controller Fixes**: Eliminated inline `TextEditingController` recreation inside `build()` in `ChallanListView` and `PartyLedgerDetailView`, fixed `SettingsView` tab index clamping `(0, 5)`, fixed `SelectableTableRowBox` 1.8px selection shift, and narrowed root `MaterialApp` rebuilds via `context.select`.
+
+---
+
 ## [2.4.0+8] — Version 2.4.0 (Build 8)
 ### Added & Fixed
 - **Search Up/Down Arrow Navigation & Auto-Fill**: Added `SearchTableArrowWrapper` so pressing Up/Down arrows inside Search fields navigates table rows directly across Challan Ledger, Parties Directory, and Party Ledger Detail; fixed Party/GST `Autocomplete` to scroll highlighted options cleanly, select the highlighted item on `Enter`, and fill the full party name.

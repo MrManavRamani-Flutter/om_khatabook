@@ -40,35 +40,49 @@ class _PartiesViewState extends State<PartiesView> {
   Future<void> _sharePartiesPdf(BuildContext context) async {
     final provider = context.read<ChallanProvider>();
     final parties = provider.parties;
-    final rows = <List<String>>[];
-    for (int i = 0; i < parties.length; i++) {
-      final p = parties[i];
-      final partyChallans = provider.challans
-          .where((c) => c.partyId == p.id || c.partyName.toLowerCase() == p.name.toLowerCase())
-          .toList();
-      final totalBilled = partyChallans.fold(0.0, (sum, c) => sum + c.finalAmount);
-      final balanceDue = partyChallans.fold(0.0, (sum, c) => sum + (c.isFullyPaid ? 0.0 : c.remainingAmount));
-      rows.add([
-        '${i + 1}',
-        p.name,
-        p.phone.isNotEmpty ? p.phone : '-',
-        p.gstNumber.isNotEmpty ? p.gstNumber : '-',
-        p.defaultDiscountPercent > 0 ? '${p.defaultDiscountPercent.toStringAsFixed(p.defaultDiscountPercent % 1 == 0 ? 0 : 1)}%' : '-',
-        '${partyChallans.length}',
-        'Rs. ${Formatters.currencyPdf(totalBilled)}',
-        'Rs. ${Formatters.currencyPdf(balanceDue)}',
-      ]);
+    if (parties.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No parties to export')),
+      );
+      return;
     }
-    await ExportService.shareGenericTablePdf(
-      title: 'PARTIES DIRECTORY',
-      subtitle: '${parties.length} Registered Parties',
-      headers: ['#', 'Party Name', 'Phone', 'GSTIN', 'Disc %', 'Challans', 'Total Billed', 'Balance Due'],
-      rows: rows,
-      filename: 'OM_Mavtar_Parties_${DateTime.now().millisecondsSinceEpoch}.pdf',
-      companyName: provider.companyName,
-      companyTagline: provider.companyTagline,
-      landscape: true,
-    );
+    try {
+      final rows = <List<String>>[];
+      for (int i = 0; i < parties.length; i++) {
+        final p = parties[i];
+        final partyChallans = provider.challans
+            .where((c) => c.partyId == p.id || c.partyName.toLowerCase() == p.name.toLowerCase())
+            .toList();
+        final totalBilled = partyChallans.fold(0.0, (sum, c) => sum + c.finalAmount);
+        final balanceDue = partyChallans.fold(0.0, (sum, c) => sum + (c.isFullyPaid ? 0.0 : c.remainingAmount));
+        rows.add([
+          '${i + 1}',
+          p.name,
+          p.phone.isNotEmpty ? p.phone : '-',
+          p.gstNumber.isNotEmpty ? p.gstNumber : '-',
+          p.defaultDiscountPercent > 0 ? '${p.defaultDiscountPercent.toStringAsFixed(p.defaultDiscountPercent % 1 == 0 ? 0 : 1)}%' : '-',
+          '${partyChallans.length}',
+          Formatters.currencyPdf(totalBilled),
+          Formatters.currencyPdf(balanceDue),
+        ]);
+      }
+      await ExportService.shareGenericTablePdf(
+        title: 'PARTIES DIRECTORY',
+        subtitle: '${parties.length} Registered Parties',
+        headers: ['#', 'Party Name', 'Phone', 'GSTIN', 'Disc %', 'Challans', 'Total Billed', 'Balance Due'],
+        rows: rows,
+        filename: 'OM_Mavtar_Parties_${DateTime.now().millisecondsSinceEpoch}.pdf',
+        companyName: provider.companyName,
+        companyTagline: provider.companyTagline,
+        landscape: true,
+      );
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to export PDF: $e')),
+        );
+      }
+    }
   }
 
   void _openEditParty(BuildContext context, Party party) {

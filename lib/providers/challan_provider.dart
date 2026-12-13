@@ -565,9 +565,14 @@ class ChallanProvider extends ChangeNotifier {
   }
 
   // --- FILTERED ENTRIES ---
+  String? _cachedFilterDayKey;
   List<ChallanEntry> get filteredChallans {
-    if (_cachedFilteredChallans != null) return _cachedFilteredChallans!;
     final now = DateTime.now();
+    final dayKey = '${now.year}-${now.month}-${now.day}';
+    if (_cachedFilteredChallans != null && _cachedFilterDayKey == dayKey) {
+      return _cachedFilteredChallans!;
+    }
+    _cachedFilterDayKey = dayKey;
 
     final result = challans.where((item) {
       // 1. Search Query
@@ -1005,20 +1010,29 @@ class ChallanProvider extends ChangeNotifier {
     expList.sort((a, b) => b.date.compareTo(a.date));
 
     // 2. Filter Incomes (Challan collections from parties + custom incomes)
-    final partyMap = <String, double>{};
+    final partyMap = <String, ({String displayName, double amount})>{};
     for (var c in challans) {
       if (selectedMonthKeys != null && selectedMonthKeys.isNotEmpty) {
         final key = '${c.date.year}-${c.date.month.toString().padLeft(2, '0')}';
         if (!selectedMonthKeys.contains(key)) continue;
       }
-      if (c.paidAmount > 0) {
+      final isRealized = c.paymentOption == PaymentOption.cash ||
+          c.chequeDetails?.status == ChequeStatus.cleared;
+      if (isRealized && c.paidAmount > 0) {
         final pName = c.partyName.trim();
-        partyMap[pName] = (partyMap[pName] ?? 0.0) + c.paidAmount;
+        final normKey = pName.toLowerCase();
+        final prev = partyMap[normKey];
+        partyMap[normKey] = (
+          displayName: prev?.displayName ?? pName,
+          amount: (prev?.amount ?? 0.0) + c.paidAmount,
+        );
       }
     }
 
     final incList = <IncomeExpenseEntry>[];
-    partyMap.forEach((partyName, amt) {
+    partyMap.forEach((_, entry) {
+      final partyName = entry.displayName;
+      final amt = entry.amount;
       if (cleanQuery.isNotEmpty && !partyName.toLowerCase().contains(cleanQuery)) {
         return;
       }
@@ -1143,17 +1157,24 @@ class ChallanProvider extends ChangeNotifier {
   Future<void> updateParty(Party updated, {String performedBy = 'OM MAVTAR', String userRole = 'MASTER'}) async {
     final idx = _parties.indexWhere((p) => p.id == updated.id);
     if (idx != -1) {
+      final oldName = _parties[idx].name;
       _parties[idx] = updated.copyWith(
         lastModifiedBy: performedBy,
         lastModifiedAt: DateTime.now(),
       );
-      for (int i = 0; i < _challans.length; i++) {
-        if (_challans[i].partyId == updated.id) {
-          _challans[i] = _challans[i].copyWith(partyName: updated.name);
+      bool challansChanged = false;
+      if (oldName != updated.name) {
+        for (int i = 0; i < _challans.length; i++) {
+          if (_challans[i].partyId == updated.id && _challans[i].partyName != updated.name) {
+            _challans[i] = _challans[i].copyWith(partyName: updated.name);
+            challansChanged = true;
+          }
         }
       }
       await _storage.saveParties(_parties);
-      await _storage.saveChallans(_challans);
+      if (challansChanged) {
+        await _storage.saveChallans(_challans);
+      }
 
       await logAction(
         action: AuditAction.update,
@@ -1401,11 +1422,14 @@ class ChallanProvider extends ChangeNotifier {
 
   // --- EMPTY RECYCLE BIN ---
   Future<void> emptyRecycleBin({String performedBy = 'OM MAVTAR', String userRole = 'MASTER'}) async {
-    final count = deletedChallans.length + deletedParties.length;
+    final deletedIncomeExpenseCount = _incomeExpenseEntries.where((e) => e.isDeleted).length;
+    final count = deletedChallans.length + deletedParties.length + deletedIncomeExpenseCount;
     _challans.removeWhere((c) => c.isDeleted);
     _parties.removeWhere((p) => p.isDeleted);
+    _incomeExpenseEntries.removeWhere((e) => e.isDeleted);
     await _storage.saveChallans(_challans);
     await _storage.saveParties(_parties);
+    await _storage.saveIncomeExpenseEntries(_incomeExpenseEntries);
 
     await logAction(
       action: AuditAction.permanentDelete,
@@ -1817,7 +1841,7 @@ class ChallanProvider extends ChangeNotifier {
         await _applyBranding(analysis.branding!);
       }
 
-      addAuditLog(AuditLogEntry(
+      await addAuditLog(AuditLogEntry(
         id: _uuid.v4(),
         timestamp: DateTime.now(),
         action: AuditAction.settingsChange,
@@ -1977,7 +2001,7 @@ class ChallanProvider extends ChangeNotifier {
         await _applyBranding(analysis.branding!);
       }
 
-      addAuditLog(AuditLogEntry(
+      await addAuditLog(AuditLogEntry(
         id: _uuid.v4(),
         timestamp: DateTime.now(),
         action: AuditAction.settingsChange,
@@ -2006,31 +2030,63 @@ class ChallanProvider extends ChangeNotifier {
   }
 
   Future<void> _applyBranding(Map<String, dynamic> b) async {
-    if (b['companyName'] != null) {
+    if (b['companyName'] is String) {
       _companyName = b['companyName'] as String;
       await _storage.setCompanyName(_companyName);
     }
-    if (b['companyTagline'] != null) {
+    if (b['companyTagline'] is String) {
       _companyTagline = b['companyTagline'] as String;
       await _storage.setCompanyTagline(_companyTagline);
     }
-    if (b['adminName'] != null) {
+    if (b['companyAddress'] is String) {
+      _companyAddress = b['companyAddress'] as String;
+      await _storage.setCompanyAddress(_companyAddress);
+    }
+    if (b['companyGstin'] is String) {
+      _companyGstin = b['companyGstin'] as String;
+      await _storage.setCompanyGstin(_companyGstin);
+    }
+    if (b['companyPhone'] is String) {
+      _companyPhone = b['companyPhone'] as String;
+      await _storage.setCompanyPhone(_companyPhone);
+    }
+    if (b['companyEmail'] is String) {
+      _companyEmail = b['companyEmail'] as String;
+      await _storage.setCompanyEmail(_companyEmail);
+    }
+    if (b['bankName'] is String) {
+      _bankName = b['bankName'] as String;
+      await _storage.setBankName(_bankName);
+    }
+    if (b['bankAccountNo'] is String) {
+      _bankAccountNo = b['bankAccountNo'] as String;
+      await _storage.setBankAccountNo(_bankAccountNo);
+    }
+    if (b['bankIfsc'] is String) {
+      _bankIfsc = b['bankIfsc'] as String;
+      await _storage.setBankIfsc(_bankIfsc);
+    }
+    if (b['bankBranch'] is String) {
+      _bankBranch = b['bankBranch'] as String;
+      await _storage.setBankBranch(_bankBranch);
+    }
+    if (b['adminName'] is String) {
       _adminName = b['adminName'] as String;
       await _storage.setAdminName(_adminName);
     }
-    if (b['adminRole'] != null) {
+    if (b['adminRole'] is String) {
       _adminRole = b['adminRole'] as String;
       await _storage.setAdminRole(_adminRole);
     }
-    if (b['appLogoBase64'] != null) {
+    if (b['appLogoBase64'] is String) {
       _appLogoBase64 = b['appLogoBase64'] as String;
       await _storage.setAppLogoBase64(_appLogoBase64);
     }
-    if (b['profileLogoBase64'] != null) {
+    if (b['profileLogoBase64'] is String) {
       _profileLogoBase64 = b['profileLogoBase64'] as String;
       await _storage.setProfileLogoBase64(_profileLogoBase64);
     }
-    if (b['textCasingStyle'] != null) {
+    if (b['textCasingStyle'] is String) {
       final savedCasing = b['textCasingStyle'] as String;
       _textCasingStyle = TextCasingStyle.values.firstWhere(
         (e) => e.name == savedCasing,
@@ -2038,7 +2094,7 @@ class ChallanProvider extends ChangeNotifier {
       );
       await _storage.setTextCasingStyle(savedCasing);
     }
-    if (b['ledgerViewMode'] != null) {
+    if (b['ledgerViewMode'] is String) {
       final savedMode = b['ledgerViewMode'] as String;
       _viewMode = LedgerViewMode.values.firstWhere(
         (e) => e.name == savedMode,
@@ -2046,7 +2102,7 @@ class ChallanProvider extends ChangeNotifier {
       );
       await _storage.setLedgerViewMode(savedMode);
     }
-    if (b['partyViewMode'] != null) {
+    if (b['partyViewMode'] is String) {
       final savedMode = b['partyViewMode'] as String;
       _partyViewMode = LedgerViewMode.values.firstWhere(
         (e) => e.name == savedMode,

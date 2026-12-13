@@ -69,8 +69,12 @@ class Formatters {
   static String numberToWords(double amount) {
     if (amount <= 0) return 'Rupees Zero Only';
 
-    final intPart = amount.floor();
-    final decimalPart = ((amount - intPart) * 100).round();
+    var intPart = amount.floor();
+    var decimalPart = ((amount - intPart) * 100).round();
+    if (decimalPart >= 100) {
+      intPart += 1;
+      decimalPart = 0;
+    }
 
     String result = _convertIndianNumber(intPart).trim();
     if (result.isEmpty) {

@@ -27,6 +27,13 @@ class _ChallanListViewState extends State<ChallanListView> {
   int _currentPage = 0;
   int _pageSize = -1; // -1 = All (full scroll), or 50 / 100
   bool _overdueExpanded = false;
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   void _openAddDialog(BuildContext context) {
     showDialog(
@@ -516,14 +523,14 @@ class _ChallanListViewState extends State<ChallanListView> {
                                     suffixIcon: provider.searchQuery.isNotEmpty
                                         ? IconButton(
                                             icon: const Icon(Icons.clear, size: 16),
-                                            onPressed: () => provider.setSearchQuery(''),
+                                            onPressed: () {
+                                              _searchController.clear();
+                                              provider.setSearchQuery('');
+                                            },
                                           )
                                         : null,
                                   ),
-                                  controller: TextEditingController(text: provider.searchQuery)
-                                    ..selection = TextSelection.fromPosition(
-                                      TextPosition(offset: provider.searchQuery.length),
-                                    ),
+                                  controller: _searchController,
                                   onChanged: (val) => provider.setSearchQuery(val),
                                 ),
                               ),
@@ -549,7 +556,10 @@ class _ChallanListViewState extends State<ChallanListView> {
                                 IconButton.filledTonal(
                                   tooltip: 'Reset Filters',
                                   icon: const Icon(Icons.filter_alt_off, size: 18),
-                                  onPressed: () => provider.resetFilters(),
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    provider.resetFilters();
+                                  },
                                 ),
                               ],
                             ],
@@ -568,6 +578,7 @@ class _ChallanListViewState extends State<ChallanListView> {
                               selectedIndex: _selectedRowIndex,
                               onSelectIndex: (idx) => setState(() => _selectedRowIndex = idx),
                               onClear: () {
+                                _searchController.clear();
                                 setState(() => _selectedRowIndex = null);
                                 provider.setSearchQuery('');
                               },
@@ -580,16 +591,14 @@ class _ChallanListViewState extends State<ChallanListView> {
                                       ? IconButton(
                                           icon: const Icon(Icons.clear, size: 18),
                                           onPressed: () {
+                                            _searchController.clear();
                                             setState(() => _selectedRowIndex = null);
                                             provider.setSearchQuery('');
                                           },
                                         )
                                       : null,
                                 ),
-                                controller: TextEditingController(text: provider.searchQuery)
-                                  ..selection = TextSelection.fromPosition(
-                                    TextPosition(offset: provider.searchQuery.length),
-                                  ),
+                                controller: _searchController,
                                 onChanged: (val) {
                                   if (_selectedRowIndex != null) {
                                     setState(() => _selectedRowIndex = null);
@@ -1437,7 +1446,7 @@ class _ChallanListViewState extends State<ChallanListView> {
                             const Text('GST BILL', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey)),
                             const SizedBox(height: 2),
                             Text(
-                              '${item.gstBillNo} (${Formatters.currency(item.gstAmount)})',
+                              '${item.gstBillNo.isNotEmpty ? item.gstBillNo : 'GST'} (${Formatters.currency(item.gstAmount)})',
                               style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -1597,9 +1606,12 @@ class _ChallanListViewState extends State<ChallanListView> {
                     children: [
                       const Icon(Icons.account_balance, size: 14, color: Colors.grey),
                       const SizedBox(width: 6),
-                      Text(
-                        'Cheque No: ${item.chequeDetails!.chequeNo} • Bank: ${item.chequeDetails!.bankName} • Date: ${Formatters.date(item.chequeDetails!.chequeDate)}',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                      Expanded(
+                        child: Text(
+                          'Cheque No: ${item.chequeDetails!.chequeNo} • Bank: ${item.chequeDetails!.bankName} • Date: ${Formatters.date(item.chequeDetails!.chequeDate)}',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ],
                   ),
@@ -2811,12 +2823,15 @@ class _ChallanListViewState extends State<ChallanListView> {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          'PAYMENT OVERDUE ALERT 🚨',
-                          style: TextStyle(
-                            fontSize: isMobile ? 13 : 15,
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFFDC2626),
+                        Flexible(
+                          child: Text(
+                            'PAYMENT OVERDUE ALERT 🚨',
+                            style: TextStyle(
+                              fontSize: isMobile ? 13 : 15,
+                              fontWeight: FontWeight.bold,
+                              color: const Color(0xFFDC2626),
+                            ),
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         const SizedBox(width: 8),

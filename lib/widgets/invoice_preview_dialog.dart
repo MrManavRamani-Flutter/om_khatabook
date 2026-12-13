@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
@@ -39,6 +40,14 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
         pageFormat: _selectedPageFormat,
         companyName: storage.companyName,
         companyTagline: storage.companyTagline,
+        companyAddress: storage.companyAddress,
+        companyGstin: storage.companyGstin,
+        companyPhone: storage.companyPhone,
+        companyEmail: storage.companyEmail,
+        bankName: storage.bankName,
+        bankAccountNo: storage.bankAccountNo,
+        bankIfsc: storage.bankIfsc,
+        bankBranch: storage.bankBranch,
         customLogoBytes: storage.appLogoBase64.isNotEmpty
             ? base64Decode(storage.appLogoBase64)
             : null,
@@ -87,6 +96,14 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
         pageFormat: _selectedPageFormat,
         companyName: storage.companyName,
         companyTagline: storage.companyTagline,
+        companyAddress: storage.companyAddress,
+        companyGstin: storage.companyGstin,
+        companyPhone: storage.companyPhone,
+        companyEmail: storage.companyEmail,
+        bankName: storage.bankName,
+        bankAccountNo: storage.bankAccountNo,
+        bankIfsc: storage.bankIfsc,
+        bankBranch: storage.bankBranch,
         customLogoBytes: storage.appLogoBase64.isNotEmpty
             ? base64Decode(storage.appLogoBase64)
             : null,
@@ -106,12 +123,17 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
   @override
   Widget build(BuildContext context) {
     final storage = context.read<StorageService>();
-    final provider = context.watch<ChallanProvider>();
+    final provider = context.read<ChallanProvider>();
     final isA4 = _selectedPageFormat == PdfPageFormat.a4;
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 720;
 
-    return Dialog.fullscreen(
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            Navigator.of(context).pop(),
+      },
+      child: Dialog.fullscreen(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       child: Scaffold(
         body: Column(
@@ -429,6 +451,7 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
           ],
         ),
       ),
+    ),
     );
   }
 

@@ -40,6 +40,13 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
   int? _selectedRowIndex = 0;
   int _currentPage = 0;
   int _pageSize = -1;
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   void _openAddChallan(BuildContext context, Party party) {
     showDialog(
@@ -752,14 +759,14 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                                     suffixIcon: _searchQuery.isNotEmpty
                                         ? IconButton(
                                             icon: const Icon(Icons.clear, size: 16),
-                                            onPressed: () => setState(() => _searchQuery = ''),
+                                            onPressed: () {
+                                              _searchController.clear();
+                                              setState(() => _searchQuery = '');
+                                            },
                                           )
                                         : null,
                                   ),
-                                  controller: TextEditingController(text: _searchQuery)
-                                    ..selection = TextSelection.fromPosition(
-                                      TextPosition(offset: _searchQuery.length),
-                                    ),
+                                  controller: _searchController,
                                   onChanged: (val) => setState(() => _searchQuery = val),
                                 ),
                               ),
@@ -786,6 +793,7 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                                   tooltip: 'Reset Filters',
                                   icon: const Icon(Icons.filter_alt_off, size: 18),
                                   onPressed: () {
+                                    _searchController.clear();
                                     setState(() {
                                       _searchQuery = '';
                                       _paymentOptionFilter = null;
@@ -814,10 +822,13 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                               itemCount: filtered.length,
                               selectedIndex: _selectedRowIndex,
                               onSelectIndex: (idx) => setState(() => _selectedRowIndex = idx),
-                              onClear: () => setState(() {
-                                _searchQuery = '';
-                                _selectedRowIndex = null;
-                              }),
+                              onClear: () {
+                                _searchController.clear();
+                                setState(() {
+                                  _searchQuery = '';
+                                  _selectedRowIndex = null;
+                                });
+                              },
                               child: TextField(
                                 decoration: InputDecoration(
                                   hintText: 'Search Challan No, GST Bill, Cheque No, or Notes...',
@@ -826,17 +837,17 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
                                   suffixIcon: _searchQuery.isNotEmpty
                                       ? IconButton(
                                           icon: const Icon(Icons.clear, size: 18),
-                                          onPressed: () => setState(() {
-                                            _searchQuery = '';
-                                            _selectedRowIndex = null;
-                                          }),
+                                          onPressed: () {
+                                            _searchController.clear();
+                                            setState(() {
+                                              _searchQuery = '';
+                                              _selectedRowIndex = null;
+                                            });
+                                          },
                                         )
                                       : null,
                                 ),
-                                controller: TextEditingController(text: _searchQuery)
-                                  ..selection = TextSelection.fromPosition(
-                                    TextPosition(offset: _searchQuery.length),
-                                  ),
+                                controller: _searchController,
                                 onChanged: (val) => setState(() {
                                   _searchQuery = val;
                                   _selectedRowIndex = null;

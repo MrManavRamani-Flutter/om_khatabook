@@ -81,21 +81,22 @@ class _ExportReportDialogState extends State<ExportReportDialog> {
           return false;
         }
       } else if (_dateScope == DateScope.customRange) {
-        if (c.date.isBefore(_customStartDate) ||
-            c.date.isAfter(_customEndDate.add(const Duration(days: 1)))) {
+        final startDay = DateTime(_customStartDate.year, _customStartDate.month, _customStartDate.day);
+        final endDay = DateTime(_customEndDate.year, _customEndDate.month, _customEndDate.day, 23, 59, 59, 999);
+        if (c.date.isBefore(startDay) || c.date.isAfter(endDay)) {
           return false;
         }
       } else if (_dateScope == DateScope.currentFilter) {
-        // Use current screen date filter logic
+        final now = DateTime.now();
+        final todayStart = DateTime(now.year, now.month, now.day);
         if (provider.dateFilter == 'today') {
-          final now = DateTime.now();
           if (c.date.year != now.year || c.date.month != now.month || c.date.day != now.day) {
             return false;
           }
         } else if (provider.dateFilter == 'week') {
-          if (c.date.isBefore(DateTime.now().subtract(const Duration(days: 7)))) return false;
+          if (c.date.isBefore(todayStart.subtract(const Duration(days: 7)))) return false;
         } else if (provider.dateFilter == 'month') {
-          if (c.date.isBefore(DateTime.now().subtract(const Duration(days: 30)))) return false;
+          if (c.date.isBefore(todayStart.subtract(const Duration(days: 30)))) return false;
         }
       }
 
@@ -277,7 +278,7 @@ class _ExportReportDialogState extends State<ExportReportDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<ChallanProvider>();
+    final provider = context.read<ChallanProvider>();
     final parties = provider.parties;
     final entries = _computeEntriesToExport(provider);
     final sumFinal = entries.fold(0.0, (s, c) => s + c.finalAmount);
@@ -288,7 +289,12 @@ class _ExportReportDialogState extends State<ExportReportDialog> {
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 600;
 
-    return Dialog.fullscreen(
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            Navigator.of(context).pop(),
+      },
+      child: Dialog.fullscreen(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       child: Scaffold(
         appBar: AppBar(
@@ -531,7 +537,7 @@ class _ExportReportDialogState extends State<ExportReportDialog> {
                             const SizedBox(width: 12),
                             DropdownButton<int>(
                               value: _selectedMonth.year,
-                              items: [2024, 2025, 2026, 2027].map((y) {
+                              items: ({...List.generate(10, (i) => DateTime.now().year - 4 + i), _selectedMonth.year}.toList()..sort()).map((y) {
                                 return DropdownMenuItem(value: y, child: Text('$y'));
                               }).toList(),
                               onChanged: (val) {
@@ -556,7 +562,7 @@ class _ExportReportDialogState extends State<ExportReportDialog> {
                                     firstDate: DateTime(2020),
                                     lastDate: DateTime(2035),
                                   );
-                                  if (p != null) setState(() => _customStartDate = p);
+                                  if (p != null && mounted) setState(() => _customStartDate = p);
                                 },
                                 child: InputDecorator(
                                   decoration: const InputDecoration(labelText: 'From Date'),
@@ -574,7 +580,7 @@ class _ExportReportDialogState extends State<ExportReportDialog> {
                                     firstDate: DateTime(2020),
                                     lastDate: DateTime(2035),
                                   );
-                                  if (p != null) setState(() => _customEndDate = p);
+                                  if (p != null && mounted) setState(() => _customEndDate = p);
                                 },
                                 child: InputDecorator(
                                   decoration: const InputDecoration(labelText: 'To Date'),
@@ -700,6 +706,7 @@ class _ExportReportDialogState extends State<ExportReportDialog> {
           ),
         ),
       ),
+    ),
     ),
     ),
     );

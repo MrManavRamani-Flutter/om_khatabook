@@ -90,7 +90,7 @@ class WhatsAppShareService {
     sb.writeln('📌 *Particulars:* ${entry.particular}');
     sb.writeln('🏷️ *Category:* ${entry.category}');
     sb.writeln('📅 *Date:* $dateText');
-    sb.writeln('💰 *Amount:* Rs. $amountText');
+    sb.writeln('💰 *Amount:* $amountText');
     if (entry.notes.trim().isNotEmpty) {
       sb.writeln('📝 *Notes / Calculation:* ${entry.notes.trim()}');
     }
@@ -100,7 +100,7 @@ class WhatsAppShareService {
     await launchWhatsAppText(
       context,
       sb.toString(),
-      successMessage: 'Opening WhatsApp for "${entry.particular}" (₹$amountText)... Copied to clipboard!',
+      successMessage: 'Opening WhatsApp for "${entry.particular}" ($amountText)... Copied to clipboard!',
     );
   }
 

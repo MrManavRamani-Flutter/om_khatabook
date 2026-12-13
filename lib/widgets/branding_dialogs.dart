@@ -251,17 +251,21 @@ if (\$f.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
                 onPressed: () {
                   final name = nameController.text.trim();
                   final tagline = taglineController.text.trim();
-                  if (name.isNotEmpty) {
-                    provider.setCompanyBranding(
-                      name: name,
-                      tagline: tagline.isNotEmpty ? tagline : 'Khata Book Desktop',
+                  if (name.isEmpty) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      const SnackBar(content: Text('Please enter a company/app name')),
                     );
-                    provider.setAppLogoBase64(currentBase64);
+                    return;
                   }
+                  provider.setCompanyBranding(
+                    name: name,
+                    tagline: tagline.isNotEmpty ? tagline : 'Khata Book Desktop',
+                  );
+                  provider.setAppLogoBase64(currentBase64);
                   Navigator.of(ctx).pop();
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('App logo and branding updated successfully!'),
+                      content: const Text('App logo and branding updated successfully!'),
                       backgroundColor: AppColors.primary,
                     ),
                   );
@@ -466,17 +470,21 @@ if (\$f.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
                 onPressed: () {
                   final name = nameController.text.trim();
                   final role = roleController.text.trim();
-                  if (name.isNotEmpty) {
-                    provider.setAdminProfile(
-                      name: name,
-                      role: role.isNotEmpty ? role : 'Administrator',
+                  if (name.isEmpty) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      const SnackBar(content: Text('Please enter an admin/operator name')),
                     );
-                    provider.setProfileLogoBase64(currentBase64);
+                    return;
                   }
+                  provider.setAdminProfile(
+                    name: name,
+                    role: role.isNotEmpty ? role : 'Administrator',
+                  );
+                  provider.setProfileLogoBase64(currentBase64);
                   Navigator.of(ctx).pop();
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('Admin profile and avatar updated successfully!'),
+                      content: const Text('Admin profile and avatar updated successfully!'),
                       backgroundColor: AppColors.primary,
                     ),
                   );

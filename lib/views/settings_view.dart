@@ -44,7 +44,7 @@ class _SettingsViewState extends State<SettingsView> {
   @override
   void initState() {
     super.initState();
-    _selectedCategoryIndex = widget.initialCategoryIndex.clamp(0, 1);
+    _selectedCategoryIndex = widget.initialCategoryIndex.clamp(0, 5);
 
     final provider = context.read<ChallanProvider>();
     _companyNameController = TextEditingController(text: provider.companyName);
@@ -565,7 +565,7 @@ class _SettingsViewState extends State<SettingsView> {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              '${provider.companyName}  •  v2.4.0',
+                              '${provider.companyName}  •  v2.5.0',
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
@@ -2715,10 +2715,22 @@ class _SettingsViewState extends State<SettingsView> {
   Widget _buildVersionAndChangelogPage(BuildContext context, bool isDark) {
     final releases = <Map<String, dynamic>>[
       {
-        'version': 'v2.4.0',
-        'build': 'Build 8',
+        'version': 'v2.5.0',
+        'build': 'Build 9',
         'date': 'Current Release',
         'isCurrent': true,
+        'title': 'GST-in-Final-Amount Sync, Form Validations, Backup Resilience & Bug Fixes',
+        'changes': <String>[
+          'Added automatic GST addition to Final Amount when Apply GST Bill is checked, plus backward-compatible Tax Invoice PDF & Edit-mode GST % calculation (prevents double-GST).',
+          'Added Save & Add Next, Cheque amount sync, Phone/GSTIN validators, duplicate checks across Party/Ledger Item/P&L forms, and Esc/Cmd+S shortcuts across all dialogs.',
+          'Hardened StorageService against single-record JSON corruption and legacy backup formats, fixed duplicate Rs./₹ prefixes in P&L PDF & WhatsApp share, and fixed search controller leaks & date range edge cases.',
+        ],
+      },
+      {
+        'version': 'v2.4.0',
+        'build': 'Build 8',
+        'date': 'Previous Release',
+        'isCurrent': false,
         'title': 'Search Up/Down Arrows, Excel-Row Data Entry & PDF/Excel Updates',
         'changes': <String>[
           'Fixed Up/Down arrow navigation directly from Search fields across Challan Ledger, Parties Directory, and Party Ledger Detail, plus Autocomplete option highlight & auto-scroll.',
@@ -2854,7 +2866,7 @@ class _SettingsViewState extends State<SettingsView> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Installed Version: 2.4.0 (Build 8)  •  macOS Desktop',
+                        'Installed Version: 2.5.0 (Build 9)  •  Desktop',
                         style: TextStyle(
                           fontSize: 13,
                           color: Theme.of(context)
@@ -2880,7 +2892,7 @@ class _SettingsViewState extends State<SettingsView> {
                     ),
                   ),
                   child: Text(
-                    'v2.4.0+8',
+                    'v2.5.0+9',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,

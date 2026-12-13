@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:om_khatabook/models/challan_entry.dart';
+import 'package:om_khatabook/services/export_service.dart';
 import 'package:om_khatabook/services/storage_service.dart';
+import 'package:om_khatabook/utils/formatters.dart';
 import 'package:om_khatabook/widgets/selectable_table_row.dart';
 
 void main() {
@@ -157,6 +160,91 @@ void main() {
       await tester.tap(find.text('Select 14'));
       await tester.pumpAndSettle();
       expect(find.text('Row 14'), findsOneWidget);
+    });
+  });
+
+  group('Regression Guard v2.5.0+9: GST, Formatters, Cheque & Backup Compatibility', () {
+    test('Formatters.numberToWords handles rounding rollover at .996 cleanly', () {
+      expect(Formatters.numberToWords(10.996), 'Rupees Eleven Only');
+      expect(Formatters.numberToWords(100.50), 'Rupees One Hundred and Fifty Paise Only');
+    });
+
+    test('ChallanEntry cheque constructor defaults paidAmount to 0 when pending', () {
+      final entry = ChallanEntry(
+        id: 'chk_1',
+        date: DateTime(2026, 12, 13),
+        challanNo: '201',
+        partyId: 'p1',
+        partyName: 'MANAV FAB',
+        challanAmount: 10000,
+        finalAmount: 10000,
+        paymentOption: PaymentOption.cheque,
+        chequeDetails: ChequeDetails(
+          chequeDate: DateTime(2026, 12, 20),
+          chequeNo: '123456',
+          bankName: 'HDFC',
+          chequeAmount: 10000,
+          status: ChequeStatus.pending,
+        ),
+        createdAt: DateTime(2026, 12, 13),
+      );
+      expect(entry.paidAmount, 0.0);
+      expect(entry.isFullyPaid, isFalse);
+    });
+
+    test('ExportService.generateSingleInvoicePdfData generates valid PDF for both legacy pre-GST and new GST-inclusive entries', () async {
+      final legacyEntry = ChallanEntry(
+        id: 'inv_old',
+        date: DateTime(2026, 10, 1),
+        challanNo: '101',
+        partyId: 'p1',
+        partyName: 'MANAV FAB',
+        challanAmount: 10000,
+        finalAmount: 10000,
+        gstBillNo: 'JK-101',
+        gstAmount: 500,
+        paymentOption: PaymentOption.cash,
+        isCashPaid: true,
+        createdAt: DateTime(2026, 10, 1),
+      );
+      final newGstInclusiveEntry = ChallanEntry(
+        id: 'inv_new',
+        date: DateTime(2026, 12, 13),
+        challanNo: '102',
+        partyId: 'p1',
+        partyName: 'MANAV FAB',
+        challanAmount: 10000,
+        finalAmount: 10500,
+        gstBillNo: 'JK-102',
+        gstAmount: 500,
+        paymentOption: PaymentOption.cash,
+        isCashPaid: true,
+        createdAt: DateTime(2026, 12, 13),
+      );
+      final pdf1 = await ExportService.generateSingleInvoicePdfData(entry: legacyEntry);
+      final pdf2 = await ExportService.generateSingleInvoicePdfData(entry: newGstInclusiveEntry);
+      expect(pdf1.isNotEmpty, isTrue);
+      expect(pdf2.isNotEmpty, isTrue);
+    });
+
+    test('StorageService skips malformed record without wiping valid data and imports legacy List-root JSON', () async {
+      SharedPreferences.setMockInitialValues({
+        'om_parties_v2': '[{"id":"p1","name":"VALID PARTY","createdAt":"2026-01-01T00:00:00.000"},"corrupt_item"]',
+      });
+      final storage = StorageService();
+      await storage.init();
+
+      final parties = await storage.loadParties();
+      expect(parties.length, 1);
+      expect(parties.first.name, 'VALID PARTY');
+
+      // Legacy List-root backup import
+      const legacyListJson = '[{"id":"c1","challanNo":"99","partyId":"p1","partyName":"VALID PARTY","date":"2026-01-01T00:00:00.000","challanAmount":5000,"finalAmount":5000,"paymentOption":"cash","isCashPaid":true,"createdAt":"2026-01-01T00:00:00.000"}]';
+      final ok = await storage.importBackupJson(legacyListJson);
+      expect(ok, isTrue);
+      final challans = await storage.loadChallans();
+      expect(challans.length, 1);
+      expect(challans.first.challanNo, '99');
     });
   });
 }

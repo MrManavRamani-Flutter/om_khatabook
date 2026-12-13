@@ -183,9 +183,25 @@ class ExportService {
 
     final baseAmount =
         entry.finalAmount > 0 ? entry.finalAmount : entry.challanAmount;
-    final taxableValue = baseAmount;
     final gstAmount = entry.gstAmount;
     final hasGst = gstAmount > 0 || entry.gstBillNo.isNotEmpty;
+
+    // Detect whether entry.finalAmount already includes GST (new entries)
+    // vs pre-GST amount (legacy entries saved before GST auto-addition).
+    final netAfterDiscount =
+        (entry.challanAmount - entry.discountAmount).clamp(0.0, double.infinity);
+    final finalAlreadyIncludesGst = hasGst &&
+        gstAmount > 0 &&
+        entry.finalAmount > gstAmount &&
+        (entry.challanAmount <= 0 || entry.finalAmount > netAfterDiscount + 0.5) &&
+        (entry.challanAmount > 0
+            ? (entry.finalAmount - (netAfterDiscount + gstAmount)).abs() <
+                (entry.finalAmount - netAfterDiscount).abs()
+            : false);
+
+    final taxableValue = finalAlreadyIncludesGst
+        ? (entry.finalAmount - gstAmount).clamp(0.0, double.infinity)
+        : baseAmount;
 
     // Determine GST rate %
     double effectiveGstRate = 0.0;
@@ -197,7 +213,9 @@ class ExportService {
     final sgstRate = effectiveGstRate / 2.0;
     final cgstAmount = gstAmount / 2.0;
     final sgstAmount = gstAmount / 2.0;
-    final totalInvoiceAmount = taxableValue + (hasGst ? gstAmount : 0.0);
+    final totalInvoiceAmount = finalAlreadyIncludesGst
+        ? entry.finalAmount
+        : taxableValue + (hasGst ? gstAmount : 0.0);
     final paidAmount = entry.paidAmount;
     final remainingDue =
         (totalInvoiceAmount - paidAmount).clamp(0.0, double.infinity);
@@ -319,6 +337,14 @@ class ExportService {
     PdfPageFormat pageFormat = PdfPageFormat.a4,
     String? companyName,
     String? companyTagline,
+    String? companyAddress,
+    String? companyGstin,
+    String? companyPhone,
+    String? companyEmail,
+    String? bankName,
+    String? bankAccountNo,
+    String? bankIfsc,
+    String? bankBranch,
     Uint8List? customLogoBytes,
   }) async {
     final bytes = await generateSingleInvoicePdfData(
@@ -327,6 +353,14 @@ class ExportService {
       pageFormat: pageFormat,
       companyName: companyName,
       companyTagline: companyTagline,
+      companyAddress: companyAddress,
+      companyGstin: companyGstin,
+      companyPhone: companyPhone,
+      companyEmail: companyEmail,
+      bankName: bankName,
+      bankAccountNo: bankAccountNo,
+      bankIfsc: bankIfsc,
+      bankBranch: bankBranch,
       customLogoBytes: customLogoBytes,
     );
 
@@ -343,6 +377,14 @@ class ExportService {
     PdfPageFormat pageFormat = PdfPageFormat.a4,
     String? companyName,
     String? companyTagline,
+    String? companyAddress,
+    String? companyGstin,
+    String? companyPhone,
+    String? companyEmail,
+    String? bankName,
+    String? bankAccountNo,
+    String? bankIfsc,
+    String? bankBranch,
     Uint8List? customLogoBytes,
   }) async {
     final bytes = await generateSingleInvoicePdfData(
@@ -351,6 +393,14 @@ class ExportService {
       pageFormat: pageFormat,
       companyName: companyName,
       companyTagline: companyTagline,
+      companyAddress: companyAddress,
+      companyGstin: companyGstin,
+      companyPhone: companyPhone,
+      companyEmail: companyEmail,
+      bankName: bankName,
+      bankAccountNo: bankAccountNo,
+      bankIfsc: bankIfsc,
+      bankBranch: bankBranch,
       customLogoBytes: customLogoBytes,
     );
 
@@ -1207,6 +1257,7 @@ class ExportService {
       TextCellValue(''),
       TextCellValue(''),
       TextCellValue(''),
+      TextCellValue(''),
     ]);
 
     final dir = await getApplicationDocumentsDirectory();
@@ -1215,9 +1266,10 @@ class ExportService {
     final file = File('${dir.path}/$filename');
 
     final fileBytes = excel.save();
-    if (fileBytes != null) {
-      await file.writeAsBytes(fileBytes);
+    if (fileBytes == null) {
+      throw Exception('Failed to encode Excel workbook');
     }
+    await file.writeAsBytes(fileBytes);
     return file.path;
   }
 
@@ -1767,7 +1819,7 @@ class ExportService {
                     children: [
                       pw.Text('TOTAL REVENUE / INCOME', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.green800)),
                       pw.SizedBox(height: 3),
-                      pw.Text('Rs. ${Formatters.currencyPdf(calc.totalIncome)}', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: PdfColors.green900)),
+                      pw.Text(Formatters.currencyPdf(calc.totalIncome), style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: PdfColors.green900)),
                       pw.Text('${calc.incomes.length} Entries', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
                     ],
                   ),
@@ -1787,7 +1839,7 @@ class ExportService {
                     children: [
                       pw.Text('TOTAL OPERATING EXPENSES', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.red800)),
                       pw.SizedBox(height: 3),
-                      pw.Text('Rs. ${Formatters.currencyPdf(calc.totalExpenses)}', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: PdfColors.red900)),
+                      pw.Text(Formatters.currencyPdf(calc.totalExpenses), style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: PdfColors.red900)),
                       pw.Text('${calc.expenses.length} Entries', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
                     ],
                   ),
@@ -1807,7 +1859,7 @@ class ExportService {
                     children: [
                       pw.Text(calc.isProfit ? 'NET PROFIT (SURPLUS)' : 'NET LOSS (DEFICIT)', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: netColor)),
                       pw.SizedBox(height: 3),
-                      pw.Text('${calc.isProfit ? '+' : '-'}Rs. ${Formatters.currencyPdf(calc.netAmount)}', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: netColor)),
+                      pw.Text('${calc.isProfit ? '+' : '-'}${Formatters.currencyPdf(calc.netAmount)}', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: netColor)),
                       pw.Text(calc.isProfit ? 'Net Operating Surplus' : 'Net Operating Deficit', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
                     ],
                   ),
@@ -1837,7 +1889,7 @@ class ExportService {
                         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                         children: [
                           pw.Text('1. OPERATING EXPENSES', style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold, color: PdfColors.red900)),
-                          pw.Text('Total: Rs. ${Formatters.currencyPdf(calc.totalExpenses)}', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColors.red900)),
+                          pw.Text('Total: ${Formatters.currencyPdf(calc.totalExpenses)}', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColors.red900)),
                         ],
                       ),
                     ),
@@ -1885,7 +1937,7 @@ class ExportService {
                         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                         children: [
                           pw.Text('2. REVENUE & COLLECTIONS', style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold, color: PdfColors.green900)),
-                          pw.Text('Total: Rs. ${Formatters.currencyPdf(calc.totalIncome)}', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColors.green900)),
+                          pw.Text('Total: ${Formatters.currencyPdf(calc.totalIncome)}', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColors.green900)),
                         ],
                       ),
                     ),
@@ -1949,7 +2001,7 @@ class ExportService {
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
                     pw.Text('Total Operational Revenue:', style: const pw.TextStyle(fontSize: 9.5, color: PdfColors.grey800)),
-                    pw.Text('Rs. ${Formatters.currencyPdf(calc.totalIncome)}', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: PdfColors.green900)),
+                    pw.Text(Formatters.currencyPdf(calc.totalIncome), style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: PdfColors.green900)),
                   ],
                 ),
                 pw.SizedBox(height: 3),
@@ -1957,7 +2009,7 @@ class ExportService {
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
                     pw.Text('Less Total Operating Costs:', style: const pw.TextStyle(fontSize: 9.5, color: PdfColors.grey800)),
-                    pw.Text('- Rs. ${Formatters.currencyPdf(calc.totalExpenses)}', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: PdfColors.red900)),
+                    pw.Text('- ${Formatters.currencyPdf(calc.totalExpenses)}', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: PdfColors.red900)),
                   ],
                 ),
                 pw.Container(margin: const pw.EdgeInsets.symmetric(vertical: 4), height: 1, color: netColor),
@@ -1965,7 +2017,7 @@ class ExportService {
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
                     pw.Text('NET FINANCIAL BALANCE:', style: pw.TextStyle(fontSize: 10.5, fontWeight: pw.FontWeight.bold, color: netColor)),
-                    pw.Text('${calc.isProfit ? '+' : '-'}Rs. ${Formatters.currencyPdf(calc.netAmount)}', style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: netColor)),
+                    pw.Text('${calc.isProfit ? '+' : '-'}${Formatters.currencyPdf(calc.netAmount)}', style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: netColor)),
                   ],
                 ),
               ],

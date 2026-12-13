@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/challan_entry.dart';
 import '../models/party.dart';
@@ -32,9 +33,11 @@ class ViewChallanDialog extends StatelessWidget {
   }
 
   void _openEdit(BuildContext context) {
-    Navigator.of(context).pop();
+    final nav = Navigator.of(context);
+    final rootContext = nav.context;
+    nav.pop();
     showDialog(
-      context: context,
+      context: rootContext,
       barrierDismissible: false,
       builder: (_) => AddEditChallanDialog(entryToEdit: entry),
     );
@@ -73,7 +76,12 @@ class ViewChallanDialog extends StatelessWidget {
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 600;
 
-    return Dialog.fullscreen(
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            Navigator.of(context).pop(),
+      },
+      child: Dialog.fullscreen(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       child: Scaffold(
         appBar: AppBar(
@@ -424,6 +432,7 @@ class ViewChallanDialog extends StatelessWidget {
         ),
         ),
       ),
+    ),
     );
   }
 

@@ -610,7 +610,9 @@ class AuthProvider extends ChangeNotifier {
       return false;
     }
 
-    final target = _users.firstWhere((u) => u.id == userId);
+    final idx = _users.indexWhere((u) => u.id == userId);
+    if (idx == -1) return false;
+    final target = _users[idx];
 
     // Non-developer cannot delete developer accounts
     if (target.roleId == AppRole.developerId && !isDeveloper) {
@@ -618,8 +620,7 @@ class AuthProvider extends ChangeNotifier {
     }
 
     final operator = _currentUser?.username ?? 'admin';
-    final idx = _users.indexWhere((u) => u.id == userId);
-    if (idx != -1) {
+    {
       _users[idx] = target.copyWith(
         isDeleted: true,
         deletedAt: DateTime.now(),
@@ -639,7 +640,6 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
       return true;
     }
-    return false;
   }
 
   /// Restore a soft-deleted user (Admin or Developer)
@@ -681,8 +681,10 @@ class AuthProvider extends ChangeNotifier {
       return false; // cannot delete root accounts or self
     }
 
-    final target = _users.firstWhere((u) => u.id == userId);
-    _users.removeWhere((u) => u.id == userId);
+    final idx = _users.indexWhere((u) => u.id == userId);
+    if (idx == -1) return false;
+    final target = _users[idx];
+    _users.removeAt(idx);
     await _storage.saveUsers(_users);
 
     final operator = _currentUser?.username ?? 'developer';

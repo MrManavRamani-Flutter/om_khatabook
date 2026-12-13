@@ -37,25 +37,41 @@ class OmKhataBookApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<ChallanProvider>();
-    final isDark = provider.isDarkMode;
-    final uiScale = provider.uiScale;
+    final themeData = context.select<
+        ChallanProvider,
+        ({
+          bool isDark,
+          double uiScale,
+          Color primary,
+          Color success,
+          Color warning,
+          Color partial,
+        })>((p) => (
+          isDark: p.isDarkMode,
+          uiScale: p.uiScale,
+          primary: p.primaryColor,
+          success: p.successColor,
+          warning: p.warningColor,
+          partial: p.partialColor,
+        ));
+    final isDark = themeData.isDark;
+    final uiScale = themeData.uiScale;
 
     return MaterialApp(
       theme: AppTheme.buildTheme(
         isDark: false,
-        primary: provider.primaryColor,
-        success: provider.successColor,
-        warning: provider.warningColor,
-        partial: provider.partialColor,
+        primary: themeData.primary,
+        success: themeData.success,
+        warning: themeData.warning,
+        partial: themeData.partial,
         uiScale: uiScale,
       ),
       darkTheme: AppTheme.buildTheme(
         isDark: true,
-        primary: provider.primaryColor,
-        success: provider.successColor,
-        warning: provider.warningColor,
-        partial: provider.partialColor,
+        primary: themeData.primary,
+        success: themeData.success,
+        warning: themeData.warning,
+        partial: themeData.partial,
         uiScale: uiScale,
       ),
       themeMode: isDark ? ThemeMode.dark : ThemeMode.light,

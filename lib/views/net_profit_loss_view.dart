@@ -2049,7 +2049,7 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
                       onSelectIndex: (idx) => setState(() => _selectedIncomeIndex = idx),
                       onActivateIndex: (idx) {
                         final item = pageIncomes[idx];
-                        if (!item.id.startsWith('challan_')) {
+                        if (!item.id.startsWith('challan_') && !item.id.startsWith('party_inc_')) {
                           _openAddEditEntryDialog(
                             context,
                             type: EntryType.income,

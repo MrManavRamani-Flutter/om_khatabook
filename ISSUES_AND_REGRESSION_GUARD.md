@@ -1,6 +1,6 @@
 # OM Mavtar Group Khata Book — Solved Issues & Regression Guard
 
-> **Current Version:** `v2.4.0+8`  
+> **Current Version:** `v2.5.0+9`  
 > **Purpose:** Central ledger of every solved UI, keyboard, performance, PDF/Excel, and CI issue in `om_khatabook`, with exact root causes, fixes, and automated test guards so none of these issues ever return.
 
 ---
@@ -61,6 +61,21 @@
 9. **GitHub Actions Windows `unzip: command not found` (Exit Code 127)**
    - **Fix:** Added `Ensure unzip is available for Flutter setup` (`choco install unzip -y --no-progress`) before `subosito/flutter-action@v2` in `build-windows`.
    - **Files:** `.github/workflows/build_all_platforms.yml`.
+
+### D. GST Calculation, Data Entry, Export & Storage Integrity (v2.5.0+9)
+10. **GST Auto-Addition to Final Amount & Tax Invoice Double-GST Prevention**
+    - **Root Cause:** Adding GST into `Final Amount` caused `ExportService.generateSingleInvoicePdfData` and edit-mode GST % reverse-calculation to treat GST-inclusive `finalAmount` as pre-tax, double-adding GST and understating GST %.
+    - **Fix:** Detected whether `finalAmount > challanAmount - discountAmount` so both legacy pre-GST entries and new GST-inclusive entries render accurate taxable value, GST %, and total invoice amount. Synced `Cheque Amount` on GST/discount changes and preserved decimals in edit mode.
+    - **Files:** `lib/widgets/add_edit_challan_dialog.dart`, `lib/services/export_service.dart`, `lib/widgets/invoice_preview_dialog.dart`.
+
+11. **Storage Single-Record Resilience & Old Version Backup Compatibility**
+    - **Root Cause:** A single malformed JSON item in `SharedPreferences` caused `loadParties`/`loadChallans`/`loadUsers`/`loadAuditLogs`/`loadIncomeExpenseEntries` to catch and return `[]`; `importBackupJson` threw on `List`-root legacy backups and unsafe `as String` casts.
+    - **Fix:** Added `_safeDecodeList` per-record fault tolerance and safe `List`-root/dynamic-map backup import while preserving full backward compatibility with all v1/v2 backup schemas.
+    - **Files:** `lib/services/storage_service.dart`, `lib/providers/challan_provider.dart`.
+
+12. **Export Prefix, Date Boundary, Controller Leaks & Row Shift**
+    - **Fix:** Removed duplicate `Rs. Rs.` / `Rs. ₹` in P&L PDF, Parties PDF, and WhatsApp share; normalized `ExportReportDialog` custom date ranges to `00:00:00..23:59:59`; moved `TextEditingController` out of `build()` in `ChallanListView` and `PartyLedgerDetailView`; kept constant `1.8px` border in `SelectableTableRowBox`.
+    - **Files:** `lib/services/export_service.dart`, `lib/services/whatsapp_share_service.dart`, `lib/widgets/export_report_dialog.dart`, `lib/views/challan_list_view.dart`, `lib/views/party_ledger_detail_view.dart`, `lib/widgets/selectable_table_row.dart`.
 
 ---
 

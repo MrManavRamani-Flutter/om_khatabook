@@ -224,7 +224,9 @@ class ChallanEntry {
     this.deletedBy,
   }) : paidAmount = (paidAmount != null)
             ? paidAmount
-            : (isCashPaid ? finalAmount : 0.0);
+            : (paymentOption == PaymentOption.cash
+                ? (isCashPaid ? finalAmount : 0.0)
+                : (chequeDetails?.status == ChequeStatus.cleared ? finalAmount : 0.0));
 
   /// Calculated remaining balance due for this challan
   double get remainingAmount =>
@@ -234,12 +236,12 @@ class ChallanEntry {
   bool get isPartiallyPaid =>
       paymentOption == PaymentOption.cash &&
       paidAmount > 0 &&
-      paidAmount < finalAmount;
+      remainingAmount > 0.001;
 
   /// True if transaction is 100% settled/cleared
   bool get isFullyPaid {
     if (paymentOption == PaymentOption.cash) {
-      return isCashPaid && remainingAmount <= 0.001;
+      return (isCashPaid || paidAmount > 0) && remainingAmount <= 0.001;
     }
     return chequeDetails?.status == ChequeStatus.cleared;
   }

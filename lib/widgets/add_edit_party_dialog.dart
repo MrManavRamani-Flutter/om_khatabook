@@ -189,8 +189,7 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
   @override
   Widget build(BuildContext context) {
     final isEdit = widget.partyToEdit != null;
-    final provider = context.watch<ChallanProvider>();
-    final casingStyle = provider.textCasingStyle;
+    final casingStyle = context.select<ChallanProvider, TextCasingStyle>((p) => p.textCasingStyle);
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 600;
 
