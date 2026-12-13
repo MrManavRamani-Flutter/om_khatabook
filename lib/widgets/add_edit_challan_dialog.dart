@@ -48,6 +48,8 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
 
   TextEditingController? _partyTextEditingController;
   TextEditingController? _gstBillTextController;
+  FocusNode? _partyAutocompleteFocusNode;
+  FocusNode? _gstAutocompleteFocusNode;
   String? _selectedGstPrefix;
   bool _hasGst = false;
   Party? _selectedParty;
@@ -284,6 +286,10 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   }
 
   void _handleEnterKey() {
+    if ((_partyAutocompleteFocusNode?.hasFocus == true && _selectedParty == null) ||
+        _gstAutocompleteFocusNode?.hasFocus == true) {
+      return;
+    }
     if (_saveButtonFocusNode.hasFocus) {
       _saveEntry();
     } else {
@@ -938,6 +944,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                 },
                                 fieldViewBuilder: (context, controller, focusNode, onEditingComplete) {
                                   _partyTextEditingController = controller;
+                                  _partyAutocompleteFocusNode = focusNode;
                                   final isLocked = _selectedParty != null;
 
                                   // If locked, ensure controller always holds the formatted selected party name
@@ -947,18 +954,18 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                       controller.text = formatted;
                                       _partySearchController.text = formatted;
                                     }
-                                  } else {
-                                    controller.addListener(() {
-                                      if (_selectedParty == null) {
-                                        _partySearchController.text = controller.text;
-                                      }
-                                    });
                                   }
 
                                   return TextFormField(
                                     controller: controller,
                                     focusNode: focusNode,
                                     readOnly: isLocked,
+                                    textInputAction: TextInputAction.next,
+                                    onChanged: (val) {
+                                      if (_selectedParty == null) {
+                                        _partySearchController.text = val;
+                                      }
+                                    },
                                     inputFormatters: [DynamicCaseTextInputFormatter(casingStyle)],
                                     textCapitalization: casingStyle == TextCasingStyle.uppercase
                                         ? TextCapitalization.characters
@@ -1403,15 +1410,57 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                       onSelected: (String sel) {
                                         _selectPrefix(sel);
                                       },
+                                      optionsViewBuilder: (context, onSelected, options) {
+                                        return Align(
+                                          alignment: Alignment.topLeft,
+                                          child: Material(
+                                            elevation: 6,
+                                            borderRadius: BorderRadius.circular(10),
+                                            color: Theme.of(context).cardColor,
+                                            child: ConstrainedBox(
+                                              constraints: const BoxConstraints(maxHeight: 200, maxWidth: 260),
+                                              child: ListView.builder(
+                                                padding: const EdgeInsets.symmetric(vertical: 4),
+                                                shrinkWrap: true,
+                                                itemCount: options.length,
+                                                itemBuilder: (context, index) {
+                                                  final opt = options.elementAt(index);
+                                                  final isHighlighted =
+                                                      AutocompleteHighlightedOption.of(context) == index;
+                                                  return Container(
+                                                    margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                                    decoration: BoxDecoration(
+                                                      color: isHighlighted
+                                                          ? AppColors.primary.withValues(alpha: 0.14)
+                                                          : Colors.transparent,
+                                                      borderRadius: BorderRadius.circular(8),
+                                                      border: isHighlighted
+                                                          ? Border.all(color: AppColors.primary, width: 1.2)
+                                                          : null,
+                                                    ),
+                                                    child: ListTile(
+                                                      dense: true,
+                                                      title: Text(
+                                                        opt,
+                                                        style: TextStyle(
+                                                          fontWeight: FontWeight.bold,
+                                                          fontSize: 13,
+                                                          color: isHighlighted ? AppColors.primary : null,
+                                                        ),
+                                                      ),
+                                                      onTap: () => onSelected(opt),
+                                                    ),
+                                                  );
+                                                },
+                                              ),
+                                            ),
+                                          ),
+                                        );
+                                      },
                                       fieldViewBuilder:
                                           (context, controller, focusNode, onEditingComplete) {
                                         _gstBillTextController = controller;
-                                        controller.addListener(() {
-                                          if (_gstBillNoController.text != controller.text) {
-                                            _gstBillNoController.text = controller.text;
-                                            setState(() {});
-                                          }
-                                        });
+                                        _gstAutocompleteFocusNode = focusNode;
                                         if (_gstBillNoController.text.isNotEmpty &&
                                             controller.text.isEmpty) {
                                           controller.text = _gstBillNoController.text;
@@ -1419,6 +1468,14 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                                         return TextFormField(
                                           controller: controller,
                                           focusNode: focusNode,
+                                          textInputAction: TextInputAction.next,
+                                          onFieldSubmitted: (_) => onEditingComplete(),
+                                          onChanged: (val) {
+                                            if (_gstBillNoController.text != val) {
+                                              _gstBillNoController.text = val;
+                                              setState(() {});
+                                            }
+                                          },
                                           inputFormatters: const [
                                             DynamicCaseTextInputFormatter(TextCasingStyle.uppercase),
                                           ],

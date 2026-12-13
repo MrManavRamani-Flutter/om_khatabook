@@ -113,38 +113,43 @@ class _AddEditLedgerItemDialogState extends State<AddEditLedgerItemDialog> {
     final accentColor = isExpense ? const Color(0xFFE11D48) : const Color(0xFF059669);
     final categorySuggestions = isExpense ? _expenseCategorySuggestions : _incomeCategorySuggestions;
 
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: accentColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(
-              isExpense ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-              color: accentColor,
-              size: 20,
-            ),
+    return Dialog.fullscreen(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.of(context).pop(false),
           ),
-          const SizedBox(width: 10),
-          Text(
-            isEdit ? 'Edit Ledger Item' : 'Add New Ledger Item',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          title: Row(
+            children: [
+              Icon(
+                isExpense ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+                color: accentColor,
+                size: 20,
+              ),
+              const SizedBox(width: 10),
+              Text(
+                isEdit ? 'Edit Ledger Item' : 'Add New Ledger Item',
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+              ),
+            ],
           ),
-        ],
-      ),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+        ),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                 // TYPE TOGGLE (EXPENSE / INCOME)
                 SegmentedButton<EntryType>(
                   segments: const [
@@ -253,27 +258,37 @@ class _AddEditLedgerItemDialogState extends State<AddEditLedgerItemDialog> {
                     );
                   }).toList(),
                 ),
+                const SizedBox(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(false),
+                      child: const Text('Cancel'),
+                    ),
+                    const SizedBox(width: 10),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                      ),
+                      onPressed: _save,
+                      icon: const Icon(Icons.save, size: 18),
+                      label: Text(isEdit ? 'Save Changes' : 'Add Item'),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          ),
-          onPressed: _save,
-          child: Text(isEdit ? 'Save Changes' : 'Add Item'),
-        ),
-      ],
+    ),
+    ),
+    ),
+    ),
     );
   }
 }

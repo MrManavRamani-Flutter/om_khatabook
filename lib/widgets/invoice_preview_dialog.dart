@@ -111,18 +111,10 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 720;
 
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: isMobile ? 10 : 24,
-        vertical: isMobile ? 10 : 20,
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: 960,
-          maxHeight: 820,
-        ),
-        child: Column(
+    return Dialog.fullscreen(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      child: Scaffold(
+        body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // TOP MODAL TOOLBAR

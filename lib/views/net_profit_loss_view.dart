@@ -402,37 +402,42 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
               ? provider.expenseCategoryItems
               : provider.incomeCategoryItems;
 
-          return AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(
-                    isExpense ? Icons.arrow_upward : Icons.arrow_downward,
-                    color: accentColor,
-                    size: 20,
-                  ),
+          return Dialog.fullscreen(
+            backgroundColor: Theme.of(ctx).scaffoldBackgroundColor,
+            child: Scaffold(
+              appBar: AppBar(
+                leading: IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: () => Navigator.of(ctx).pop(),
                 ),
-                const SizedBox(width: 10),
-                Text(
-                  isEdit
-                      ? (isExpense ? 'Edit Expense' : 'Edit Income')
-                      : (isExpense ? 'Add New Expense' : 'Add New Income'),
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                title: Row(
+                  children: [
+                    Icon(
+                      isExpense ? Icons.arrow_upward : Icons.arrow_downward,
+                      color: accentColor,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      isEdit
+                          ? (isExpense ? 'Edit Expense' : 'Edit Income')
+                          : (isExpense ? 'Add New Expense' : 'Add New Income'),
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            content: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              ),
+              body: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 960),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // LOCKED PREDEFINED ITEM SELECTOR (NO FREE TEXT TYPING)
                     if (particularController.text.trim().isEmpty)
@@ -641,25 +646,25 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
                         fillColor: isDark ? Colors.white.withValues(alpha: 0.03) : Colors.grey.shade50,
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: accentColor,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                ),
-                icon: const Icon(Icons.check, size: 18),
-                label: Text(isEdit ? 'Save Changes' : (isExpense ? 'Save Expense' : 'Save Income')),
-                onPressed: () async {
+                    const SizedBox(height: 20),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          child: const Text('Cancel'),
+                        ),
+                        const SizedBox(width: 10),
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: accentColor,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                          icon: const Icon(Icons.check, size: 18),
+                          label: Text(isEdit ? 'Save Changes' : (isExpense ? 'Save Expense' : 'Save Income')),
+                          onPressed: () async {
                   final part = particularController.text.trim();
                   final amt = double.tryParse(amountController.text.trim()) ?? 0.0;
 
@@ -728,7 +733,16 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
                   if (ctx.mounted) Navigator.of(ctx).pop();
                 },
               ),
-            ],
+                      ],
+                    ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           );
         },
       ),

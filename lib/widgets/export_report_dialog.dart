@@ -288,46 +288,37 @@ class _ExportReportDialogState extends State<ExportReportDialog> {
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 600;
 
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: 720,
-          maxHeight: MediaQuery.of(context).size.height * 0.92,
-        ),
-        child: Padding(
-          padding: EdgeInsets.all(isMobile ? 14 : 24),
-          child: Column(
+    return Dialog.fullscreen(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          title: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // HEADER
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Generate PDF & Excel Reports',
-                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                      ),
-                      SizedBox(height: 2),
-                      Text(
-                        'Customized party-wise, monthly, or all-time report generator',
-                        style: TextStyle(fontSize: 12, color: Colors.grey),
-                      ),
-                    ],
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
+              Text(
+                'Generate PDF & Excel Reports',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
-              const Divider(height: 20),
-
-              // SCROLLABLE CONFIGURATION
+              Text(
+                'Customized party-wise, monthly, or all-time report generator',
+                style: TextStyle(fontSize: 11.5, color: Colors.grey),
+              ),
+            ],
+          ),
+        ),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 980),
+            child: Padding(
+              padding: EdgeInsets.all(isMobile ? 14 : 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // SCROLLABLE CONFIGURATION
               Expanded(
                 child: SingleChildScrollView(
                   child: Column(
@@ -709,6 +700,8 @@ class _ExportReportDialogState extends State<ExportReportDialog> {
           ),
         ),
       ),
+    ),
+    ),
     );
   }
 }
