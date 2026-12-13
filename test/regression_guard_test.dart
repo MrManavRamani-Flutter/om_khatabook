@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:om_khatabook/models/cash_book_entry.dart';
 import 'package:om_khatabook/models/challan_entry.dart';
+import 'package:om_khatabook/providers/challan_provider.dart';
 import 'package:om_khatabook/services/export_service.dart';
 import 'package:om_khatabook/services/storage_service.dart';
 import 'package:om_khatabook/utils/formatters.dart';
@@ -245,6 +247,62 @@ void main() {
       final challans = await storage.loadChallans();
       expect(challans.length, 1);
       expect(challans.first.challanNo, '99');
+    });
+
+    test('Cash Book (Rojmel) dynamically calculates Green In - Red Out balance, alert limit, and 2-column PDF', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+
+      await provider.addCashBookEntry(CashBookEntry(
+        id: 'cb_1',
+        type: CashBookType.cashIn,
+        date: DateTime(2026, 7, 14),
+        description: 'Het',
+        amount: 5000,
+        createdAt: DateTime(2026, 7, 14),
+      ));
+      await provider.addCashBookEntry(CashBookEntry(
+        id: 'cb_2',
+        type: CashBookType.cashOut,
+        date: DateTime(2026, 7, 15),
+        description: 'TEA',
+        amount: 3000,
+        createdAt: DateTime(2026, 7, 15),
+      ));
+      await provider.addCashBookEntry(CashBookEntry(
+        id: 'cb_3',
+        type: CashBookType.cashOut,
+        date: DateTime(2026, 7, 16),
+        description: 'Namkin',
+        amount: 1500,
+        createdAt: DateTime(2026, 7, 16),
+      ));
+
+      expect(provider.cashBookTotalIn, 5000.0);
+      expect(provider.cashBookTotalOut, 4500.0);
+      expect(provider.cashBookBalance, 500.0);
+      expect(provider.isCashBookLowBalance, isFalse);
+
+      await provider.setCashBookAlertLimit(600);
+      expect(provider.isCashBookLowBalance, isTrue);
+
+      final pdfBytes = await ExportService.generateCashBookPdfData(
+        inEntries: provider.cashBookInEntries,
+        outEntries: provider.cashBookOutEntries,
+        totalIn: provider.cashBookTotalIn,
+        totalOut: provider.cashBookTotalOut,
+        balance: provider.cashBookBalance,
+        alertLimit: provider.cashBookAlertLimit,
+        isLowBalance: provider.isCashBookLowBalance,
+      );
+      expect(pdfBytes.isNotEmpty, isTrue);
+
+      await provider.deleteCashBookEntry('cb_3');
+      expect(provider.cashBookBalance, 2000.0);
+      expect(provider.isCashBookLowBalance, isFalse);
     });
   });
 }

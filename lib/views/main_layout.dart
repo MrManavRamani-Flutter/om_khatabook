@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/challan_provider.dart';
 import '../theme/app_theme.dart';
+import '../utils/formatters.dart';
 import '../widgets/add_edit_challan_dialog.dart';
 import '../widgets/branding_dialogs.dart';
+import 'cash_book_view.dart';
 import 'challan_list_view.dart';
 import 'ledger_categories_view.dart';
 import 'net_profit_loss_view.dart';
@@ -115,6 +117,9 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
           key: ValueKey('settings_category_$_settingsCategoryIndex'),
           initialCategoryIndex: _settingsCategoryIndex,
         );
+        break;
+      case 7:
+        contentBody = const CashBookView();
         break;
       default:
         contentBody = const ChallanListView();
@@ -251,6 +256,8 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
         const SingleActivator(LogicalKeyboardKey.digit6, control: true): () => switchTab(5),
         const SingleActivator(LogicalKeyboardKey.digit7, meta: true): () => switchTab(6),
         const SingleActivator(LogicalKeyboardKey.digit7, control: true): () => switchTab(6),
+        const SingleActivator(LogicalKeyboardKey.digit8, meta: true): () => switchTab(7),
+        const SingleActivator(LogicalKeyboardKey.digit8, control: true): () => switchTab(7),
         const SingleActivator(LogicalKeyboardKey.f1): () => _showShortcutsDialog(context),
         const SingleActivator(LogicalKeyboardKey.slash, meta: true): () => _showShortcutsDialog(context),
         const SingleActivator(LogicalKeyboardKey.slash, control: true): () => _showShortcutsDialog(context),
@@ -515,6 +522,20 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                   isDrawer: isDrawer,
                 ),
               ],
+              _buildNavItem(
+                index: 7,
+                icon: Icons.account_balance_wallet_outlined,
+                activeIcon: Icons.account_balance_wallet,
+                label: 'Cash Book (Rojmel)',
+                badge: provider.isCashBookLowBalance
+                    ? 'Low Alert'
+                    : (provider.cashBookEntries.isNotEmpty
+                        ? Formatters.currency(provider.cashBookBalance)
+                        : null),
+                isWarningBadge: provider.isCashBookLowBalance,
+                isCollapsed: isCollapsed,
+                isDrawer: isDrawer,
+              ),
               _buildNavItem(
                 index: 5,
                 icon: Icons.delete_outline,

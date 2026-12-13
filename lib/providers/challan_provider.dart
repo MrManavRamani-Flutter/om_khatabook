@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../models/audit_log_entry.dart';
+import '../models/cash_book_entry.dart';
 import '../models/challan_entry.dart';
 import '../models/income_expense_entry.dart';
 import '../models/ledger_category_item.dart';
@@ -194,6 +195,8 @@ class ChallanProvider extends ChangeNotifier {
   List<AuditLogEntry> _auditLogs = [];
   List<IncomeExpenseEntry> _incomeExpenseEntries = [];
   List<LedgerCategoryItem> _ledgerCategoryItems = [];
+  List<CashBookEntry> _cashBookEntries = [];
+  double _cashBookAlertLimit = 0.0;
 
   ChallanProvider(this._storage);
 
@@ -444,6 +447,9 @@ class ChallanProvider extends ChangeNotifier {
     _auditLogs = await _storage.loadAuditLogs();
     _incomeExpenseEntries = await _storage.loadIncomeExpenseEntries();
     _ledgerCategoryItems = await _storage.loadLedgerCategoryItems();
+    _cashBookEntries = await _storage.loadCashBookEntries();
+    _cashBookEntries.sort((a, b) => b.date.compareTo(a.date));
+    _cashBookAlertLimit = _storage.cashBookAlertLimit;
 
     if (!_storage.isCleanDataMigrated) {
       await _cleanAndSeedRealParties();
@@ -910,6 +916,90 @@ class ChallanProvider extends ChangeNotifier {
 
   List<LedgerCategoryItem> get incomeCategoryItems =>
       _ledgerCategoryItems.where((i) => i.isIncome).toList();
+
+  // --- CASH BOOK (ROJMEL / GREEN-RED LEDGER) ---
+  List<CashBookEntry> get cashBookEntries => List.unmodifiable(_cashBookEntries);
+  List<CashBookEntry> get cashBookInEntries =>
+      _cashBookEntries.where((e) => e.isCashIn).toList();
+  List<CashBookEntry> get cashBookOutEntries =>
+      _cashBookEntries.where((e) => e.isCashOut).toList();
+  double get cashBookTotalIn =>
+      _cashBookEntries.where((e) => e.isCashIn).fold(0.0, (s, e) => s + e.amount);
+  double get cashBookTotalOut =>
+      _cashBookEntries.where((e) => e.isCashOut).fold(0.0, (s, e) => s + e.amount);
+  double get cashBookBalance => cashBookTotalIn - cashBookTotalOut;
+  double get cashBookAlertLimit => _cashBookAlertLimit;
+  bool get isCashBookLowBalance =>
+      (_cashBookAlertLimit > 0 && cashBookBalance <= _cashBookAlertLimit) ||
+      cashBookBalance < 0;
+
+  Future<void> addCashBookEntry(CashBookEntry entry) async {
+    _cashBookEntries.insert(0, entry);
+    _cashBookEntries.sort((a, b) => b.date.compareTo(a.date));
+    await _storage.saveCashBookEntries(_cashBookEntries);
+    await logAction(
+      action: AuditAction.create,
+      entityType: AuditEntityType.challan,
+      entityId: entry.id,
+      entityTitle: 'CASH BOOK (${entry.isCashIn ? "IN" : "OUT"}): ${entry.description}',
+      performedBy: 'OM MAVTAR',
+      userRole: 'MASTER',
+      description: 'Added Cash Book ${entry.isCashIn ? "Cash In (Green)" : "Cash Out (Red)"}: ${entry.description} (${Formatters.currency(entry.amount)})',
+    );
+    notifyListeners();
+  }
+
+  Future<void> updateCashBookEntry(CashBookEntry updated) async {
+    final idx = _cashBookEntries.indexWhere((e) => e.id == updated.id);
+    if (idx != -1) {
+      _cashBookEntries[idx] = updated;
+      _cashBookEntries.sort((a, b) => b.date.compareTo(a.date));
+      await _storage.saveCashBookEntries(_cashBookEntries);
+      await logAction(
+        action: AuditAction.update,
+        entityType: AuditEntityType.challan,
+        entityId: updated.id,
+        entityTitle: 'CASH BOOK (${updated.isCashIn ? "IN" : "OUT"}): ${updated.description}',
+        performedBy: 'OM MAVTAR',
+        userRole: 'MASTER',
+        description: 'Updated Cash Book entry: ${updated.description} (${Formatters.currency(updated.amount)})',
+      );
+      notifyListeners();
+    }
+  }
+
+  Future<void> deleteCashBookEntry(String id) async {
+    final idx = _cashBookEntries.indexWhere((e) => e.id == id);
+    if (idx != -1) {
+      final removed = _cashBookEntries.removeAt(idx);
+      await _storage.saveCashBookEntries(_cashBookEntries);
+      await logAction(
+        action: AuditAction.permanentDelete,
+        entityType: AuditEntityType.challan,
+        entityId: removed.id,
+        entityTitle: 'CASH BOOK (${removed.isCashIn ? "IN" : "OUT"}): ${removed.description}',
+        performedBy: 'OM MAVTAR',
+        userRole: 'MASTER',
+        description: 'Deleted Cash Book entry: ${removed.description} (${Formatters.currency(removed.amount)})',
+      );
+      notifyListeners();
+    }
+  }
+
+  Future<void> setCashBookAlertLimit(double limit) async {
+    _cashBookAlertLimit = limit < 0 ? 0.0 : limit;
+    await _storage.setCashBookAlertLimit(_cashBookAlertLimit);
+    await logAction(
+      action: AuditAction.settingsChange,
+      entityType: AuditEntityType.settings,
+      entityId: 'cash_book_limit',
+      entityTitle: 'Cash Book Alert Limit',
+      performedBy: 'OM MAVTAR',
+      userRole: 'MASTER',
+      description: 'Updated Cash Book Low Balance Alert Limit to ${Formatters.currency(_cashBookAlertLimit)}',
+    );
+    notifyListeners();
+  }
 
   Future<void> addLedgerCategoryItem(LedgerCategoryItem item) async {
     _ledgerCategoryItems.insert(0, item);

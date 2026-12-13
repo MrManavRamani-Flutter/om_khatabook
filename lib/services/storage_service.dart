@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../models/app_user.dart';
 import '../models/audit_log_entry.dart';
+import '../models/cash_book_entry.dart';
 import '../models/challan_entry.dart';
 import '../models/income_expense_entry.dart';
 import '../models/ledger_category_item.dart';
@@ -44,6 +45,8 @@ class StorageService {
   static const String _keyCustomRoles = 'om_custom_roles_v2';
   static const String _keyIncomeExpenseEntries = 'om_income_expense_entries_v1';
   static const String _keyLedgerCategoryItems = 'om_ledger_category_items_v1';
+  static const String _keyCashBookEntries = 'om_cash_book_entries_v1';
+  static const String _keyCashBookAlertLimit = 'om_cash_book_alert_limit_v1';
   static const String _keyUiScale = 'om_ui_scale_v1';
 
   late SharedPreferences _prefs;
@@ -667,6 +670,24 @@ class StorageService {
     await _prefs.setString(_keyIncomeExpenseEntries, jsonEncode(list));
   }
 
+  // --- CASH BOOK (ROJMEL / GREEN-RED LEDGER) ---
+  Future<List<CashBookEntry>> loadCashBookEntries() async {
+    return _safeDecodeList(
+      _prefs.getString(_keyCashBookEntries),
+      CashBookEntry.fromJson,
+      'cash book entries',
+    );
+  }
+
+  Future<void> saveCashBookEntries(List<CashBookEntry> entries) async {
+    final list = entries.map((e) => e.toJson()).toList();
+    await _prefs.setString(_keyCashBookEntries, jsonEncode(list));
+  }
+
+  double get cashBookAlertLimit => _prefs.getDouble(_keyCashBookAlertLimit) ?? 0.0;
+  Future<void> setCashBookAlertLimit(double limit) =>
+      _prefs.setDouble(_keyCashBookAlertLimit, limit);
+
   // --- LEDGER CATEGORY ITEMS (EXPENSE & INCOME PRESETS) ---
   Future<List<LedgerCategoryItem>> loadLedgerCategoryItems() async {
     final str = _prefs.getString(_keyLedgerCategoryItems);
@@ -701,6 +722,7 @@ class StorageService {
     final customRolesStr = _prefs.getString(_keyCustomRoles) ?? '[]';
     final entriesStr = _prefs.getString(_keyIncomeExpenseEntries) ?? '[]';
     final categoryItemsStr = _prefs.getString(_keyLedgerCategoryItems) ?? '[]';
+    final cashBookStr = _prefs.getString(_keyCashBookEntries) ?? '[]';
 
     dynamic safeDecode(String? raw, dynamic fallback) {
       if (raw == null || raw.isEmpty) return fallback;
@@ -724,6 +746,8 @@ class StorageService {
       'customRoles': safeDecode(customRolesStr, []),
       'incomeExpenseEntries': safeDecode(entriesStr, []),
       'ledgerCategoryItems': safeDecode(categoryItemsStr, []),
+      'cashBookEntries': safeDecode(cashBookStr, []),
+      'cashBookAlertLimit': cashBookAlertLimit,
       'branding': {
         'companyName': companyName,
         'companyTagline': companyTagline,
@@ -912,6 +936,12 @@ class StorageService {
         if (existing == null || existing.isEmpty || existing == '[]') {
           await saveLedgerCategoryItems(LedgerCategoryItem.defaultItems());
         }
+      }
+      if (data.containsKey('cashBookEntries')) {
+        await _prefs.setString(_keyCashBookEntries, jsonEncode(data['cashBookEntries']));
+      }
+      if (data['cashBookAlertLimit'] is num) {
+        await setCashBookAlertLimit((data['cashBookAlertLimit'] as num).toDouble());
       }
 
       if (data.containsKey('branding') && data['branding'] is Map) {
