@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../constants/app_strings.dart';
 import '../models/income_expense_entry.dart';
 import '../models/ledger_category_item.dart';
 import '../providers/challan_provider.dart';
 import '../services/export_service.dart';
-import '../theme/app_theme.dart';
+import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
 import '../widgets/add_edit_ledger_item_dialog.dart';
+import '../widgets/common/app_ui.dart';
 
 class LedgerCategoriesView extends StatefulWidget {
   const LedgerCategoriesView({super.key});
@@ -16,8 +18,15 @@ class LedgerCategoriesView extends StatefulWidget {
 }
 
 class _LedgerCategoriesViewState extends State<LedgerCategoriesView> {
+  final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   EntryType _selectedTab = EntryType.expense;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   void _openAddItem(BuildContext context, EntryType type) {
     showDialog(
@@ -64,19 +73,18 @@ class _LedgerCategoriesViewState extends State<LedgerCategoriesView> {
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         title: const Text('Delete Category Item?'),
-        content: Text('Are you sure you want to remove "${item.name}" from presets? Existing ledger records will not be affected.'),
+        content: Text(
+          'Are you sure you want to remove "${item.name}" from presets? Existing ledger records will not be affected.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: const Text(AppStrings.cancel),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFE11D48),
-              foregroundColor: Colors.white,
-            ),
+          AppDangerButton(
+            label: AppStrings.delete,
+            filled: true,
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete'),
           ),
         ],
       ),
@@ -99,19 +107,18 @@ class _LedgerCategoriesViewState extends State<LedgerCategoriesView> {
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         title: const Text('Reset to Default Presets?'),
-        content: const Text('This will reset your ledger category items to the initial business defaults.'),
+        content: const Text(
+          'This will reset your ledger category items to the initial business defaults.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: const Text(AppStrings.cancel),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-            ),
+          AppPrimaryButton(
+            label: 'Reset Defaults',
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Reset Defaults'),
           ),
         ],
       ),
@@ -134,13 +141,14 @@ class _LedgerCategoriesViewState extends State<LedgerCategoriesView> {
 
     final expenseItems = provider.expenseCategoryItems;
     final incomeItems = provider.incomeCategoryItems;
-
-    final currentItems = _selectedTab == EntryType.expense ? expenseItems : incomeItems;
+    final currentItems =
+        _selectedTab == EntryType.expense ? expenseItems : incomeItems;
 
     final filtered = currentItems.where((item) {
       if (_searchQuery.isEmpty) return true;
       final q = _searchQuery.toLowerCase();
-      return item.name.toLowerCase().contains(q) || item.category.toLowerCase().contains(q);
+      return item.name.toLowerCase().contains(q) ||
+          item.category.toLowerCase().contains(q);
     }).toList();
 
     return Scaffold(
@@ -149,18 +157,13 @@ class _LedgerCategoriesViewState extends State<LedgerCategoriesView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // TOP HEADER
-            _buildHeader(context, provider, isMobile, expenseItems.length, incomeItems.length),
+            _buildHeader(context, isMobile, expenseItems.length, incomeItems.length),
             const SizedBox(height: 16),
-
-            // SEARCH & TAB TOOLBAR
-            _buildToolbar(context, isDark, isMobile, expenseItems.length, incomeItems.length),
+            _buildToolbar(context, isMobile, expenseItems.length, incomeItems.length),
             const SizedBox(height: 16),
-
-            // ITEMS LIST / GRID
             Expanded(
               child: filtered.isEmpty
-                  ? _buildEmptyState(context, isDark)
+                  ? _buildEmptyState(context)
                   : _buildItemsList(context, filtered, isDark, isMobile),
             ),
           ],
@@ -171,7 +174,6 @@ class _LedgerCategoriesViewState extends State<LedgerCategoriesView> {
 
   Widget _buildHeader(
     BuildContext context,
-    ChallanProvider provider,
     bool isMobile,
     int totalExpenses,
     int totalIncomes,
@@ -193,35 +195,25 @@ class _LedgerCategoriesViewState extends State<LedgerCategoriesView> {
             children: [
               Row(
                 children: [
-                  const Text(
-                    'Expense & Income Categories',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  const Flexible(
+                    child: Text(
+                      AppStrings.categoriesTitle,
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      '${totalExpenses + totalIncomes} Presets',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
-                      ),
-                    ),
+                  AppStatusBadge(
+                    label: '${totalExpenses + totalIncomes} Presets',
+                    color: AppColors.primary,
+                    backgroundColor: AppColors.primary.withValues(alpha: 0.12),
                   ),
                 ],
               ),
               const SizedBox(height: 2),
               Text(
-                'Pre-configured items for 1-click Expense and Income ledger entries',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.75),
-                ),
+                AppStrings.categoriesPresetsSubtitle,
+                style: TextStyle(fontSize: 12, color: AppColors.mutedBodyText(context)),
               ),
             ],
           ),
@@ -229,30 +221,22 @@ class _LedgerCategoriesViewState extends State<LedgerCategoriesView> {
         IconButton(
           onPressed: () => _shareCategoriesPdf(context),
           icon: Icon(Icons.picture_as_pdf, color: AppColors.primary, size: 20),
-          tooltip: 'Share PDF',
+          tooltip: AppStrings.sharePdf,
         ),
         if (!isMobile) ...[
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFE11D48),
-              side: const BorderSide(color: Color(0xFFE11D48)),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            icon: const Icon(Icons.add, size: 18),
-            label: const Text('Add Expense Item', style: TextStyle(fontWeight: FontWeight.bold)),
+          AppSecondaryButton(
+            icon: Icons.add,
+            label: AppStrings.addExpenseItem,
+            iconColor: AppColors.warningAccent,
+            foregroundColor: AppColors.warningAccent,
+            borderColor: AppColors.warningAccent,
             onPressed: () => _openAddItem(context, EntryType.expense),
           ),
           const SizedBox(width: 10),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF059669),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            icon: const Icon(Icons.add, size: 18),
-            label: const Text('Add Income Item', style: TextStyle(fontWeight: FontWeight.bold)),
+          AppPrimaryButton(
+            icon: Icons.add,
+            label: AppStrings.addIncomeItem,
+            backgroundColor: AppColors.cashInGreen,
             onPressed: () => _openAddItem(context, EntryType.income),
           ),
           const SizedBox(width: 6),
@@ -260,9 +244,7 @@ class _LedgerCategoriesViewState extends State<LedgerCategoriesView> {
             icon: const Icon(Icons.more_vert),
             tooltip: 'More options',
             onSelected: (val) {
-              if (val == 'reset') {
-                _confirmResetDefaults(context);
-              }
+              if (val == 'reset') _confirmResetDefaults(context);
             },
             itemBuilder: (_) => const [
               PopupMenuItem(
@@ -271,7 +253,7 @@ class _LedgerCategoriesViewState extends State<LedgerCategoriesView> {
                   children: [
                     Icon(Icons.restart_alt, size: 18),
                     SizedBox(width: 8),
-                    Text('Restore Default Presets'),
+                    Text(AppStrings.restoreDefaultPresets),
                   ],
                 ),
               ),
@@ -284,7 +266,6 @@ class _LedgerCategoriesViewState extends State<LedgerCategoriesView> {
 
   Widget _buildToolbar(
     BuildContext context,
-    bool isDark,
     bool isMobile,
     int totalExpenses,
     int totalIncomes,
@@ -295,29 +276,25 @@ class _LedgerCategoriesViewState extends State<LedgerCategoriesView> {
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFFE11D48),
-                    side: const BorderSide(color: Color(0xFFE11D48)),
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Expense Item', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                child: AppSecondaryButton(
+                  icon: Icons.add,
+                  label: 'Expense Item',
+                  fontSize: 12,
+                  iconColor: AppColors.warningAccent,
+                  foregroundColor: AppColors.warningAccent,
+                  borderColor: AppColors.warningAccent,
+                  padding: const EdgeInsets.symmetric(vertical: 10),
                   onPressed: () => _openAddItem(context, EntryType.expense),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF059669),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Income Item', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                child: AppPrimaryButton(
+                  icon: Icons.add,
+                  label: 'Income Item',
+                  fontSize: 12,
+                  backgroundColor: AppColors.cashInGreen,
+                  padding: const EdgeInsets.symmetric(vertical: 10),
                   onPressed: () => _openAddItem(context, EntryType.income),
                 ),
               ),
@@ -327,40 +304,38 @@ class _LedgerCategoriesViewState extends State<LedgerCategoriesView> {
         ],
         Row(
           children: [
-            // SEARCH FIELD
             Expanded(
-              child: TextField(
+              child: AppSearchField(
+                controller: _searchController,
+                hintText: AppStrings.searchCategoriesHint,
+                currentQuery: _searchQuery,
                 onChanged: (val) => setState(() => _searchQuery = val),
-                decoration: InputDecoration(
-                  hintText: 'Search items by title or category group...',
-                  prefixIcon: const Icon(Icons.search, size: 20),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear, size: 18),
-                          onPressed: () => setState(() => _searchQuery = ''),
-                        )
-                      : null,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                  filled: true,
-                  fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                ),
+                onClear: () {
+                  _searchController.clear();
+                  setState(() => _searchQuery = '');
+                },
               ),
             ),
             const SizedBox(width: 12),
-
-            // TABS (EXPENSES / INCOME)
             SegmentedButton<EntryType>(
               segments: [
                 ButtonSegment(
                   value: EntryType.expense,
                   label: Text('Expenses ($totalExpenses)'),
-                  icon: const Icon(Icons.arrow_upward_rounded, size: 16, color: Color(0xFFE11D48)),
+                  icon: const Icon(
+                    Icons.arrow_upward_rounded,
+                    size: 16,
+                    color: AppColors.warningAccent,
+                  ),
                 ),
                 ButtonSegment(
                   value: EntryType.income,
                   label: Text('Income ($totalIncomes)'),
-                  icon: const Icon(Icons.arrow_downward_rounded, size: 16, color: Color(0xFF059669)),
+                  icon: const Icon(
+                    Icons.arrow_downward_rounded,
+                    size: 16,
+                    color: AppColors.cashInGreen,
+                  ),
                 ),
               ],
               selected: {_selectedTab},
@@ -383,7 +358,7 @@ class _LedgerCategoriesViewState extends State<LedgerCategoriesView> {
     if (isMobile) {
       return ListView.separated(
         itemCount: items.length,
-        separatorBuilder: (ctx, _) => const SizedBox(height: 8),
+        separatorBuilder: (_, _) => const SizedBox(height: 8),
         itemBuilder: (ctx, idx) => _buildItemCard(ctx, items[idx], isDark),
       );
     }
@@ -408,137 +383,108 @@ class _LedgerCategoriesViewState extends State<LedgerCategoriesView> {
     );
   }
 
-  Widget _buildItemCard(BuildContext context, LedgerCategoryItem item, bool isDark) {
+  Widget _buildItemCard(
+    BuildContext context,
+    LedgerCategoryItem item,
+    bool isDark,
+  ) {
     final isExpense = item.isExpense;
-    final accentColor = isExpense ? const Color(0xFFE11D48) : const Color(0xFF059669);
+    final accentColor = isExpense ? AppColors.warningAccent : AppColors.cashInGreen;
 
-    return Card(
-      elevation: isDark ? 0 : 1,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.grey.shade200,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: accentColor.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                isExpense ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-                color: accentColor,
-                size: 20,
-              ),
+    return AppCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      onTap: () => _openEditItem(context, item),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: accentColor.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    item.name,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
+            child: Icon(
+              isExpense ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+              color: accentColor,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  item.name,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    AppStatusBadge(
+                      label: item.category,
+                      color: AppColors.mutedBodyText(context) ?? AppColors.slateText,
+                      backgroundColor: isDark
+                          ? AppColors.white.withValues(alpha: 0.06)
+                          : AppColors.lightGradientTop,
+                      borderColor: isDark
+                          ? AppColors.white.withValues(alpha: 0.1)
+                          : AppColors.lightBorder,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.grey.shade100,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.grey.shade300,
-                          ),
-                        ),
-                        child: Text(
-                          item.category,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Theme.of(context).textTheme.bodySmall?.color,
-                          ),
+                    if (item.defaultAmount > 0) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        '(${Formatters.currency(item.defaultAmount)})',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: accentColor,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
-                      if (item.defaultAmount > 0) ...[
-                        const SizedBox(width: 6),
-                        Text(
-                          '(${Formatters.currency(item.defaultAmount)})',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: accentColor,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
                     ],
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ),
-            IconButton(
-              icon: const Icon(Icons.edit_outlined, size: 18),
-              tooltip: 'Edit item',
-              onPressed: () => _openEditItem(context, item),
-            ),
-            IconButton(
-              icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFE11D48)),
-              tooltip: 'Delete item',
-              onPressed: () => _confirmDeleteItem(context, item),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyState(BuildContext context, bool isDark) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.category_outlined,
-            size: 48,
-            color: Colors.grey.withValues(alpha: 0.5),
           ),
-          const SizedBox(height: 12),
-          Text(
-            _searchQuery.isNotEmpty ? 'No items match "$_searchQuery"' : 'No items registered in this category',
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+          IconButton(
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            tooltip: 'Edit item',
+            onPressed: () => _openEditItem(context, item),
           ),
-          const SizedBox(height: 6),
-          Text(
-            _searchQuery.isNotEmpty
-                ? 'Try a different search term or add a new item.'
-                : 'Add preset items to speed up your daily ledger entries.',
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
+          IconButton(
+            icon: const Icon(
+              Icons.delete_outline,
+              size: 18,
+              color: AppColors.warningAccent,
             ),
-            icon: const Icon(Icons.add, size: 18),
-            label: Text('Add ${_selectedTab == EntryType.expense ? "Expense" : "Income"} Item'),
-            onPressed: () => _openAddItem(context, _selectedTab),
+            tooltip: 'Delete item',
+            onPressed: () => _confirmDeleteItem(context, item),
           ),
         ],
       ),
     );
   }
-}
 
+  Widget _buildEmptyState(BuildContext context) {
+    return Center(
+      child: AppEmptyState(
+        icon: Icons.category_outlined,
+        title: _searchQuery.isNotEmpty
+            ? 'No items match "$_searchQuery"'
+            : AppStrings.noCategoryItemsTitle,
+        subtitle: _searchQuery.isNotEmpty
+            ? 'Try a different search term or add a new item.'
+            : AppStrings.noCategoryItemsSubtitle,
+        action: AppPrimaryButton(
+          icon: Icons.add,
+          label:
+              'Add ${_selectedTab == EntryType.expense ? "Expense" : "Income"} Item',
+          onPressed: () => _openAddItem(context, _selectedTab),
+        ),
+      ),
+    );
+  }
+}

@@ -1,11 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../constants/app_strings.dart';
 import '../models/audit_log_entry.dart';
 import '../providers/auth_provider.dart';
 import '../providers/challan_provider.dart';
 import '../services/export_service.dart';
-import '../theme/app_theme.dart';
+import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
+import '../widgets/common/app_ui.dart';
+
+enum AuditLogPeriod {
+  last2Days(AppStrings.filterLast2Days),
+  today(AppStrings.filterToday),
+  last7Days(AppStrings.filterLast7Days),
+  all(AppStrings.filterAllLogs);
+
+  final String label;
+  const AuditLogPeriod(this.label);
+}
 
 class AuditLogView extends StatefulWidget {
   const AuditLogView({super.key});
@@ -15,15 +27,36 @@ class AuditLogView extends StatefulWidget {
 }
 
 class _AuditLogViewState extends State<AuditLogView> {
+  final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   AuditAction? _selectedAction;
   AuditEntityType? _selectedEntityType;
+  AuditLogPeriod _selectedPeriod = AuditLogPeriod.last2Days;
   bool _isExporting = false;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<AuditLogEntry> _filterByPeriod(List<AuditLogEntry> logs) {
+    if (_selectedPeriod == AuditLogPeriod.all) return logs;
+    final now = DateTime.now();
+    final startOfToday = DateTime(now.year, now.month, now.day);
+    final cutoff = switch (_selectedPeriod) {
+      AuditLogPeriod.today => startOfToday,
+      AuditLogPeriod.last2Days => startOfToday.subtract(const Duration(days: 1)),
+      AuditLogPeriod.last7Days => startOfToday.subtract(const Duration(days: 6)),
+      AuditLogPeriod.all => DateTime.fromMillisecondsSinceEpoch(0),
+    };
+    return logs.where((l) => !l.timestamp.isBefore(cutoff)).toList();
+  }
 
   Future<void> _exportToExcel(List<AuditLogEntry> logs) async {
     if (logs.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No audit log entries to export.')),
+        const SnackBar(content: Text(AppStrings.auditNoExportMsg)),
       );
       return;
     }
@@ -36,7 +69,7 @@ class _AuditLogViewState extends State<AuditLogView> {
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.check_circle, color: Colors.white, size: 20),
+                const Icon(Icons.check_circle, color: AppColors.white, size: 20),
                 const SizedBox(width: 10),
                 Expanded(child: Text('Audit log exported to:\n$path')),
               ],
@@ -68,33 +101,28 @@ class _AuditLogViewState extends State<AuditLogView> {
           children: [
             Icon(Icons.warning_amber_rounded, color: AppColors.warningText),
             SizedBox(width: 8),
-            Text('Clear All Audit Logs?'),
+            Text(AppStrings.auditClearDialogTitle),
           ],
         ),
-        content: const Text(
-          'Are you sure you want to permanently clear all audit trail records? This action cannot be undone.',
-        ),
+        content: const Text(AppStrings.auditClearDialogBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: const Text(AppStrings.cancel),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.warningText,
-              foregroundColor: Colors.white,
-            ),
+          AppDangerButton(
+            label: AppStrings.auditClearConfirmBtn,
+            filled: true,
             onPressed: () {
               Navigator.of(ctx).pop();
               provider.clearAuditLogs();
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('All audit logs cleared successfully.'),
+                  content: Text(AppStrings.auditClearedMsg),
                   backgroundColor: AppColors.warningText,
                 ),
               );
             },
-            child: const Text('Clear All Forever'),
           ),
         ],
       ),
@@ -124,12 +152,15 @@ class _AuditLogViewState extends State<AuditLogView> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildDetailItem('Timestamp', Formatters.dateTime(log.timestamp)),
-              _buildDetailItem('Entity Type', log.entityType.label),
-              _buildDetailItem('Entity / Title', log.entityTitle),
-              _buildDetailItem('Performed By', '${log.performedBy} [${log.userRole}]'),
+              AppInfoRow(label: 'Timestamp', value: Formatters.dateTime(log.timestamp)),
+              AppInfoRow(label: 'Entity Type', value: log.entityType.label),
+              AppInfoRow(label: 'Entity / Title', value: log.entityTitle),
+              AppInfoRow(label: 'Performed By', value: '${log.performedBy} [${log.userRole}]'),
               const Divider(height: 20),
-              const Text('Description:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
+              const Text(
+                'Description:',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.grey),
+              ),
               const SizedBox(height: 4),
               Text(log.description, style: const TextStyle(fontSize: 13.5, height: 1.4)),
             ],
@@ -138,31 +169,7 @@ class _AuditLogViewState extends State<AuditLogView> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDetailItem(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 120,
-            child: Text(
-              '$label:',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-            ),
+            child: const Text(AppStrings.close),
           ),
         ],
       ),
@@ -173,12 +180,12 @@ class _AuditLogViewState extends State<AuditLogView> {
   Widget build(BuildContext context) {
     final provider = context.watch<ChallanProvider>();
     final auth = context.watch<AuthProvider>();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isMobile = MediaQuery.of(context).size.width < 768;
 
     final allLogs = provider.auditLogs;
+    final periodLogs = _filterByPeriod(allLogs);
 
-    // Filter logs
-    final filteredLogs = allLogs.where((l) {
+    final filteredLogs = periodLogs.where((l) {
       if (_selectedAction != null && l.action != _selectedAction) return false;
       if (_selectedEntityType != null && l.entityType != _selectedEntityType) return false;
       if (_searchQuery.isNotEmpty) {
@@ -191,41 +198,26 @@ class _AuditLogViewState extends State<AuditLogView> {
       return true;
     }).toList();
 
-    // Summary calculations
-    final totalCreates = allLogs.where((l) => l.action == AuditAction.create).length;
-    final totalUpdates = allLogs.where((l) => l.action == AuditAction.update).length;
-    final totalDeletes = allLogs.where((l) => l.action == AuditAction.softDelete || l.action == AuditAction.permanentDelete).length;
-    final totalLogins = allLogs.where((l) => l.action == AuditAction.login).length;
-
-    final isMobile = MediaQuery.of(context).size.width < 768;
+    final totalCreates = periodLogs.where((l) => l.action == AuditAction.create).length;
+    final totalUpdates = periodLogs.where((l) => l.action == AuditAction.update).length;
+    final totalDeletes = periodLogs
+        .where((l) => l.action == AuditAction.softDelete || l.action == AuditAction.permanentDelete)
+        .length;
+    final totalLogins = periodLogs.where((l) => l.action == AuditAction.login).length;
 
     final headerActions = [
-      OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          side: BorderSide(color: Theme.of(context).dividerColor),
-        ),
-        icon: _isExporting
-            ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-            : const Icon(Icons.file_download_outlined, size: 18),
-        label: const Text('Export Excel (.xlsx)'),
+      AppSecondaryButton(
+        label: AppStrings.exportExcel,
+        icon: Icons.file_download_outlined,
+        isLoading: _isExporting,
         onPressed: _isExporting ? null : () => _exportToExcel(filteredLogs),
       ),
-      if (auth.canClearAuditLogs) ...[
-        const SizedBox(width: 10, height: 10),
-        ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: isDark ? AppColors.warningBgDark : AppColors.warningBgLight,
-            foregroundColor: AppColors.warningText,
-            elevation: 0,
-            side: const BorderSide(color: AppColors.warningBorder),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          ),
-          icon: const Icon(Icons.delete_sweep_outlined, size: 18),
-          label: const Text('Clear Logs'),
+      if (auth.canClearAuditLogs)
+        AppDangerButton(
+          label: AppStrings.clearLogs,
+          icon: Icons.delete_sweep_outlined,
           onPressed: allLogs.isEmpty ? null : () => _showClearConfirm(context, provider),
         ),
-      ],
     ];
 
     return Scaffold(
@@ -234,110 +226,91 @@ class _AuditLogViewState extends State<AuditLogView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // TOP HEADER (RESPONSIVE)
-            if (isMobile) ...[
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Audit Trail & History Log',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Operator: OM MAVTAR [MASTER] • Tamper-evident record of all commercial transactions & activities',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).textTheme.bodySmall?.color,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: headerActions,
-                  ),
-                ],
-              ),
-            ] else ...[
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Audit Trail & History Log',
-                        style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Operator: OM MAVTAR [MASTER] • Tamper-evident record of all commercial transactions & activities',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Theme.of(context).textTheme.bodySmall?.color,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Row(
-                    children: headerActions,
-                  ),
-                ],
-              ),
-            ],
-            const SizedBox(height: 18),
+            AppSectionHeader(
+              title: AppStrings.auditLogTitle,
+              subtitle: _selectedPeriod == AuditLogPeriod.last2Days
+                  ? '${AppStrings.auditLogSubtitle} (${AppStrings.auditLogScopeLast2Days})'
+                  : AppStrings.auditLogSubtitle,
+              actions: headerActions,
+            ),
+            const SizedBox(height: 16),
 
             // KPI CARDS
             Wrap(
               spacing: 12,
               runSpacing: 12,
               children: [
-                _buildKpiCard(context, 'Total Events', '${allLogs.length}', Icons.history, AppColors.primary),
-                _buildKpiCard(context, 'Created', '$totalCreates', Icons.add_circle_outline, AppColors.successText),
-                _buildKpiCard(context, 'Modified', '$totalUpdates', Icons.edit_note, const Color(0xFF0284C7)),
-                _buildKpiCard(context, 'Deleted / Purged', '$totalDeletes', Icons.delete_outline, AppColors.warningText),
-                _buildKpiCard(context, 'Logins', '$totalLogins', Icons.login, const Color(0xFF7C3AED)),
+                AppKpiCard(
+                  width: 175,
+                  label: '${AppStrings.auditTotalEvents} (${_selectedPeriod.label})',
+                  value: '${periodLogs.length}',
+                  icon: Icons.history,
+                  color: AppColors.primary,
+                ),
+                AppKpiCard(
+                  width: 175,
+                  label: AppStrings.auditCreated,
+                  value: '$totalCreates',
+                  icon: Icons.add_circle_outline,
+                  color: AppColors.successText,
+                  onTap: () => setState(() => _selectedAction = AuditAction.create),
+                ),
+                AppKpiCard(
+                  width: 175,
+                  label: AppStrings.auditModified,
+                  value: '$totalUpdates',
+                  icon: Icons.edit_note,
+                  color: AppColors.infoBlue,
+                  onTap: () => setState(() => _selectedAction = AuditAction.update),
+                ),
+                AppKpiCard(
+                  width: 175,
+                  label: AppStrings.auditDeletedPurged,
+                  value: '$totalDeletes',
+                  icon: Icons.delete_outline,
+                  color: AppColors.warningText,
+                  onTap: () => setState(() => _selectedAction = AuditAction.softDelete),
+                ),
+                AppKpiCard(
+                  width: 175,
+                  label: AppStrings.auditLogins,
+                  value: '$totalLogins',
+                  icon: Icons.login,
+                  color: AppColors.purpleAccent,
+                  onTap: () => setState(() => _selectedAction = AuditAction.login),
+                ),
               ],
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
 
-            // SEARCH & FILTER TOOLBAR
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
-                ),
-              ),
+            // SEARCH, PERIOD (DEFAULT: LAST 2 DAYS), & ACTION FILTER TOOLBAR
+            AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
                       Expanded(
-                        child: TextField(
-                          decoration: InputDecoration(
-                            hintText: 'Search audit records by description, party name, or challan #...',
-                            prefixIcon: const Icon(Icons.search, size: 20),
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
+                        child: AppSearchField(
+                          controller: _searchController,
+                          hintText: AppStrings.auditSearchHint,
+                          currentQuery: _searchQuery,
                           onChanged: (val) => setState(() => _searchQuery = val.trim()),
+                          onClear: () {
+                            _searchController.clear();
+                            setState(() => _searchQuery = '');
+                          },
                         ),
                       ),
                       const SizedBox(width: 12),
-                      // Entity Filter
                       DropdownButton<AuditEntityType?>(
                         value: _selectedEntityType,
-                        hint: const Text('Entity: All'),
+                        hint: const Text(AppStrings.auditEntityAllHint),
                         isDense: true,
                         underline: const SizedBox(),
                         items: [
-                          const DropdownMenuItem(value: null, child: Text('All Entities')),
+                          const DropdownMenuItem(value: null, child: Text(AppStrings.auditAllEntities)),
                           ...AuditEntityType.values.map(
                             (e) => DropdownMenuItem(value: e, child: Text(e.label)),
                           ),
@@ -347,12 +320,29 @@ class _AuditLogViewState extends State<AuditLogView> {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  // Action Filter Chips
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Text(
+                        AppStrings.periodLabel,
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.grey),
+                      ),
+                      for (final period in AuditLogPeriod.values)
+                        AppFilterChip(
+                          label: period.label,
+                          selected: _selectedPeriod == period,
+                          onSelected: (_) => setState(() => _selectedPeriod = period),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
                     runSpacing: 6,
                     children: [
-                      _buildActionFilterChip('All Actions', null),
+                      _buildActionFilterChip(AppStrings.auditAllActions, null),
                       _buildActionFilterChip('Created', AuditAction.create),
                       _buildActionFilterChip('Updated', AuditAction.update),
                       _buildActionFilterChip('Moved to Bin', AuditAction.softDelete),
@@ -365,35 +355,29 @@ class _AuditLogViewState extends State<AuditLogView> {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
 
             // AUDIT LOG LIST
             Expanded(
               child: filteredLogs.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.history_toggle_off, size: 54, color: Theme.of(context).dividerColor),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'No audit logs match current filters',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Actions taken in the system will be automatically recorded here.',
-                            style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color),
-                          ),
-                        ],
-                      ),
+                  ? AppEmptyState(
+                      icon: Icons.history_toggle_off,
+                      title: AppStrings.auditEmptyTitle,
+                      subtitle: AppStrings.auditEmptySubtitle,
+                      action: _selectedPeriod != AuditLogPeriod.all
+                          ? AppSecondaryButton(
+                              label: AppStrings.filterAllLogs,
+                              icon: Icons.history,
+                              onPressed: () => setState(() => _selectedPeriod = AuditLogPeriod.all),
+                            )
+                          : null,
                     )
                   : ListView.separated(
                       itemCount: filteredLogs.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (context, index) {
                         final log = filteredLogs[index];
-                        return _buildLogCard(context, log, isDark);
+                        return _buildLogTile(context, log);
                       },
                     ),
             ),
@@ -403,155 +387,57 @@ class _AuditLogViewState extends State<AuditLogView> {
     );
   }
 
-  Widget _buildLogCard(BuildContext context, AuditLogEntry log, bool isDark) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(
-          color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
-        ),
+  Widget _buildLogTile(BuildContext context, AuditLogEntry log) {
+    return AppListTile(
+      leading: _buildActionIconBadge(log.action),
+      title: log.entityTitle.isNotEmpty ? log.entityTitle : log.entityType.label,
+      subtitle: log.description,
+      titleTrailingBadge: AppStatusBadge(
+        label: log.entityType.label,
+        color: AppColors.slateText,
+        backgroundColor: AppColors.dividerLine(context, alpha: 0.1),
+        compact: true,
       ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: () => _showLogDetail(context, log),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              _buildActionIconBadge(log.action),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            log.entityTitle.isNotEmpty ? log.entityTitle : log.entityType.label,
-                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).dividerColor.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            log.entityType.label,
-                            style: TextStyle(fontSize: 10, color: Theme.of(context).textTheme.bodySmall?.color),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      log.description,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.85),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 14),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                    child: Text(
-                      '${log.performedBy} [${log.userRole}]',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    Formatters.dateTime(log.timestamp),
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Theme.of(context).textTheme.bodySmall?.color,
-                    ),
-                  ),
-                ],
-              ),
-            ],
+      trailing: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppStatusBadge(
+            label: '${log.performedBy} [${log.userRole}]',
+            color: AppColors.primary,
+            compact: true,
           ),
-        ),
+          const SizedBox(height: 4),
+          Text(
+            Formatters.dateTime(log.timestamp),
+            style: TextStyle(fontSize: 11, color: AppColors.mutedBodyText(context)),
+          ),
+        ],
       ),
+      onTap: () => _showLogDetail(context, log),
     );
   }
 
   Widget _buildActionFilterChip(String label, AuditAction? action) {
-    final isSelected = _selectedAction == action;
-    return ChoiceChip(
-      label: Text(label, style: const TextStyle(fontSize: 11.5)),
-      selected: isSelected,
+    return AppFilterChip(
+      label: label,
+      selected: _selectedAction == action,
       onSelected: (_) => setState(() => _selectedAction = action),
-      selectedColor: AppColors.primary.withValues(alpha: 0.15),
-      labelStyle: TextStyle(
-        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-        color: isSelected ? AppColors.primary : null,
-      ),
     );
   }
 
   Widget _buildActionIconBadge(AuditAction action) {
-    IconData icon;
-    Color color;
-
-    switch (action) {
-      case AuditAction.create:
-        icon = Icons.add_circle;
-        color = AppColors.successText;
-        break;
-      case AuditAction.update:
-        icon = Icons.edit;
-        color = const Color(0xFF0284C7);
-        break;
-      case AuditAction.softDelete:
-        icon = Icons.delete_outline;
-        color = const Color(0xFFD97706);
-        break;
-      case AuditAction.restore:
-        icon = Icons.restore;
-        color = AppColors.successText;
-        break;
-      case AuditAction.permanentDelete:
-        icon = Icons.delete_forever;
-        color = AppColors.warningText;
-        break;
-      case AuditAction.login:
-        icon = Icons.login;
-        color = const Color(0xFF7C3AED);
-        break;
-      case AuditAction.logout:
-        icon = Icons.logout;
-        color = Colors.grey;
-        break;
-      case AuditAction.exportReport:
-      case AuditAction.taxInvoicePrint:
-        icon = Icons.file_download;
-        color = AppColors.primary;
-        break;
-      case AuditAction.settingsChange:
-        icon = Icons.settings;
-        color = const Color(0xFF475569);
-        break;
-    }
+    final (IconData icon, Color color) = switch (action) {
+      AuditAction.create => (Icons.add_circle, AppColors.successText),
+      AuditAction.update => (Icons.edit, AppColors.infoBlue),
+      AuditAction.softDelete => (Icons.delete_outline, AppColors.amberAccent),
+      AuditAction.restore => (Icons.restore, AppColors.successText),
+      AuditAction.permanentDelete => (Icons.delete_forever, AppColors.warningText),
+      AuditAction.login => (Icons.login, AppColors.purpleAccent),
+      AuditAction.logout => (Icons.logout, AppColors.grey),
+      AuditAction.exportReport || AuditAction.taxInvoicePrint => (Icons.file_download, AppColors.primary),
+      AuditAction.settingsChange => (Icons.settings, AppColors.slateText),
+    };
 
     return Container(
       padding: const EdgeInsets.all(7),
@@ -560,51 +446,6 @@ class _AuditLogViewState extends State<AuditLogView> {
         borderRadius: BorderRadius.circular(8),
       ),
       child: Icon(icon, size: 18, color: color),
-    );
-  }
-
-  Widget _buildKpiCard(BuildContext context, String label, String value, IconData icon, Color color) {
-    return Container(
-      width: 175,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(icon, color: color, size: 18),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  value,
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color),
-                ),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Theme.of(context).textTheme.bodySmall?.color,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

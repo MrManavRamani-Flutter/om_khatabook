@@ -61,11 +61,11 @@ void main() {
 
     test('toJson and fromJson preserves paymentDueDate reliably', () {
       final now = DateTime.now();
-      final dueDate = DateTime(2026, 12, 15);
+      final dueDate = DateTime(now.year + 1, 6, 15);
 
       final entry = ChallanEntry(
         id: 'json_test_1',
-        date: DateTime(2026, 11, 24),
+        date: now,
         challanNo: '168',
         partyId: 'p1',
         partyName: 'KAMDAR SILK MILLS',
@@ -82,9 +82,9 @@ void main() {
       expect(json['paymentDueDate'], dueDate.toIso8601String());
 
       final restored = ChallanEntry.fromJson(json);
-      expect(restored.paymentDueDate?.year, 2026);
-      expect(restored.paymentDueDate?.month, 12);
-      expect(restored.paymentDueDate?.day, 15);
+      expect(restored.paymentDueDate?.year, dueDate.year);
+      expect(restored.paymentDueDate?.month, dueDate.month);
+      expect(restored.paymentDueDate?.day, dueDate.day);
       expect(restored.isPaymentOverdue, false);
     });
   });

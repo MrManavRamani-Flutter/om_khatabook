@@ -1,0 +1,559 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import '../../constants/app_strings.dart';
+import '../../models/income_expense_entry.dart';
+import '../../models/ledger_category_item.dart';
+import '../../providers/challan_provider.dart';
+import '../../theme/app_colors.dart';
+import '../../utils/app_shortcuts.dart';
+import '../../utils/formatters.dart';
+import '../common/app_ui.dart';
+import '../password_confirmation_dialog.dart';
+
+/// Reusable Add / Edit dialog for Net Profit & Loss (Expense / Income)
+/// with full Windows (Ctrl) & macOS (Cmd) shortcuts.
+class ProfitLossEntryDialog extends StatefulWidget {
+  final EntryType type;
+  final IncomeExpenseEntry? entryToEdit;
+
+  const ProfitLossEntryDialog({
+    super.key,
+    required this.type,
+    this.entryToEdit,
+  });
+
+  static Future<void> show(
+    BuildContext context, {
+    required EntryType type,
+    IncomeExpenseEntry? entryToEdit,
+  }) {
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => ProfitLossEntryDialog(
+        type: type,
+        entryToEdit: entryToEdit,
+      ),
+    );
+  }
+
+  @override
+  State<ProfitLossEntryDialog> createState() => _ProfitLossEntryDialogState();
+}
+
+class _ProfitLossEntryDialogState extends State<ProfitLossEntryDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _dateFormat = DateFormat('dd MMM yyyy');
+  late EntryType _type;
+  late DateTime _selectedDate;
+  late String _paymentMode;
+  late final TextEditingController _particularController;
+  late final TextEditingController _amountController;
+  late final TextEditingController _categoryController;
+  late final TextEditingController _notesController;
+
+  bool get _isEdit => widget.entryToEdit != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.entryToEdit;
+    _type = e?.type ?? widget.type;
+    _selectedDate = e?.date ?? DateTime.now();
+    _paymentMode = e?.paymentMode ?? 'Cash';
+    _particularController = TextEditingController(text: e?.particular ?? '');
+    _amountController = TextEditingController(
+      text: e != null ? e.amount.toStringAsFixed(2) : '',
+    );
+    _categoryController = TextEditingController(
+      text: e?.category ?? (_type == EntryType.expense ? 'Utility & Bills' : 'Party Sales'),
+    );
+    _notesController = TextEditingController(text: e?.notes ?? '');
+  }
+
+  @override
+  void dispose() {
+    _particularController.dispose();
+    _amountController.dispose();
+    _categoryController.dispose();
+    _notesController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submitEntry({bool addNext = false}) async {
+    if (!_formKey.currentState!.validate()) return;
+    final provider = context.read<ChallanProvider>();
+    final isExpense = _type == EntryType.expense;
+    final accentColor = isExpense ? AppColors.warningAccent : AppColors.cashInGreen;
+    final part = _particularController.text.trim();
+    final amt = double.tryParse(_amountController.text.trim()) ?? 0.0;
+    final cat = _categoryController.text.trim().isNotEmpty
+        ? _categoryController.text.trim()
+        : (isExpense ? 'Utility & Bills' : 'Party Sales');
+
+    final duplicate = provider.incomeExpenseEntries.any(
+      (e) =>
+          e.id != widget.entryToEdit?.id &&
+          e.type == _type &&
+          e.date.year == _selectedDate.year &&
+          e.date.month == _selectedDate.month &&
+          e.date.day == _selectedDate.day &&
+          e.particular.trim().toLowerCase() == part.toLowerCase() &&
+          (e.amount - amt).abs() < 0.01,
+    );
+
+    if (duplicate) {
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (dCtx) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.warning_amber_rounded, color: AppColors.amberAccent),
+              SizedBox(width: 8),
+              Expanded(child: Text('Duplicate Entry')),
+            ],
+          ),
+          content: Text(
+            'An entry for "$part" (${Formatters.currency(amt)}) on ${_dateFormat.format(_selectedDate)} already exists.\n\n'
+            'Do you still want to save this entry?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dCtx).pop(false),
+              child: const Text(AppStrings.cancel),
+            ),
+            AppPrimaryButton(
+              label: 'Save Anyway',
+              backgroundColor: accentColor,
+              onPressed: () => Navigator.of(dCtx).pop(true),
+            ),
+          ],
+        ),
+      );
+      if (proceed != true || !mounted) return;
+    }
+
+    if (_isEdit) {
+      final confirmed = await promptPasswordConfirmation(
+        context,
+        title: isExpense ? 'Confirm Edit Expense' : 'Confirm Edit Income',
+        message: 'Enter password to confirm updating "$part" (${Formatters.currency(amt)}).',
+        actionLabel: AppStrings.saveChanges,
+        icon: isExpense ? Icons.arrow_upward : Icons.arrow_downward,
+        iconColor: accentColor,
+      );
+      if (!confirmed || !mounted) return;
+
+      final updated = widget.entryToEdit!.copyWith(
+        particular: part,
+        amount: amt,
+        date: _selectedDate,
+        category: cat,
+        paymentMode: _paymentMode,
+        notes: _notesController.text.trim(),
+      );
+      await provider.updateIncomeExpenseEntry(updated);
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+
+    final newEntry = IncomeExpenseEntry(
+      id: 'entry_${DateTime.now().millisecondsSinceEpoch}',
+      type: _type,
+      date: _selectedDate,
+      particular: part,
+      amount: amt,
+      category: cat,
+      paymentMode: _paymentMode,
+      notes: _notesController.text.trim(),
+      createdAt: DateTime.now(),
+      createdBy: 'OM MAVTAR',
+    );
+    await provider.addIncomeExpenseEntry(newEntry);
+    if (!mounted) return;
+
+    if (addNext) {
+      _particularController.clear();
+      _amountController.clear();
+      _notesController.clear();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Saved "$part" (${Formatters.currency(amt)}). Ready for next entry.'),
+          backgroundColor: accentColor,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } else {
+      Navigator.of(context).pop();
+    }
+  }
+
+  Widget _buildParticularField(
+    List<LedgerCategoryItem> dynamicCategoryItems,
+    Color accentColor,
+    bool isExpense,
+  ) {
+    return Autocomplete<LedgerCategoryItem>(
+      initialValue: TextEditingValue(text: _particularController.text),
+      displayStringForOption: (item) => item.name,
+      optionsBuilder: (textVal) {
+        final q = textVal.text.trim().toLowerCase();
+        if (q.isEmpty) return dynamicCategoryItems;
+        return dynamicCategoryItems.where(
+          (i) => i.name.toLowerCase().contains(q) || i.category.toLowerCase().contains(q),
+        );
+      },
+      onSelected: (item) {
+        setState(() {
+          _particularController.text = item.name;
+          _categoryController.text = item.category;
+          if (item.defaultAmount > 0) {
+            _amountController.text = item.defaultAmount.toStringAsFixed(2);
+          }
+        });
+      },
+      optionsViewBuilder: (context, onSelected, options) {
+        return Align(
+          alignment: Alignment.topLeft,
+          child: Material(
+            elevation: 6,
+            borderRadius: BorderRadius.circular(10),
+            color: Theme.of(context).cardColor,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 240, maxWidth: 360),
+              child: ListView.builder(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                shrinkWrap: true,
+                itemCount: options.length,
+                itemBuilder: (context, index) {
+                  final item = options.elementAt(index);
+                  final isHighlighted = AutocompleteHighlightedOption.of(context) == index;
+                  return Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: isHighlighted ? accentColor.withValues(alpha: 0.14) : AppColors.transparent,
+                      borderRadius: BorderRadius.circular(8),
+                      border: isHighlighted ? Border.all(color: accentColor, width: 1.2) : null,
+                    ),
+                    child: ListTile(
+                      dense: true,
+                      title: Text(
+                        item.name,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          color: isHighlighted ? accentColor : null,
+                        ),
+                      ),
+                      subtitle: Text(
+                        item.defaultAmount > 0
+                            ? '${item.category} • ${Formatters.currency(item.defaultAmount)}'
+                            : item.category,
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                      onTap: () => onSelected(item),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+      },
+      fieldViewBuilder: (context, controller, focusNode, onEditingComplete) {
+        return TextFormField(
+          controller: controller,
+          focusNode: focusNode,
+          autofocus: !_isEdit,
+          textInputAction: TextInputAction.next,
+          onFieldSubmitted: (_) {
+            onEditingComplete();
+            FocusScope.of(context).nextFocus();
+          },
+          onChanged: (val) => _particularController.text = val,
+          validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
+          decoration: InputDecoration(
+            labelText: isExpense ? 'Expense Item / Particular *' : 'Income Item / Particular *',
+            hintText: 'Select or type item...',
+            isDense: true,
+            prefixIcon: const Icon(Icons.category_outlined, size: 18),
+            suffixIcon: controller.text.isNotEmpty
+                ? IconButton(
+                    tooltip: 'Clear',
+                    icon: const Icon(Icons.close, size: 16),
+                    onPressed: () {
+                      controller.clear();
+                      _particularController.clear();
+                      setState(() {});
+                    },
+                  )
+                : null,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildAmountField() => TextFormField(
+        controller: _amountController,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textInputAction: TextInputAction.next,
+        onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+        validator: (v) {
+          if (v == null || v.trim().isEmpty) return 'Required';
+          final n = double.tryParse(v.trim());
+          if (n == null || n <= 0) return 'Must be > 0';
+          return null;
+        },
+        decoration: InputDecoration(
+          labelText: 'Amount (₹) *',
+          hintText: '0.00',
+          isDense: true,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
+
+  Widget _buildDateField(Color accentColor) => InkWell(
+        onTap: () async {
+          final picked = await showDatePicker(
+            context: context,
+            initialDate: _selectedDate,
+            firstDate: DateTime(2020),
+            lastDate: DateTime(2035),
+          );
+          if (picked != null && mounted) {
+            setState(() => _selectedDate = picked);
+          }
+        },
+        borderRadius: BorderRadius.circular(10),
+        focusColor: accentColor.withValues(alpha: 0.14),
+        child: InputDecorator(
+          decoration: InputDecoration(
+            labelText: 'Date',
+            isDense: true,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+          child: Text(
+            _dateFormat.format(_selectedDate),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      );
+
+  Widget _buildPaymentModeField() => DropdownButtonFormField<String>(
+        initialValue: _paymentMode,
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: 'Mode',
+          isDense: true,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+        items: const [
+          DropdownMenuItem(value: 'Cash', child: Text('Cash')),
+          DropdownMenuItem(value: 'Cheque', child: Text('Cheque')),
+          DropdownMenuItem(value: 'Online / UPI', child: Text('UPI / Online')),
+          DropdownMenuItem(value: 'Bank Transfer', child: Text('Bank Transfer')),
+        ],
+        onChanged: (val) {
+          if (val != null) setState(() => _paymentMode = val);
+        },
+      );
+
+  Widget _buildCategoryField(bool isExpense) => TextFormField(
+        controller: _categoryController,
+        textInputAction: TextInputAction.next,
+        onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+        decoration: InputDecoration(
+          labelText: 'Category',
+          hintText: isExpense ? 'Utility & Bills' : 'Party Sales',
+          isDense: true,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<ChallanProvider>();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isExpense = _type == EntryType.expense;
+    final accentColor = isExpense ? AppColors.warningAccent : AppColors.cashInGreen;
+    final dynamicCategoryItems =
+        isExpense ? provider.expenseCategoryItems : provider.incomeCategoryItems;
+    final isDesktop = MediaQuery.of(context).size.width >= 820;
+
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.of(context).pop(),
+        ...AppShortcuts.bothModifiers(LogicalKeyboardKey.keyS, () => _submitEntry()),
+        if (!_isEdit)
+          ...AppShortcuts.bothModifiers(
+            LogicalKeyboardKey.keyS,
+            () => _submitEntry(addNext: true),
+            shift: true,
+          ),
+        ...AppShortcuts.bothModifiers(LogicalKeyboardKey.enter, () => _submitEntry()),
+        if (!_isEdit) ...{
+          const SingleActivator(LogicalKeyboardKey.digit1, alt: true): () =>
+              setState(() => _type = EntryType.expense),
+          const SingleActivator(LogicalKeyboardKey.digit2, alt: true): () =>
+              setState(() => _type = EntryType.income),
+        },
+      },
+      child: Dialog.fullscreen(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        child: Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            title: Row(
+              children: [
+                Icon(
+                  isExpense ? Icons.arrow_upward : Icons.arrow_downward,
+                  color: accentColor,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  _isEdit
+                      ? (isExpense ? 'Edit Expense' : 'Edit Income')
+                      : (isExpense ? 'Add New Expense' : 'Add New Income'),
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+          ),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1120),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: AppCard(
+                  padding: const EdgeInsets.all(20),
+                  child: FocusTraversalGroup(
+                    policy: OrderedTraversalPolicy(),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'EXCEL ROW ENTRY (Tab / Enter move • Ctrl/⌘+S save • Ctrl/⌘+Shift+S save & next)',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.4,
+                              color: AppColors.mutedBodyText(context),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          if (isDesktop)
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  flex: 3,
+                                  child: _buildParticularField(
+                                    dynamicCategoryItems,
+                                    accentColor,
+                                    isExpense,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(flex: 2, child: _buildAmountField()),
+                                const SizedBox(width: 8),
+                                Expanded(flex: 2, child: _buildDateField(accentColor)),
+                                const SizedBox(width: 8),
+                                Expanded(flex: 2, child: _buildPaymentModeField()),
+                                const SizedBox(width: 8),
+                                Expanded(flex: 2, child: _buildCategoryField(isExpense)),
+                              ],
+                            )
+                          else ...[
+                            _buildParticularField(dynamicCategoryItems, accentColor, isExpense),
+                            const SizedBox(height: 10),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: _buildAmountField()),
+                                const SizedBox(width: 8),
+                                Expanded(child: _buildDateField(accentColor)),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: _buildPaymentModeField()),
+                                const SizedBox(width: 8),
+                                Expanded(child: _buildCategoryField(isExpense)),
+                              ],
+                            ),
+                          ],
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _notesController,
+                            maxLines: 2,
+                            minLines: 1,
+                            textInputAction: TextInputAction.done,
+                            onFieldSubmitted: (_) => _submitEntry(),
+                            decoration: InputDecoration(
+                              labelText: 'Notes / Remarks (Breakdown, Ref)',
+                              hintText: 'e.g. BEADS=571140/400=370598, vendor ref...',
+                              isDense: true,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                              filled: true,
+                              fillColor: isDark
+                                  ? AppColors.white.withValues(alpha: 0.03)
+                                  : AppColors.tableRowOddLight,
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          Wrap(
+                            alignment: WrapAlignment.end,
+                            spacing: 10,
+                            runSpacing: 8,
+                            children: [
+                              TextButton(
+                                onPressed: () => Navigator.of(context).pop(),
+                                child: const Text(AppStrings.cancel),
+                              ),
+                              if (!_isEdit)
+                                AppSecondaryButton(
+                                  label: AppStrings.saveAndAddNext,
+                                  icon: Icons.playlist_add,
+                                  iconColor: accentColor,
+                                  foregroundColor: accentColor,
+                                  borderColor: accentColor.withValues(alpha: 0.45),
+                                  onPressed: () => _submitEntry(addNext: true),
+                                ),
+                              AppPrimaryButton(
+                                label: _isEdit
+                                    ? AppStrings.saveChanges
+                                    : (isExpense ? 'Save Expense' : 'Save Income'),
+                                icon: Icons.check,
+                                backgroundColor: accentColor,
+                                onPressed: () => _submitEntry(),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+

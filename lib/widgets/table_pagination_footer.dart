@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../constants/app_strings.dart';
 
 class TablePaginationFooter extends StatelessWidget {
   final int totalCount;
@@ -36,20 +37,20 @@ class TablePaginationFooter extends StatelessWidget {
           runSpacing: 8,
           children: [
             Text(
-              'Showing ${startIdx + 1}–$endIdx of $totalCount entries',
+              AppStrings.showingPagination(startIdx + 1, endIdx, totalCount),
               style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
             ),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('Rows: ', style: TextStyle(fontSize: 12)),
+                const Text(AppStrings.rowsLabel, style: TextStyle(fontSize: 12)),
                 for (final size in [50, 100, -1])
                   Padding(
                     padding: const EdgeInsets.only(right: 4),
                     child: ChoiceChip(
                       visualDensity: VisualDensity.compact,
                       label: Text(
-                        size == -1 ? 'All' : '$size',
+                        size == -1 ? AppStrings.allLabel : '$size',
                         style: const TextStyle(fontSize: 11.5),
                       ),
                       selected: pageSize == size,
@@ -61,12 +62,10 @@ class TablePaginationFooter extends StatelessWidget {
                   IconButton(
                     visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.chevron_left),
-                    onPressed: safePage > 0
-                        ? () => onPageChanged(safePage - 1)
-                        : null,
+                    onPressed: safePage > 0 ? () => onPageChanged(safePage - 1) : null,
                   ),
                   Text(
-                    'Page ${safePage + 1} / $totalPages',
+                    AppStrings.pageIndicator(safePage + 1, totalPages),
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                   IconButton(
@@ -85,4 +84,3 @@ class TablePaginationFooter extends StatelessWidget {
     );
   }
 }
-

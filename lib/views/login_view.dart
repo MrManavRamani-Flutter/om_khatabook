@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../constants/app_strings.dart';
 import '../providers/auth_provider.dart';
 import '../providers/challan_provider.dart';
-import '../theme/app_theme.dart';
+import '../theme/app_colors.dart';
 import '../widgets/branding_dialogs.dart';
+import '../widgets/common/app_ui.dart';
 
 class LoginView extends StatefulWidget {
   const LoginView({super.key});
@@ -41,7 +43,7 @@ class _LoginViewState extends State<LoginView> {
 
     if (username.isEmpty || password.isEmpty) {
       setState(() {
-        _errorMessage = 'Please enter both username and password.';
+        _errorMessage = AppStrings.loginMissingCreds;
       });
       return;
     }
@@ -59,7 +61,7 @@ class _LoginViewState extends State<LoginView> {
     if (!success) {
       setState(() {
         _isLoading = false;
-        _errorMessage = 'Invalid username or password. Please verify your credentials.';
+        _errorMessage = AppStrings.loginInvalidCreds;
       });
     }
   }
@@ -68,8 +70,7 @@ class _LoginViewState extends State<LoginView> {
   Widget build(BuildContext context) {
     final provider = context.watch<ChallanProvider>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isMobile = screenWidth < 600;
+    final isMobile = MediaQuery.of(context).size.width < 600;
 
     return Scaffold(
       body: Container(
@@ -80,15 +81,15 @@ class _LoginViewState extends State<LoginView> {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: isDark
-                ? [
-                    const Color(0xFF0F172A),
-                    const Color(0xFF1E293B),
-                    const Color(0xFF090D16),
+                ? const [
+                    AppColors.darkGradientTop,
+                    AppColors.darkGradientMid,
+                    AppColors.darkGradientBottom,
                   ]
-                : [
-                    const Color(0xFFF1F5F9),
-                    const Color(0xFFE2E8F0),
-                    const Color(0xFFF8FAFC),
+                : const [
+                    AppColors.lightGradientTop,
+                    AppColors.lightBorder,
+                    AppColors.lightScaffold,
                   ],
           ),
         ),
@@ -102,11 +103,11 @@ class _LoginViewState extends State<LoginView> {
               constraints: const BoxConstraints(maxWidth: 440),
               child: Card(
                 elevation: isDark ? 4 : 8,
-                shadowColor: Colors.black.withValues(alpha: isDark ? 0.4 : 0.12),
+                shadowColor: AppColors.black.withValues(alpha: isDark ? 0.4 : 0.12),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
                   side: BorderSide(
-                    color: Theme.of(context).dividerColor.withValues(alpha: isDark ? 0.25 : 0.15),
+                    color: AppColors.dividerLine(context, alpha: isDark ? 0.25 : 0.15),
                   ),
                 ),
                 child: Padding(
@@ -115,7 +116,6 @@ class _LoginViewState extends State<LoginView> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // LOGO & APP BRANDING
                       Center(
                         child: Column(
                           children: [
@@ -128,7 +128,7 @@ class _LoginViewState extends State<LoginView> {
                             Text(
                               provider.companyName.isNotEmpty
                                   ? provider.companyName
-                                  : 'OM MAVTAR GROUP',
+                                  : AppStrings.defaultCompanyNameUpper,
                               style: const TextStyle(
                                 fontSize: 22,
                                 fontWeight: FontWeight.bold,
@@ -140,14 +140,10 @@ class _LoginViewState extends State<LoginView> {
                             Text(
                               provider.companyTagline.isNotEmpty
                                   ? provider.companyTagline
-                                  : 'Khata Book Desktop & Mobile System',
+                                  : AppStrings.defaultTagline,
                               style: TextStyle(
                                 fontSize: 12.5,
-                                color: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.color
-                                    ?.withValues(alpha: 0.75),
+                                color: AppColors.mutedBodyText(context, alpha: 0.75),
                               ),
                               textAlign: TextAlign.center,
                             ),
@@ -155,70 +151,43 @@ class _LoginViewState extends State<LoginView> {
                         ),
                       ),
                       const SizedBox(height: 28),
-
-                      // ERROR BANNER
                       if (_errorMessage != null) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: AppColors.warningBgDark.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: AppColors.warningBorder.withValues(alpha: 0.4),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.error_outline,
-                                color: AppColors.warningText,
-                                size: 18,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  _errorMessage!,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.warningText,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                        AppAlertBanner(
+                          icon: Icons.error_outline,
+                          title: _errorMessage!,
+                          color: AppColors.warningText,
+                          backgroundColor:
+                              AppColors.warningBgDark.withValues(alpha: 0.15),
+                          borderColor:
+                              AppColors.warningBorder.withValues(alpha: 0.4),
                         ),
                         const SizedBox(height: 18),
                       ],
-
-                      // USERNAME FIELD
                       TextField(
                         controller: _usernameController,
                         textInputAction: TextInputAction.next,
                         decoration: InputDecoration(
-                          labelText: 'Username',
-                          hintText: 'Enter username (OMMAVTAR36)',
+                          labelText: AppStrings.usernameLabel,
+                          hintText: AppStrings.usernameHint,
                           prefixIcon: const Icon(Icons.person_outline, size: 20),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
                           filled: true,
                           fillColor: isDark
-                              ? Colors.white.withValues(alpha: 0.03)
-                              : Colors.grey.shade50,
+                              ? AppColors.white.withValues(alpha: 0.03)
+                              : AppColors.lightScaffold,
                         ),
                       ),
                       const SizedBox(height: 16),
-
-                      // PASSWORD FIELD
                       TextField(
                         controller: _passwordController,
                         obscureText: _obscurePassword,
                         textInputAction: TextInputAction.done,
                         onSubmitted: (_) => _handleLogin(),
                         decoration: InputDecoration(
-                          labelText: 'Password',
-                          hintText: 'Enter password (OMMAVTAR36)',
+                          labelText: AppStrings.passwordLabel,
+                          hintText: AppStrings.passwordHint,
                           prefixIcon: const Icon(Icons.lock_outline, size: 20),
                           suffixIcon: IconButton(
                             icon: Icon(
@@ -227,7 +196,9 @@ class _LoginViewState extends State<LoginView> {
                                   : Icons.visibility_outlined,
                               size: 20,
                             ),
-                            tooltip: _obscurePassword ? 'Show Password' : 'Hide Password',
+                            tooltip: _obscurePassword
+                                ? AppStrings.showPasswordTooltip
+                                : AppStrings.hidePasswordTooltip,
                             onPressed: () {
                               setState(() {
                                 _obscurePassword = !_obscurePassword;
@@ -239,49 +210,28 @@ class _LoginViewState extends State<LoginView> {
                           ),
                           filled: true,
                           fillColor: isDark
-                              ? Colors.white.withValues(alpha: 0.03)
-                              : Colors.grey.shade50,
+                              ? AppColors.white.withValues(alpha: 0.03)
+                              : AppColors.lightScaffold,
                         ),
                       ),
                       const SizedBox(height: 24),
-
-                      // SIGN IN BUTTON
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          elevation: 2,
-                        ),
+                      AppPrimaryButton(
+                        label: AppStrings.signInButton,
+                        isLoading: _isLoading,
+                        fontSize: 15,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
                         onPressed: _isLoading ? null : _handleLogin,
-                        child: _isLoading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Text(
-                              'Sign In to Dashboard',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.2,
-                              ),
-                            ),
                       ),
                       const SizedBox(height: 20),
-
-                      // DEFAULT CREDENTIALS HELPER BADGE
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: isDark ? 0.12 : 0.06),
+                          color: AppColors.primary.withValues(
+                            alpha: isDark ? 0.12 : 0.06,
+                          ),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
                             color: AppColors.primary.withValues(alpha: 0.2),
@@ -294,7 +244,7 @@ class _LoginViewState extends State<LoginView> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'DEFAULT CREDENTIALS',
+                                  AppStrings.defaultCredsLabel,
                                   style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.bold,
@@ -302,9 +252,9 @@ class _LoginViewState extends State<LoginView> {
                                     color: AppColors.primary,
                                   ),
                                 ),
-                                SizedBox(height: 2),
-                                Text(
-                                  'OMMAVTAR36  /  OMMAVTAR36',
+                                const SizedBox(height: 2),
+                                const Text(
+                                  AppStrings.defaultCredsValue,
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
@@ -319,7 +269,10 @@ class _LoginViewState extends State<LoginView> {
                                 padding: const EdgeInsets.symmetric(horizontal: 8),
                               ),
                               icon: const Icon(Icons.flash_on, size: 16),
-                              label: const Text('Auto-Fill', style: TextStyle(fontSize: 12)),
+                              label: const Text(
+                                AppStrings.autoFillBtn,
+                                style: TextStyle(fontSize: 12),
+                              ),
                               onPressed: _fillDefaultCredentials,
                             ),
                           ],
@@ -336,4 +289,3 @@ class _LoginViewState extends State<LoginView> {
     );
   }
 }
-

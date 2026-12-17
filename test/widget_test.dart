@@ -39,8 +39,9 @@ void main() {
 
     expect(find.textContaining('OM Mavtar Group'), findsWidgets);
     expect(find.text('Challan & Billing Ledger'), findsOneWidget);
-    expect(find.text('Parties Directory'), findsWidgets);
-    expect(find.text('Financial Reports'), findsOneWidget);
+    expect(find.text('Parties'), findsOneWidget);
+    expect(find.text('Reports'), findsOneWidget);
+    expect(find.text('Cashbook'), findsOneWidget);
     expect(find.text('No Challan entries recorded yet'), findsOneWidget);
     // View mode switcher is intentionally hidden when challan list is empty
     expect(find.text('Excel Table'), findsNothing);

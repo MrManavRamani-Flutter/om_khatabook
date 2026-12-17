@@ -38,8 +38,8 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    // 1. Navigate to Parties Directory tab in sidebar
-    await tester.tap(find.text('Parties Directory').first);
+    // 1. Navigate to Parties tab in sidebar
+    await tester.tap(find.text('Parties').first);
     await tester.pumpAndSettle();
 
     // 2. Verify registered parties are shown in Directory (in default UPPERCASE)

@@ -1,0 +1,229 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:om_khatabook/constants/app_strings.dart';
+import 'package:om_khatabook/main.dart';
+import 'package:om_khatabook/models/audit_log_entry.dart';
+import 'package:om_khatabook/providers/auth_provider.dart';
+import 'package:om_khatabook/providers/challan_provider.dart';
+import 'package:om_khatabook/services/storage_service.dart';
+import 'package:om_khatabook/theme/app_colors.dart';
+import 'package:om_khatabook/utils/app_shortcuts.dart';
+import 'package:om_khatabook/views/audit_log_view.dart';
+import 'package:om_khatabook/widgets/common/app_ui.dart';
+
+void main() {
+  group('AuditLogView Last 2 Days Default Filter Tests', () {
+    testWidgets('shows only Today & Yesterday logs by default and allows switching to All Logs', (tester) async {
+      tester.view.physicalSize = const Size(1280, 860);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final now = DateTime.now();
+      final todayLog = AuditLogEntry(
+        id: 'log_today',
+        timestamp: now,
+        action: AuditAction.create,
+        entityType: AuditEntityType.challan,
+        entityId: 'c1',
+        entityTitle: 'Challan #101',
+        description: 'Created Today Challan #101',
+      );
+      final yesterdayLog = AuditLogEntry(
+        id: 'log_yesterday',
+        timestamp: now.subtract(const Duration(days: 1)),
+        action: AuditAction.update,
+        entityType: AuditEntityType.party,
+        entityId: 'p1',
+        entityTitle: 'Party Record',
+        description: 'Updated Yesterday Party Record',
+      );
+      final fiveDaysAgoLog = AuditLogEntry(
+        id: 'log_old_5d',
+        timestamp: now.subtract(const Duration(days: 5)),
+        action: AuditAction.softDelete,
+        entityType: AuditEntityType.challan,
+        entityId: 'c_old',
+        entityTitle: 'Old Challan',
+        description: 'Deleted Five Days Old Challan',
+      );
+
+      SharedPreferences.setMockInitialValues({
+        'om_audit_logs_v2': jsonEncode([
+          todayLog.toJson(),
+          yesterdayLog.toJson(),
+          fiveDaysAgoLog.toJson(),
+        ]),
+      });
+
+      final storage = StorageService();
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+      final authProvider = AuthProvider(storage);
+      await authProvider.initialize();
+      await authProvider.login('OMMAVTAR36', 'OMMAVTAR36');
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<StorageService>.value(value: storage),
+            ChangeNotifierProvider<ChallanProvider>.value(value: provider),
+            ChangeNotifierProvider<AuthProvider>.value(value: authProvider),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(body: AuditLogView()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Default view = Last 2 Days (Today & Yesterday only)
+      expect(find.textContaining(AppStrings.auditLogScopeLast2Days), findsOneWidget);
+      expect(find.textContaining('Created Today Challan #101'), findsOneWidget);
+      expect(find.textContaining('Updated Yesterday Party Record'), findsOneWidget);
+      expect(find.textContaining('Deleted Five Days Old Challan'), findsNothing);
+
+      // Switch filter to All Logs
+      await tester.tap(find.text(AppStrings.filterAllLogs));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Deleted Five Days Old Challan'), findsOneWidget);
+    });
+  });
+
+  group('Single-Word Sidebar, Cross-Platform Shortcuts & Common UI Tests', () {
+    test('AppShortcuts.bothModifiers binds both macOS meta and Windows/Linux ctrl', () {
+      int hits = 0;
+      final bindings = AppShortcuts.bothModifiers(
+        LogicalKeyboardKey.keyN,
+        () => hits++,
+      );
+      expect(bindings.length, 2);
+
+      final activators = bindings.keys.cast<SingleActivator>().toList();
+      expect(activators.any((a) => a.meta && !a.control), true);
+      expect(activators.any((a) => a.control && !a.meta), true);
+
+      for (final cb in bindings.values) {
+        cb();
+      }
+      expect(hits, 2);
+    });
+
+    testWidgets('Sidebar renders single-word navigation labels and F1 / Cmd+2 shortcuts work', (tester) async {
+      tester.view.physicalSize = const Size(1280, 860);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+      final authProvider = AuthProvider(storage);
+      await authProvider.initialize();
+      await authProvider.login('OMMAVTAR36', 'OMMAVTAR36');
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<StorageService>.value(value: storage),
+            ChangeNotifierProvider<ChallanProvider>.value(value: provider),
+            ChangeNotifierProvider<AuthProvider>.value(value: authProvider),
+          ],
+          child: const OmKhataBookApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verify single-word sidebar labels
+      expect(find.text(AppStrings.navChallans), findsOneWidget);
+      expect(find.text(AppStrings.navParties), findsOneWidget);
+      expect(find.text(AppStrings.navCategories), findsOneWidget);
+      expect(find.text(AppStrings.navProfitLoss), findsOneWidget);
+      expect(find.text(AppStrings.navReports), findsOneWidget);
+      expect(find.text(AppStrings.navCashbook), findsOneWidget);
+      expect(find.text(AppStrings.navTrash), findsOneWidget);
+      expect(find.text(AppStrings.navSettings), findsOneWidget);
+
+      // Press F1 to open Keyboard Shortcuts Cheat Sheet
+      await tester.sendKeyEvent(LogicalKeyboardKey.f1);
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.shortcutsTitle), findsOneWidget);
+      expect(find.text(AppStrings.shortcutsSubtitle), findsOneWidget);
+
+      // Close Cheat Sheet via Esc
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.shortcutsTitle), findsNothing);
+
+      // Test Ctrl + 2 switches to Parties view (Windows style)
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.partiesDirectoryTitle), findsOneWidget);
+    });
+
+    testWidgets('Common UI widgets trigger tap and render centralized colors/strings cleanly', (tester) async {
+      int cardTaps = 0;
+      int buttonTaps = 0;
+      String searched = '';
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                AppSectionHeader(
+                  title: AppStrings.challanLedgerTitle,
+                  subtitle: AppStrings.challanLedgerSubtitle,
+                  actions: [
+                    AppPrimaryButton(
+                      label: AppStrings.save,
+                      onPressed: () => buttonTaps++,
+                    ),
+                  ],
+                ),
+                AppKpiCard(
+                  label: 'Test KPI',
+                  value: '₹1,000',
+                  icon: Icons.wallet,
+                  color: AppColors.primary,
+                  onTap: () => cardTaps++,
+                ),
+                AppListTile(
+                  leadingIcon: Icons.receipt,
+                  title: 'Row Item',
+                  subtitle: 'Sub detail',
+                  onTap: () => cardTaps++,
+                ),
+                AppSearchField(
+                  controller: TextEditingController(),
+                  hintText: 'Search...',
+                  currentQuery: searched,
+                  onChanged: (v) => searched = v,
+                  onClear: () => searched = '',
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text(AppStrings.save));
+      await tester.tap(find.text('Test KPI'));
+      await tester.tap(find.text('Row Item'));
+      await tester.enterText(find.byType(TextField), 'MANAV');
+      await tester.pump();
+
+      expect(buttonTaps, 1);
+      expect(cardTaps, 2);
+      expect(searched, 'MANAV');
+    });
+  });
+}

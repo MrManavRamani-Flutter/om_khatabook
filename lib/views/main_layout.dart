@@ -1,12 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../constants/app_strings.dart';
+import '../models/cash_book_entry.dart';
+import '../models/income_expense_entry.dart';
 import '../providers/auth_provider.dart';
 import '../providers/challan_provider.dart';
-import '../theme/app_theme.dart';
+import '../theme/app_colors.dart';
+import '../utils/app_shortcuts.dart';
 import '../utils/formatters.dart';
 import '../widgets/add_edit_challan_dialog.dart';
+import '../widgets/add_edit_ledger_item_dialog.dart';
+import '../widgets/add_edit_party_dialog.dart';
 import '../widgets/branding_dialogs.dart';
+import '../widgets/cash_book/cash_book_entry_dialog.dart';
+import '../widgets/export_report_dialog.dart';
+import '../widgets/profit_loss/profit_loss_entry_dialog.dart';
+import '../widgets/shortcuts_cheat_sheet_dialog.dart';
 import 'cash_book_view.dart';
 import 'challan_list_view.dart';
 import 'ledger_categories_view.dart';
@@ -31,12 +41,100 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_handleGlobalKeyEvent);
   }
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleGlobalKeyEvent);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  bool _handleGlobalKeyEvent(KeyEvent event) {
+    if (!mounted || event is! KeyDownEvent) return false;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return false;
+
+    final provider = context.read<ChallanProvider>();
+    if (provider.isLoading) return false;
+    final auth = context.read<AuthProvider>();
+
+    final pressed = HardwareKeyboard.instance;
+    final hasPrimary = pressed.isMetaPressed || pressed.isControlPressed;
+    final hasShift = pressed.isShiftPressed;
+    final hasAlt = pressed.isAltPressed;
+    if (hasAlt) return false;
+
+    final key = event.logicalKey;
+
+    if (!hasPrimary && !hasShift && key == LogicalKeyboardKey.f1) {
+      ShortcutsCheatSheetDialog.show(context);
+      return true;
+    }
+
+    if (!hasPrimary) return false;
+
+    if (hasShift) {
+      if (key == LogicalKeyboardKey.keyP && auth.canManageParties) {
+        _openAddParty(context);
+        return true;
+      }
+      if (key == LogicalKeyboardKey.keyI) {
+        _openQuickInflow(context);
+        return true;
+      }
+      if (key == LogicalKeyboardKey.keyO) {
+        _openQuickOutflow(context);
+        return true;
+      }
+      if (key == LogicalKeyboardKey.keyL) {
+        _openAddCategoryItem(context);
+        return true;
+      }
+      return false;
+    }
+
+    if (key == LogicalKeyboardKey.slash) {
+      ShortcutsCheatSheetDialog.show(context);
+      return true;
+    }
+    if (key == LogicalKeyboardKey.keyN && auth.canCreateChallan) {
+      _openAddChallan(context);
+      return true;
+    }
+    if (key == LogicalKeyboardKey.keyE && auth.canExportReports) {
+      _openExportReport(context);
+      return true;
+    }
+    if (key == LogicalKeyboardKey.keyF) {
+      AppShortcuts.focusActiveSearch();
+      return true;
+    }
+    if (key == LogicalKeyboardKey.keyB) {
+      provider.toggleSidebar();
+      return true;
+    }
+
+    const tabKeys = <LogicalKeyboardKey>[
+      LogicalKeyboardKey.digit1,
+      LogicalKeyboardKey.digit2,
+      LogicalKeyboardKey.digit3,
+      LogicalKeyboardKey.digit4,
+      LogicalKeyboardKey.digit5,
+      LogicalKeyboardKey.digit6,
+      LogicalKeyboardKey.digit7,
+      LogicalKeyboardKey.digit8,
+    ];
+    final tabIdx = tabKeys.indexOf(key);
+    if (tabIdx != -1) {
+      if (_selectedIndex != tabIdx) {
+        setState(() => _selectedIndex = tabIdx);
+      }
+      return true;
+    }
+
+    return false;
   }
 
   @override
@@ -67,6 +165,45 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
     );
   }
 
+  void _openAddParty(BuildContext context) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const AddEditPartyDialog(),
+    );
+  }
+
+  void _openAddCategoryItem(BuildContext context) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const AddEditLedgerItemDialog(defaultType: EntryType.expense),
+    );
+  }
+
+  void _openExportReport(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (_) => const ExportReportDialog(),
+    );
+  }
+
+  void _openQuickInflow(BuildContext context) {
+    if (_selectedIndex == 3) {
+      ProfitLossEntryDialog.show(context, type: EntryType.income);
+    } else {
+      CashBookEntryDialog.show(context, initialType: CashBookType.cashIn);
+    }
+  }
+
+  void _openQuickOutflow(BuildContext context) {
+    if (_selectedIndex == 3) {
+      ProfitLossEntryDialog.show(context, type: EntryType.expense);
+    } else {
+      CashBookEntryDialog.show(context, initialType: CashBookType.cashOut);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ChallanProvider>();
@@ -83,7 +220,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
               CircularProgressIndicator(),
               SizedBox(height: 16),
               Text(
-                'Loading OM Mavtar Group Khata Book...',
+                AppStrings.loadingApp,
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
             ],
@@ -92,44 +229,25 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
       );
     }
 
-    Widget contentBody;
-    switch (_selectedIndex) {
-      case 0:
-        contentBody = const ChallanListView();
-        break;
-      case 1:
-        contentBody = const PartiesView();
-        break;
-      case 2:
-        contentBody = const LedgerCategoriesView();
-        break;
-      case 3:
-        contentBody = const NetProfitLossView();
-        break;
-      case 4:
-        contentBody = const SummaryReportsView();
-        break;
-      case 5:
-        contentBody = const RecycleBinView();
-        break;
-      case 6:
-        contentBody = SettingsView(
+    final Widget contentBody = switch (_selectedIndex) {
+      0 => const ChallanListView(),
+      1 => const PartiesView(),
+      2 => const LedgerCategoriesView(),
+      3 => const NetProfitLossView(),
+      4 => const SummaryReportsView(),
+      5 => const RecycleBinView(),
+      6 => SettingsView(
           key: ValueKey('settings_category_$_settingsCategoryIndex'),
           initialCategoryIndex: _settingsCategoryIndex,
-        );
-        break;
-      case 7:
-        contentBody = const CashBookView();
-        break;
-      default:
-        contentBody = const ChallanListView();
-    }
+        ),
+      7 => const CashBookView(),
+      _ => const ChallanListView(),
+    };
 
     final warningCount = provider.unpaidWarningCount;
     final recycleBinCount = provider.recycleBinCount;
     final isCollapsed = provider.isSidebarCollapsed;
 
-    // Mobile layout with drawer & bottom navigation bar
     if (isMobile) {
       return Scaffold(
         appBar: AppBar(
@@ -150,7 +268,11 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                   width: 26,
                   height: 26,
                   fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Icon(Icons.account_balance_wallet, size: 22, color: AppColors.primary),
+                  errorBuilder: (context, error, stackTrace) => Icon(
+                    Icons.account_balance_wallet,
+                    size: 22,
+                    color: AppColors.primary,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -170,24 +292,36 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                 child: InkWell(
                   onTap: () {
                     setState(() => _selectedIndex = 0);
-                    provider.setStatusFilter(provider.statusFilter == 'overdue' ? null : 'overdue');
+                    provider.setStatusFilter(
+                      provider.statusFilter == 'overdue' ? null : 'overdue',
+                    );
                   },
                   borderRadius: BorderRadius.circular(20),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE11D48).withValues(alpha: 0.15),
+                      color: AppColors.warningAccent.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFE11D48).withValues(alpha: 0.4)),
+                      border: Border.all(
+                        color: AppColors.warningAccent.withValues(alpha: 0.4),
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.warning_amber_rounded, size: 14, color: Color(0xFFE11D48)),
+                        const Icon(
+                          Icons.warning_amber_rounded,
+                          size: 14,
+                          color: AppColors.warningAccent,
+                        ),
                         const SizedBox(width: 4),
                         Text(
-                          '$warningCount Due',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFE11D48)),
+                          AppStrings.dueCountLabel(warningCount),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.warningAccent,
+                          ),
                         ),
                       ],
                     ),
@@ -196,7 +330,9 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
               ),
             IconButton(
               icon: Icon(
-                Theme.of(context).brightness == Brightness.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                Theme.of(context).brightness == Brightness.dark
+                    ? Icons.light_mode_outlined
+                    : Icons.dark_mode_outlined,
                 size: 20,
               ),
               tooltip: 'Theme',
@@ -204,7 +340,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
             ),
             IconButton(
               icon: const Icon(Icons.settings_outlined, size: 20),
-              tooltip: 'Settings',
+              tooltip: AppStrings.navSettings,
               onPressed: () => _navigateToSettings(categoryIndex: 0),
             ),
           ],
@@ -227,54 +363,18 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
       );
     }
 
-    // Desktop & Tablet Layout with animated collapsible sidebar
-    void switchTab(int index) {
-      if (_selectedIndex != index) {
-        setState(() => _selectedIndex = index);
-      }
-    }
-
-    return CallbackShortcuts(
-      bindings: {
-        if (auth.canCreateChallan)
-          const SingleActivator(LogicalKeyboardKey.keyN, meta: true): () => _openAddChallan(context),
-        if (auth.canCreateChallan)
-          const SingleActivator(LogicalKeyboardKey.keyN, control: true): () => _openAddChallan(context),
-        const SingleActivator(LogicalKeyboardKey.keyB, meta: true): () => provider.toggleSidebar(),
-        const SingleActivator(LogicalKeyboardKey.keyB, control: true): () => provider.toggleSidebar(),
-        const SingleActivator(LogicalKeyboardKey.digit1, meta: true): () => switchTab(0),
-        const SingleActivator(LogicalKeyboardKey.digit1, control: true): () => switchTab(0),
-        const SingleActivator(LogicalKeyboardKey.digit2, meta: true): () => switchTab(1),
-        const SingleActivator(LogicalKeyboardKey.digit2, control: true): () => switchTab(1),
-        const SingleActivator(LogicalKeyboardKey.digit3, meta: true): () => switchTab(2),
-        const SingleActivator(LogicalKeyboardKey.digit3, control: true): () => switchTab(2),
-        const SingleActivator(LogicalKeyboardKey.digit4, meta: true): () => switchTab(3),
-        const SingleActivator(LogicalKeyboardKey.digit4, control: true): () => switchTab(3),
-        const SingleActivator(LogicalKeyboardKey.digit5, meta: true): () => switchTab(4),
-        const SingleActivator(LogicalKeyboardKey.digit5, control: true): () => switchTab(4),
-        const SingleActivator(LogicalKeyboardKey.digit6, meta: true): () => switchTab(5),
-        const SingleActivator(LogicalKeyboardKey.digit6, control: true): () => switchTab(5),
-        const SingleActivator(LogicalKeyboardKey.digit7, meta: true): () => switchTab(6),
-        const SingleActivator(LogicalKeyboardKey.digit7, control: true): () => switchTab(6),
-        const SingleActivator(LogicalKeyboardKey.digit8, meta: true): () => switchTab(7),
-        const SingleActivator(LogicalKeyboardKey.digit8, control: true): () => switchTab(7),
-        const SingleActivator(LogicalKeyboardKey.f1): () => _showShortcutsDialog(context),
-        const SingleActivator(LogicalKeyboardKey.slash, meta: true): () => _showShortcutsDialog(context),
-        const SingleActivator(LogicalKeyboardKey.slash, control: true): () => _showShortcutsDialog(context),
-      },
-      child: Focus(
-        child: Scaffold(
+    return Scaffold(
       body: Row(
         children: [
           AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             curve: Curves.easeInOut,
-            width: isCollapsed ? 74 : 260,
+            width: isCollapsed ? 74 : 244,
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
               border: Border(
                 right: BorderSide(
-                  color: Theme.of(context).dividerColor.withValues(alpha: 0.15),
+                  color: AppColors.dividerLine(context),
                   width: 1,
                 ),
               ),
@@ -292,83 +392,6 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
           Expanded(child: contentBody),
         ],
       ),
-    ),
-      ),
-    );
-  }
-
-  void _showShortcutsDialog(BuildContext context) {
-    final shortcuts = const <MapEntry<String, String>>[
-      MapEntry('⌘ / Ctrl + N', 'New Challan & Bill Entry'),
-      MapEntry('⌘ / Ctrl + F', 'Focus Search Box (in Ledger / Parties)'),
-      MapEntry('⌘ / Ctrl + 1..7', 'Switch Sidebar Screen (1: Ledger .. 7: Settings)'),
-      MapEntry('⌘ / Ctrl + B', 'Collapse / Expand Sidebar'),
-      MapEntry('↑ / ↓', 'Move Table Selection Up / Down (auto-scrolls)'),
-      MapEntry('PageUp / PageDown', 'Jump 10 Rows Up / Down'),
-      MapEntry('Home / End', 'Jump to First / Last Row'),
-      MapEntry('Enter', 'Open / View Selected Row (or select Party in dropdown)'),
-      MapEntry('F2 or E', 'Edit Selected Row'),
-      MapEntry('P', 'Print Tax Invoice (Selected Challan)'),
-      MapEntry('⌘ + Backspace / Del', 'Delete Selected Row'),
-      MapEntry('Tab / Enter (in Forms)', 'Move to Next Field (Excel Row Flow)'),
-      MapEntry('⌘ / Ctrl + S or Enter', 'Save Entry in Form'),
-      MapEntry('Esc', 'Clear Search / Close Form'),
-    ];
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        title: const Row(
-          children: [
-            Icon(Icons.keyboard_alt_outlined, size: 22),
-            SizedBox(width: 10),
-            Text('Keyboard Shortcuts', style: TextStyle(fontWeight: FontWeight.bold)),
-          ],
-        ),
-        content: SizedBox(
-          width: 480,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: shortcuts.map((s) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
-                        ),
-                        child: Text(
-                          s.key,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(s.value, style: const TextStyle(fontSize: 13)),
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-        ),
-        actions: [
-          ElevatedButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
     );
   }
 
@@ -381,18 +404,18 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
     required int recycleBinCount,
     required bool isDrawer,
   }) {
-    final userName = provider.adminName.isNotEmpty ? provider.adminName : 'OM Mavtar Admin';
+    final userName =
+        provider.adminName.isNotEmpty ? provider.adminName : AppStrings.defaultAdminName;
 
     return Column(
       children: [
-        // TOP HEADER: LOGO & PROFILE
         isCollapsed
             ? Padding(
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 child: Column(
                   children: [
                     Tooltip(
-                      message: '$userName (Click to customize Profile & Logo)',
+                      message: '$userName (${AppStrings.customizeLogoTooltip})',
                       child: AppLogoWidget(
                         size: 40,
                         showEditBadge: true,
@@ -402,7 +425,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                     const SizedBox(height: 10),
                     IconButton(
                       icon: const Icon(Icons.menu, size: 20),
-                      tooltip: 'Expand Sidebar',
+                      tooltip: AppStrings.expandSidebar,
                       onPressed: () => provider.toggleSidebar(),
                     ),
                   ],
@@ -413,7 +436,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                 child: Row(
                   children: [
                     Tooltip(
-                      message: 'Click to customize Profile & Logo',
+                      message: AppStrings.customizeLogoTooltip,
                       child: AppLogoWidget(
                         size: 42,
                         showEditBadge: true,
@@ -444,11 +467,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                                 style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w500,
-                                  color: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.color
-                                      ?.withValues(alpha: 0.7),
+                                  color: AppColors.mutedBodyText(context),
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -460,7 +479,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                     if (!isDrawer)
                       IconButton(
                         icon: const Icon(Icons.menu_open, size: 20),
-                        tooltip: 'Collapse Sidebar',
+                        tooltip: AppStrings.collapseSidebar,
                         onPressed: () => provider.toggleSidebar(),
                       ),
                   ],
@@ -469,7 +488,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
         const Divider(height: 1),
         const SizedBox(height: 8),
 
-        // NAV MENU ITEMS
+        // SINGLE-WORD NAVIGATION MENU
         Expanded(
           child: ListView(
             padding: EdgeInsets.symmetric(horizontal: isCollapsed ? 8 : 12),
@@ -479,8 +498,10 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                   index: 0,
                   icon: Icons.receipt_long_outlined,
                   activeIcon: Icons.receipt_long,
-                  label: 'Challan Ledger',
-                  badge: warningCount > 0 ? '$warningCount Alert' : '${provider.challans.length}',
+                  label: AppStrings.navChallans,
+                  badge: warningCount > 0
+                      ? AppStrings.alertCountLabel(warningCount)
+                      : '${provider.challans.length}',
                   isWarningBadge: warningCount > 0,
                   isCollapsed: isCollapsed,
                   isDrawer: isDrawer,
@@ -489,7 +510,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                   index: 1,
                   icon: Icons.people_outline,
                   activeIcon: Icons.people,
-                  label: 'Parties Directory',
+                  label: AppStrings.navParties,
                   badge: '${provider.parties.length}',
                   isCollapsed: isCollapsed,
                   isDrawer: isDrawer,
@@ -499,7 +520,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                 index: 2,
                 icon: Icons.category_outlined,
                 activeIcon: Icons.category,
-                label: 'Expense & Income Categories',
+                label: AppStrings.navCategories,
                 badge: '${provider.ledgerCategoryItems.length}',
                 isCollapsed: isCollapsed,
                 isDrawer: isDrawer,
@@ -509,7 +530,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                   index: 3,
                   icon: Icons.analytics_outlined,
                   activeIcon: Icons.analytics,
-                  label: 'Net Profit - Loss',
+                  label: AppStrings.navProfitLoss,
                   isCollapsed: isCollapsed,
                   isDrawer: isDrawer,
                 ),
@@ -517,7 +538,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                   index: 4,
                   icon: Icons.bar_chart_outlined,
                   activeIcon: Icons.bar_chart,
-                  label: 'Financial Reports',
+                  label: AppStrings.navReports,
                   isCollapsed: isCollapsed,
                   isDrawer: isDrawer,
                 ),
@@ -526,9 +547,9 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                 index: 7,
                 icon: Icons.account_balance_wallet_outlined,
                 activeIcon: Icons.account_balance_wallet,
-                label: 'Cash Book',
+                label: AppStrings.navCashbook,
                 badge: provider.isCashBookLowBalance
-                    ? 'Low Alert'
+                    ? AppStrings.lowBalanceAlert
                     : (provider.cashBookEntries.isNotEmpty
                         ? Formatters.currency(provider.cashBookBalance)
                         : null),
@@ -540,9 +561,8 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                 index: 5,
                 icon: Icons.delete_outline,
                 activeIcon: Icons.delete,
-                label: 'Recycle Bin',
+                label: AppStrings.navTrash,
                 badge: recycleBinCount > 0 ? '$recycleBinCount' : null,
-                isWarningBadge: false,
                 isCollapsed: isCollapsed,
                 isDrawer: isDrawer,
               ),
@@ -550,7 +570,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                 index: 6,
                 icon: Icons.settings_outlined,
                 activeIcon: Icons.settings,
-                label: 'Settings',
+                label: AppStrings.navSettings,
                 isCollapsed: isCollapsed,
                 isDrawer: isDrawer,
               ),
@@ -558,60 +578,91 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
           ),
         ),
 
-        // PRIMARY ACTION BUTTON IN SIDEBAR (DESKTOP ONLY — HIDDEN IN MOBILE DRAWER)
+        // PRIMARY ACTION & SHORTCUT GUIDE IN SIDEBAR (DESKTOP)
         if (!isDrawer)
           Padding(
             padding: EdgeInsets.all(isCollapsed ? 8 : 14),
             child: isCollapsed
-                ? Tooltip(
-                    message: 'New Challan Entry',
-                    child: IconButton.filled(
-                      style: IconButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.all(12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                ? Column(
+                    children: [
+                      Tooltip(
+                        message: AppStrings.newChallanEntry,
+                        child: IconButton.filled(
+                          style: IconButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: AppColors.white,
+                            padding: const EdgeInsets.all(12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          icon: const Icon(Icons.add, size: 20),
+                          onPressed: () => _openAddChallan(context),
                         ),
                       ),
-                      icon: const Icon(Icons.add, size: 20),
-                      onPressed: () => _openAddChallan(context),
-                    ),
+                      const SizedBox(height: 6),
+                      IconButton(
+                        tooltip: AppStrings.shortcutsTooltip,
+                        icon: const Icon(Icons.keyboard_alt_outlined, size: 19),
+                        onPressed: () => ShortcutsCheatSheetDialog.show(context),
+                      ),
+                    ],
                   )
-                : SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                : Column(
+                    children: [
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: AppColors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text(
+                            AppStrings.newChallanEntry,
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          onPressed: () => _openAddChallan(context),
                         ),
                       ),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text(
-                        'New Challan Entry',
-                        style: TextStyle(fontWeight: FontWeight.bold),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 9),
+                            side: BorderSide(color: AppColors.dividerLine(context, alpha: 0.25)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                          ),
+                          icon: Icon(Icons.keyboard_alt_outlined, size: 16, color: AppColors.primary),
+                          label: const Text(
+                            '${AppStrings.keyboardShortcutsBtn} (F1)',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
+                          onPressed: () => ShortcutsCheatSheetDialog.show(context),
+                        ),
                       ),
-                      onPressed: () {
-                        _openAddChallan(context);
-                      },
-                    ),
+                    ],
                   ),
           ),
 
         const Divider(height: 1),
 
-        // FOOTER: PROFILE DETAILS (CLICKABLE TO OPEN SETTINGS PROFILE SECTION)
+        // FOOTER: PROFILE DETAILS
         isCollapsed
             ? Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Tooltip(
-                  message: '$userName (Click to customize Profile in Settings)',
+                  message: '$userName (${AppStrings.customizeLogoTooltip})',
                   child: IconButton(
                     icon: const Icon(Icons.tune_outlined, size: 20),
-                    tooltip: 'Settings & Profile',
+                    tooltip: AppStrings.settingsAndProfile,
                     onPressed: () => _navigateToSettings(categoryIndex: 0),
                   ),
                 ),
@@ -627,10 +678,10 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).dividerColor.withValues(alpha: 0.05),
+                      color: AppColors.dividerLine(context, alpha: 0.05),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: Theme.of(context).dividerColor.withValues(alpha: 0.12),
+                        color: AppColors.dividerLine(context, alpha: 0.12),
                       ),
                     ),
                     child: Row(
@@ -654,11 +705,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                                 userName,
                                 style: TextStyle(
                                   fontSize: 10.5,
-                                  color: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.color
-                                      ?.withValues(alpha: 0.75),
+                                  color: AppColors.mutedBodyText(context, alpha: 0.75),
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -668,7 +715,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                         Icon(
                           Icons.arrow_forward_ios_rounded,
                           size: 11,
-                          color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.5),
+                          color: AppColors.mutedBodyText(context, alpha: 0.5),
                         ),
                       ],
                     ),
@@ -697,13 +744,13 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
         child: Tooltip(
           message: label,
           child: Material(
-            color: isSelected ? AppColors.primary.withValues(alpha: 0.15) : Colors.transparent,
+            color: isSelected
+                ? AppColors.primary.withValues(alpha: 0.15)
+                : AppColors.transparent,
             borderRadius: BorderRadius.circular(10),
             child: InkWell(
               borderRadius: BorderRadius.circular(10),
-              onTap: () {
-                setState(() => _selectedIndex = index);
-              },
+              onTap: () => setState(() => _selectedIndex = index),
               child: SizedBox(
                 height: 44,
                 child: Center(
@@ -743,7 +790,9 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Material(
-        color: isSelected ? AppColors.primary.withValues(alpha: 0.12) : Colors.transparent,
+        color: isSelected
+            ? AppColors.primary.withValues(alpha: 0.12)
+            : AppColors.transparent,
         borderRadius: BorderRadius.circular(10),
         child: ListTile(
           dense: true,
@@ -756,6 +805,8 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
           ),
           title: Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 14,
               fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
@@ -772,7 +823,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                         ? AppColors.warningText
                         : isSelected
                             ? AppColors.primary
-                            : Theme.of(context).dividerColor.withValues(alpha: 0.2),
+                            : AppColors.dividerLine(context, alpha: 0.2),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -781,7 +832,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
                       color: (isWarningBadge || isSelected)
-                          ? Colors.white
+                          ? AppColors.white
                           : Theme.of(context).textTheme.bodySmall?.color,
                     ),
                   ),
@@ -807,28 +858,28 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
         index: 0,
         icon: Icons.receipt_long_outlined,
         activeIcon: Icons.receipt_long,
-        label: 'Challans',
+        label: AppStrings.mobileTabChallans,
         badge: warningCount,
       ),
       (
         index: 1,
         icon: Icons.people_alt_outlined,
         activeIcon: Icons.people_alt,
-        label: 'Parties',
+        label: AppStrings.mobileTabParties,
         badge: 0,
       ),
       (
         index: 3,
         icon: Icons.analytics_outlined,
         activeIcon: Icons.analytics,
-        label: 'P & L',
+        label: AppStrings.mobileTabProfitLoss,
         badge: 0,
       ),
       (
         index: 4,
         icon: Icons.assessment_outlined,
         activeIcon: Icons.assessment,
-        label: 'Reports',
+        label: AppStrings.mobileTabReports,
         badge: 0,
       ),
     ];
@@ -837,9 +888,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         border: Border(
-          top: BorderSide(
-            color: Theme.of(context).dividerColor.withValues(alpha: 0.15),
-          ),
+          top: BorderSide(color: AppColors.dividerLine(context)),
         ),
       ),
       child: SafeArea(
@@ -854,7 +903,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                 size: 22,
                 color: isSelected
                     ? primaryColor
-                    : Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
+                    : AppColors.mutedBodyText(context),
               );
 
               return Expanded(
@@ -868,13 +917,13 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                         decoration: BoxDecoration(
                           color: isSelected
                               ? primaryColor.withValues(alpha: 0.14)
-                              : Colors.transparent,
+                              : AppColors.transparent,
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: item.badge > 0
                             ? Badge(
                                 label: Text('${item.badge}'),
-                                backgroundColor: const Color(0xFFE11D48),
+                                backgroundColor: AppColors.warningAccent,
                                 child: iconWidget,
                               )
                             : iconWidget,
@@ -887,7 +936,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                           fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                           color: isSelected
                               ? primaryColor
-                              : Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.8),
+                              : AppColors.mutedBodyText(context, alpha: 0.8),
                         ),
                       ),
                     ],
