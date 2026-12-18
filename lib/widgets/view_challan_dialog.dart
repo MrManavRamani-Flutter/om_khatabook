@@ -16,19 +16,11 @@ import 'invoice_preview_dialog.dart';
 import 'password_confirmation_dialog.dart';
 
 /// Full-screen Formal Commercial Bill / Delivery Challan Detail View.
-/// Uses a clean, structured official-style bill sheet layout (non-government
-/// commercial format) with itemized grid, Indian-words total, and signatures.
+/// Matches the active app theme (Dark/Light) and spans full screen width.
 class ViewChallanDialog extends StatelessWidget {
   final ChallanEntry entry;
 
   const ViewChallanDialog({super.key, required this.entry});
-
-  static const _ink = Color(0xFF0F172A);
-  static const _mutedInk = Color(0xFF475569);
-  static const _border = Color(0xFF94A3B8);
-  static const _softBorder = Color(0xFFCBD5E1);
-  static const _headerBg = Color(0xFFF1F5F9);
-  static const _accentNavy = Color(0xFF1E3A5F);
 
   Future<void> _showDeleteConfirm(BuildContext context) async {
     final confirmed = await promptPasswordConfirmation(
@@ -90,6 +82,7 @@ class ViewChallanDialog extends StatelessWidget {
         provider.auditLogs.where((l) => l.entityId == entry.id).toList();
     final hasWarning = entry.hasWarning;
     final isCash = entry.paymentOption == PaymentOption.cash;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 768;
 
@@ -133,32 +126,25 @@ class ViewChallanDialog extends StatelessWidget {
             ],
           ),
           body: SingleChildScrollView(
-            padding: EdgeInsets.symmetric(
-              horizontal: isMobile ? 10 : 24,
-              vertical: isMobile ? 12 : 18,
-            ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 960),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildStatusBanner(context, isCash, hasWarning),
-                    const SizedBox(height: 14),
-                    _buildFormalBillSheet(
-                      context: context,
-                      provider: provider,
-                      party: party,
-                      isCash: isCash,
-                      isMobile: isMobile,
-                    ),
-                    if (auth.canViewAuditLogs && challanLogs.isNotEmpty) ...[
-                      const SizedBox(height: 16),
-                      _buildModificationHistory(context, challanLogs),
-                    ],
-                  ],
+            padding: EdgeInsets.all(isMobile ? 10 : 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildStatusBanner(context, isCash, hasWarning),
+                const SizedBox(height: 12),
+                _buildFormalBillSheet(
+                  context: context,
+                  provider: provider,
+                  party: party,
+                  isCash: isCash,
+                  isDark: isDark,
+                  isMobile: isMobile,
                 ),
-              ),
+                if (auth.canViewAuditLogs && challanLogs.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  _buildModificationHistory(context, challanLogs),
+                ],
+              ],
             ),
           ),
           bottomNavigationBar: _buildBottomActionBar(context, auth, isMobile),
@@ -219,36 +205,38 @@ class ViewChallanDialog extends StatelessWidget {
     required ChallanProvider provider,
     required Party? party,
     required bool isCash,
+    required bool isDark,
     required bool isMobile,
   }) {
     final companyName = provider.companyName.isNotEmpty
         ? provider.companyName
         : AppStrings.defaultCompanyNameUpper;
 
+    final borderCol = AppColors.dividerLine(context, alpha: isDark ? 0.25 : 0.35);
+    final softBorderCol =
+        AppColors.dividerLine(context, alpha: isDark ? 0.14 : 0.2);
+    final headerBg = AppColors.tableHeaderBg(isDark);
+    final ink = isDark ? AppColors.white : const Color(0xFF0F172A);
+    final mutedInk = AppColors.mutedBodyText(context) ?? AppColors.grey;
+
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: _border, width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.14),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: borderCol, width: 1.4),
       ),
+      clipBehavior: Clip.antiAlias,
       child: DefaultTextStyle(
-        style: const TextStyle(color: _ink, fontSize: 12),
+        style: TextStyle(color: ink, fontSize: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 1. TOP TITLE BAR (OFFICIAL-STYLE COMMERCIAL BILL HEADER)
+            // 1. TOP TITLE BAR
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-              decoration: const BoxDecoration(
-                color: _accentNavy,
-                border: Border(bottom: BorderSide(color: _border, width: 1.2)),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: isDark ? 0.22 : 0.12),
+                border: Border(bottom: BorderSide(color: borderCol, width: 1.2)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -257,17 +245,17 @@ class ViewChallanDialog extends StatelessWidget {
                     entry.gstBillNo.isNotEmpty
                         ? 'DELIVERY CHALLAN / TAX BILL'
                         : 'DELIVERY CHALLAN / COMMERCIAL BILL',
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: AppColors.primary,
                       fontSize: 12.5,
                       fontWeight: FontWeight.bold,
-                      letterSpacing: 1.1,
+                      letterSpacing: 1.0,
                     ),
                   ),
-                  const Text(
+                  Text(
                     'ORIGINAL FOR RECIPIENT',
                     style: TextStyle(
-                      color: Color(0xFFCBD5E1),
+                      color: mutedInk,
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.7,
@@ -278,34 +266,75 @@ class ViewChallanDialog extends StatelessWidget {
             ),
 
             // 2. FIRM LETTERHEAD + CHALLAN METADATA BOX
-            _buildBillHeaderSection(provider, companyName, isMobile),
+            _buildBillHeaderSection(
+              provider: provider,
+              companyName: companyName,
+              isMobile: isMobile,
+              borderCol: borderCol,
+              softBorderCol: softBorderCol,
+              headerBg: headerBg,
+              ink: ink,
+              mutedInk: mutedInk,
+            ),
 
             // 3. BILLED TO (PARTY) + PAYMENT METADATA (2-COLUMN GRID)
-            _buildPartyAndPaymentGrid(party, isCash, isMobile),
+            _buildPartyAndPaymentGrid(
+              party: party,
+              isCash: isCash,
+              isMobile: isMobile,
+              borderCol: borderCol,
+              softBorderCol: softBorderCol,
+              ink: ink,
+              mutedInk: mutedInk,
+            ),
 
             // 4. ITEMIZED PARTICULARS TABLE WITH GRID BORDERS
-            _buildItemizedBillTable(),
+            _buildItemizedBillTable(
+              borderCol: borderCol,
+              softBorderCol: softBorderCol,
+              headerBg: headerBg,
+              ink: ink,
+              mutedInk: mutedInk,
+            ),
 
             // 5. AMOUNT IN WORDS + TOTALS BREAKDOWN
-            _buildWordsAndTotalsSplit(isCash, isMobile),
+            _buildWordsAndTotalsSplit(
+              isCash: isCash,
+              isMobile: isMobile,
+              borderCol: borderCol,
+              softBorderCol: softBorderCol,
+              headerBg: headerBg,
+              ink: ink,
+              mutedInk: mutedInk,
+            ),
 
             // 6. SIGNATURE & DECLARATION FOOTER
-            _buildSignatureFooter(companyName, isMobile),
+            _buildSignatureFooter(
+              companyName: companyName,
+              isMobile: isMobile,
+              borderCol: borderCol,
+              mutedInk: mutedInk,
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildBillHeaderSection(
-    ChallanProvider provider,
-    String companyName,
-    bool isMobile,
-  ) {
+  Widget _buildBillHeaderSection({
+    required ChallanProvider provider,
+    required String companyName,
+    required bool isMobile,
+    required Color borderCol,
+    required Color softBorderCol,
+    required Color headerBg,
+    required Color ink,
+    required Color mutedInk,
+  }) {
     final firmBlock = Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        const AppLogoWidget(size: 54, borderRadius: 8, showEditBadge: false),
+        const AppLogoWidget(size: 50, borderRadius: 8, showEditBadge: false),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -313,10 +342,10 @@ class ViewChallanDialog extends StatelessWidget {
             children: [
               Text(
                 companyName,
-                style: const TextStyle(
-                  fontSize: 17,
+                style: TextStyle(
+                  fontSize: 16.5,
                   fontWeight: FontWeight.w900,
-                  color: _accentNavy,
+                  color: AppColors.primary,
                   letterSpacing: 0.3,
                 ),
               ),
@@ -325,19 +354,19 @@ class ViewChallanDialog extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 1),
                   child: Text(
                     provider.companyTagline,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
-                      color: _mutedInk,
+                      color: mutedInk,
                     ),
                   ),
                 ),
               if (provider.companyAddress.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.only(top: 3),
+                  padding: const EdgeInsets.only(top: 2),
                   child: Text(
                     provider.companyAddress,
-                    style: const TextStyle(fontSize: 11, color: _ink),
+                    style: TextStyle(fontSize: 11, color: ink),
                   ),
                 ),
               if (provider.companyGstin.isNotEmpty ||
@@ -350,16 +379,16 @@ class ViewChallanDialog extends StatelessWidget {
                       if (provider.companyGstin.isNotEmpty)
                         Text(
                           'GSTIN: ${provider.companyGstin}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color: _ink,
+                            color: ink,
                           ),
                         ),
                       if (provider.companyPhone.isNotEmpty)
                         Text(
                           'Ph: ${provider.companyPhone}',
-                          style: const TextStyle(fontSize: 11, color: _ink),
+                          style: TextStyle(fontSize: 11, color: ink),
                         ),
                     ],
                   ),
@@ -373,46 +402,80 @@ class ViewChallanDialog extends StatelessWidget {
     final metaBox = Container(
       width: isMobile ? double.infinity : 290,
       decoration: BoxDecoration(
-        color: _headerBg,
-        border: Border.all(color: _softBorder),
+        color: headerBg,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: softBorderCol),
       ),
       child: Column(
         children: [
-          _metaGridRow('Challan No.', '#${entry.challanNo}', boldValue: true),
-          _metaGridRow('Challan Date', Formatters.date(entry.date)),
+          _metaGridRow(
+            'Challan No.',
+            '#${entry.challanNo}',
+            boldValue: true,
+            softBorderCol: softBorderCol,
+            ink: ink,
+            mutedInk: mutedInk,
+          ),
+          _metaGridRow(
+            'Challan Date',
+            Formatters.date(entry.date),
+            softBorderCol: softBorderCol,
+            ink: ink,
+            mutedInk: mutedInk,
+          ),
           if (entry.gstBillNo.isNotEmpty)
-            _metaGridRow('GST Bill No.', entry.gstBillNo, boldValue: true),
-          _metaGridRow('Payment Mode', entry.paymentOption.label),
+            _metaGridRow(
+              'GST Bill No.',
+              entry.gstBillNo,
+              boldValue: true,
+              softBorderCol: softBorderCol,
+              ink: ink,
+              mutedInk: mutedInk,
+            ),
+          _metaGridRow(
+            'Payment Mode',
+            entry.paymentOption.label,
+            softBorderCol: softBorderCol,
+            ink: ink,
+            mutedInk: mutedInk,
+          ),
           if (entry.paymentDueDate != null)
             _metaGridRow(
               'Due Date',
               Formatters.date(entry.paymentDueDate!),
-              valueColor:
-                  entry.isPaymentOverdue ? const Color(0xFFB91C1C) : _accentNavy,
+              valueColor: entry.isPaymentOverdue
+                  ? AppColors.warningText
+                  : AppColors.primary,
               boldValue: true,
               isLast: true,
+              softBorderCol: softBorderCol,
+              ink: ink,
+              mutedInk: mutedInk,
             )
           else
             _metaGridRow(
               'Created',
               Formatters.date(entry.createdAt),
               isLast: true,
+              softBorderCol: softBorderCol,
+              ink: ink,
+              mutedInk: mutedInk,
             ),
         ],
       ),
     );
 
     return Container(
-      padding: EdgeInsets.all(isMobile ? 12 : 16),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: _border, width: 1.2)),
+      padding: EdgeInsets.all(isMobile ? 10 : 14),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: borderCol, width: 1.2)),
       ),
       child: isMobile
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 firmBlock,
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 metaBox,
               ],
             )
@@ -430,6 +493,9 @@ class ViewChallanDialog extends StatelessWidget {
   Widget _metaGridRow(
     String label,
     String value, {
+    required Color softBorderCol,
+    required Color ink,
+    required Color mutedInk,
     bool boldValue = false,
     Color? valueColor,
     bool isLast = false,
@@ -437,21 +503,20 @@ class ViewChallanDialog extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        border: isLast
-            ? null
-            : const Border(bottom: BorderSide(color: _softBorder)),
+        border: isLast ? null : Border(bottom: BorderSide(color: softBorderCol)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w600,
-              color: _mutedInk,
+              color: mutedInk,
             ),
           ),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               value,
@@ -460,7 +525,7 @@ class ViewChallanDialog extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: boldValue ? FontWeight.bold : FontWeight.w600,
-                color: valueColor ?? _ink,
+                color: valueColor ?? ink,
               ),
             ),
           ),
@@ -469,55 +534,59 @@ class ViewChallanDialog extends StatelessWidget {
     );
   }
 
-  Widget _buildPartyAndPaymentGrid(
-    Party? party,
-    bool isCash,
-    bool isMobile,
-  ) {
+  Widget _buildPartyAndPaymentGrid({
+    required Party? party,
+    required bool isCash,
+    required bool isMobile,
+    required Color borderCol,
+    required Color softBorderCol,
+    required Color ink,
+    required Color mutedInk,
+  }) {
     final partyBox = Padding(
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'BILLED TO (PARTY DETAILS)',
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.bold,
               letterSpacing: 0.7,
-              color: _accentNavy,
+              color: AppColors.primary,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
           Text(
             'M/s ${entry.partyName}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.bold,
-              color: _ink,
+              color: ink,
             ),
           ),
           if (party != null && party.address.isNotEmpty) ...[
-            const SizedBox(height: 3),
+            const SizedBox(height: 2),
             Text(
               'Address: ${party.address}',
-              style: const TextStyle(fontSize: 11, color: _ink),
+              style: TextStyle(fontSize: 11, color: ink),
             ),
           ],
           if (party != null && party.phone.isNotEmpty) ...[
             const SizedBox(height: 2),
             Text(
               'Phone: ${party.phone}',
-              style: const TextStyle(fontSize: 11, color: _ink),
+              style: TextStyle(fontSize: 11, color: ink),
             ),
           ],
           const SizedBox(height: 2),
           Text(
             'GSTIN: ${party != null && party.gstNumber.isNotEmpty ? party.gstNumber : "Unregistered / N/A"}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: _mutedInk,
+              color: mutedInk,
             ),
           ),
         ],
@@ -528,60 +597,96 @@ class ViewChallanDialog extends StatelessWidget {
         ? 'PARTIALLY PAID'
         : (entry.isFullyPaid ? 'PAID' : 'UNPAID / DUE');
     final statusColor = entry.isFullyPaid
-        ? const Color(0xFF15803D)
+        ? AppColors.successText
         : (entry.isPartiallyPaid
-            ? const Color(0xFFB45309)
-            : const Color(0xFFB91C1C));
+            ? AppColors.pendingText
+            : AppColors.warningText);
 
     final paymentBox = Padding(
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'DISPATCH & PAYMENT DETAILS',
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.bold,
               letterSpacing: 0.7,
-              color: _accentNavy,
+              color: AppColors.primary,
             ),
           ),
-          const SizedBox(height: 6),
-          _billKvLine('Payment Status', statusLabel, valueColor: statusColor),
+          const SizedBox(height: 5),
+          _billKvLine(
+            'Payment Status',
+            statusLabel,
+            ink: ink,
+            mutedInk: mutedInk,
+            valueColor: statusColor,
+          ),
           if (entry.paymentDueDate != null)
             _billKvLine(
               'Due Countdown',
               entry.paymentDueCountdownText,
+              ink: ink,
+              mutedInk: mutedInk,
               valueColor: entry.isPaymentOverdue
-                  ? const Color(0xFFB91C1C)
-                  : _accentNavy,
+                  ? AppColors.warningText
+                  : AppColors.primary,
             ),
           if (!isCash && entry.chequeDetails != null) ...[
-            _billKvLine('Cheque No.', entry.chequeDetails!.chequeNo),
-            _billKvLine('Bank Name', entry.chequeDetails!.bankName),
+            _billKvLine(
+              'Cheque No.',
+              entry.chequeDetails!.chequeNo,
+              ink: ink,
+              mutedInk: mutedInk,
+            ),
+            _billKvLine(
+              'Bank Name',
+              entry.chequeDetails!.bankName,
+              ink: ink,
+              mutedInk: mutedInk,
+            ),
             _billKvLine(
               'Cheque Date',
               Formatters.date(entry.chequeDetails!.chequeDate),
+              ink: ink,
+              mutedInk: mutedInk,
             ),
-            _billKvLine('Cheque Status', entry.chequeDetails!.status.label),
+            _billKvLine(
+              'Cheque Status',
+              entry.chequeDetails!.status.label,
+              ink: ink,
+              mutedInk: mutedInk,
+            ),
           ],
-          _billKvLine('Prepared By', '@${entry.createdBy}'),
-          if (entry.notes.isNotEmpty) _billKvLine('Remarks', entry.notes),
+          _billKvLine(
+            'Prepared By',
+            '@${entry.createdBy}',
+            ink: ink,
+            mutedInk: mutedInk,
+          ),
+          if (entry.notes.isNotEmpty)
+            _billKvLine(
+              'Remarks',
+              entry.notes,
+              ink: ink,
+              mutedInk: mutedInk,
+            ),
         ],
       ),
     );
 
     return Container(
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: _border, width: 1.2)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: borderCol, width: 1.2)),
       ),
       child: isMobile
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 partyBox,
-                const Divider(height: 1, color: _softBorder),
+                Divider(height: 1, color: softBorderCol),
                 paymentBox,
               ],
             )
@@ -590,7 +695,7 @@ class ViewChallanDialog extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(child: partyBox),
-                  const VerticalDivider(width: 1, color: _border),
+                  VerticalDivider(width: 1, color: borderCol),
                   Expanded(child: paymentBox),
                 ],
               ),
@@ -598,7 +703,13 @@ class ViewChallanDialog extends StatelessWidget {
     );
   }
 
-  Widget _billKvLine(String label, String value, {Color? valueColor}) {
+  Widget _billKvLine(
+    String label,
+    String value, {
+    required Color ink,
+    required Color mutedInk,
+    Color? valueColor,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 3),
       child: Row(
@@ -608,10 +719,10 @@ class ViewChallanDialog extends StatelessWidget {
             width: 105,
             child: Text(
               '$label:',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: _mutedInk,
+                color: mutedInk,
               ),
             ),
           ),
@@ -621,7 +732,7 @@ class ViewChallanDialog extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
-                color: valueColor ?? _ink,
+                color: valueColor ?? ink,
               ),
             ),
           ),
@@ -630,7 +741,13 @@ class ViewChallanDialog extends StatelessWidget {
     );
   }
 
-  Widget _buildItemizedBillTable() {
+  Widget _buildItemizedBillTable({
+    required Color borderCol,
+    required Color softBorderCol,
+    required Color headerBg,
+    required Color ink,
+    required Color mutedInk,
+  }) {
     final qtyDisplay = entry.qty > 0
         ? (entry.qty % 1 == 0
             ? entry.qty.toStringAsFixed(0)
@@ -647,109 +764,126 @@ class ViewChallanDialog extends StatelessWidget {
         entry.gstAmount > 0 ? Formatters.currency(entry.gstAmount) : '-';
 
     return Container(
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: _border, width: 1.2)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: borderCol, width: 1.2)),
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 957),
-          child: Table(
-            border: const TableBorder(
-              horizontalInside: BorderSide(color: _softBorder, width: 1),
-              verticalInside: BorderSide(color: _softBorder, width: 1),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final tableWidth =
+              constraints.maxWidth >= 900 ? constraints.maxWidth : 900.0;
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(
+              width: tableWidth,
+              child: Table(
+                border: TableBorder(
+                  horizontalInside: BorderSide(color: softBorderCol, width: 1),
+                  verticalInside: BorderSide(color: softBorderCol, width: 1),
+                ),
+                columnWidths: const {
+                  0: FixedColumnWidth(44), // Sr
+                  1: FixedColumnWidth(100), // Design
+                  2: FlexColumnWidth(3), // Description / Size
+                  3: FixedColumnWidth(70), // Qty
+                  4: FixedColumnWidth(100), // Rate
+                  5: FixedColumnWidth(116), // Challan Amt
+                  6: FixedColumnWidth(100), // Discount
+                  7: FixedColumnWidth(100), // GST
+                  8: FixedColumnWidth(120), // Final Amt
+                },
+                children: [
+                  TableRow(
+                    decoration: BoxDecoration(color: headerBg),
+                    children: [
+                      _BillTh('SR.', align: TextAlign.center, color: AppColors.primary),
+                      _BillTh('DESIGN NO.', color: AppColors.primary),
+                      _BillTh('DESCRIPTION / SIZE', color: AppColors.primary),
+                      _BillTh('QTY', align: TextAlign.right, color: AppColors.primary),
+                      _BillTh('RATE', align: TextAlign.right, color: AppColors.primary),
+                      _BillTh('AMOUNT', align: TextAlign.right, color: AppColors.primary),
+                      _BillTh('DISC.', align: TextAlign.right, color: AppColors.primary),
+                      _BillTh('GST', align: TextAlign.right, color: AppColors.primary),
+                      _BillTh('NET TOTAL', align: TextAlign.right, color: AppColors.primary),
+                    ],
+                  ),
+                  TableRow(
+                    children: [
+                      _BillTd('1', align: TextAlign.center, color: ink),
+                      _BillTd(designDisplay, bold: true, color: AppColors.infoBlue),
+                      _BillTd(descDisplay, bold: true, color: ink),
+                      _BillTd(qtyDisplay, align: TextAlign.right, color: ink),
+                      _BillTd(
+                        rateDisplay,
+                        align: TextAlign.right,
+                        color: ink,
+                      ),
+                      _BillTd(
+                        Formatters.currency(entry.challanAmount),
+                        align: TextAlign.right,
+                        color: ink,
+                      ),
+                      _BillTd(
+                        discDisplay,
+                        align: TextAlign.right,
+                        color: entry.discountAmount > 0
+                            ? AppColors.amberAccent
+                            : mutedInk,
+                      ),
+                      _BillTd(
+                        gstDisplay,
+                        align: TextAlign.right,
+                        color: entry.gstAmount > 0 ? AppColors.primary : mutedInk,
+                      ),
+                      _BillTd(
+                        Formatters.currency(entry.finalAmount),
+                        align: TextAlign.right,
+                        bold: true,
+                        color: AppColors.primary,
+                      ),
+                    ],
+                  ),
+                  TableRow(
+                    decoration: BoxDecoration(color: headerBg),
+                    children: [
+                      _BillTd('', align: TextAlign.center, color: ink),
+                      _BillTd('', color: ink),
+                      _BillTd('TOTAL', bold: true, align: TextAlign.right, color: ink),
+                      _BillTd(qtyDisplay, align: TextAlign.right, bold: true, color: ink),
+                      _BillTd('', color: ink),
+                      _BillTd(
+                        Formatters.currency(entry.challanAmount),
+                        align: TextAlign.right,
+                        bold: true,
+                        color: ink,
+                      ),
+                      _BillTd(discDisplay, align: TextAlign.right, bold: true, color: ink),
+                      _BillTd(gstDisplay, align: TextAlign.right, bold: true, color: ink),
+                      _BillTd(
+                        Formatters.currency(entry.finalAmount),
+                        align: TextAlign.right,
+                        bold: true,
+                        color: AppColors.primary,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-            columnWidths: const {
-              0: FixedColumnWidth(44), // Sr
-              1: FixedColumnWidth(96), // Design
-              2: FlexColumnWidth(3), // Description / Size
-              3: FixedColumnWidth(68), // Qty
-              4: FixedColumnWidth(96), // Rate
-              5: FixedColumnWidth(112), // Challan Amt
-              6: FixedColumnWidth(98), // Discount
-              7: FixedColumnWidth(98), // GST
-              8: FixedColumnWidth(116), // Final Amt
-            },
-            children: [
-              // TABLE HEADER
-              const TableRow(
-                decoration: BoxDecoration(color: _headerBg),
-                children: [
-                  _BillTh('SR.', align: TextAlign.center),
-                  _BillTh('DESIGN NO.'),
-                  _BillTh('DESCRIPTION / SIZE'),
-                  _BillTh('QTY', align: TextAlign.right),
-                  _BillTh('RATE', align: TextAlign.right),
-                  _BillTh('AMOUNT', align: TextAlign.right),
-                  _BillTh('DISC.', align: TextAlign.right),
-                  _BillTh('GST', align: TextAlign.right),
-                  _BillTh('NET TOTAL', align: TextAlign.right),
-                ],
-              ),
-              // LINE ITEM ROW
-              TableRow(
-                children: [
-                  const _BillTd('1', align: TextAlign.center),
-                  _BillTd(designDisplay, bold: true),
-                  _BillTd(descDisplay, bold: true),
-                  _BillTd(qtyDisplay, align: TextAlign.right),
-                  _BillTd(rateDisplay, align: TextAlign.right),
-                  _BillTd(
-                    Formatters.currency(entry.challanAmount),
-                    align: TextAlign.right,
-                  ),
-                  _BillTd(
-                    discDisplay,
-                    align: TextAlign.right,
-                    color: entry.discountAmount > 0
-                        ? const Color(0xFFB45309)
-                        : _mutedInk,
-                  ),
-                  _BillTd(
-                    gstDisplay,
-                    align: TextAlign.right,
-                    color: entry.gstAmount > 0 ? _accentNavy : _mutedInk,
-                  ),
-                  _BillTd(
-                    Formatters.currency(entry.finalAmount),
-                    align: TextAlign.right,
-                    bold: true,
-                    color: _accentNavy,
-                  ),
-                ],
-              ),
-              // TABLE TOTAL ROW
-              TableRow(
-                decoration: const BoxDecoration(color: _headerBg),
-                children: [
-                  const _BillTd('', align: TextAlign.center),
-                  const _BillTd(''),
-                  const _BillTd('TOTAL', bold: true, align: TextAlign.right),
-                  _BillTd(qtyDisplay, align: TextAlign.right, bold: true),
-                  const _BillTd(''),
-                  _BillTd(
-                    Formatters.currency(entry.challanAmount),
-                    align: TextAlign.right,
-                    bold: true,
-                  ),
-                  _BillTd(discDisplay, align: TextAlign.right, bold: true),
-                  _BillTd(gstDisplay, align: TextAlign.right, bold: true),
-                  _BillTd(
-                    Formatters.currency(entry.finalAmount),
-                    align: TextAlign.right,
-                    bold: true,
-                    color: _accentNavy,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+          );
+        },
       ),
     );
   }
 
-  Widget _buildWordsAndTotalsSplit(bool isCash, bool isMobile) {
+  Widget _buildWordsAndTotalsSplit({
+    required bool isCash,
+    required bool isMobile,
+    required Color borderCol,
+    required Color softBorderCol,
+    required Color headerBg,
+    required Color ink,
+    required Color mutedInk,
+  }) {
     final taxableValue =
         (entry.challanAmount - entry.discountAmount).clamp(0.0, double.infinity);
 
@@ -758,40 +892,40 @@ class ViewChallanDialog extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'AMOUNT CHARGEABLE (IN WORDS)',
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.bold,
               letterSpacing: 0.7,
-              color: _accentNavy,
+              color: AppColors.primary,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             _amountInWords(entry.finalAmount),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.bold,
-              color: _ink,
+              color: ink,
             ),
           ),
-          const SizedBox(height: 12),
-          const Text(
+          const SizedBox(height: 10),
+          Text(
             'TERMS & DECLARATION',
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.bold,
               letterSpacing: 0.7,
-              color: _mutedInk,
+              color: mutedInk,
             ),
           ),
           const SizedBox(height: 3),
-          const Text(
+          Text(
             '1. Goods once sold will not be taken back or exchanged.\n'
             '2. Please verify quantity & description at delivery.\n'
             '3. Commercial Challan / Bill for business accounting only.',
-            style: TextStyle(fontSize: 10.5, color: _mutedInk, height: 1.4),
+            style: TextStyle(fontSize: 10.5, color: mutedInk, height: 1.35),
           ),
         ],
       ),
@@ -802,6 +936,9 @@ class ViewChallanDialog extends StatelessWidget {
         _totalGridRow(
           'Gross Challan Amount',
           Formatters.currency(entry.challanAmount),
+          softBorderCol: softBorderCol,
+          ink: ink,
+          mutedInk: mutedInk,
         ),
         if (entry.discountAmount > 0)
           _totalGridRow(
@@ -809,12 +946,18 @@ class ViewChallanDialog extends StatelessWidget {
                 ? 'Less: Discount (${entry.discountPercent.toStringAsFixed(entry.discountPercent % 1 == 0 ? 0 : 2)}%)'
                 : 'Less: Discount',
             '-${Formatters.currency(entry.discountAmount)}',
-            valueColor: const Color(0xFFB45309),
+            softBorderCol: softBorderCol,
+            ink: ink,
+            mutedInk: mutedInk,
+            valueColor: AppColors.amberAccent,
           ),
         if (entry.discountAmount > 0 && entry.gstAmount > 0)
           _totalGridRow(
             'Taxable Value',
             Formatters.currency(taxableValue),
+            softBorderCol: softBorderCol,
+            ink: ink,
+            mutedInk: mutedInk,
           ),
         if (entry.gstAmount > 0)
           _totalGridRow(
@@ -822,14 +965,20 @@ class ViewChallanDialog extends StatelessWidget {
                 ? 'Add: GST (${entry.gstBillNo})'
                 : 'Add: GST',
             '+${Formatters.currency(entry.gstAmount)}',
-            valueColor: _accentNavy,
+            softBorderCol: softBorderCol,
+            ink: ink,
+            mutedInk: mutedInk,
+            valueColor: AppColors.primary,
           ),
         _totalGridRow(
           'GRAND TOTAL',
           Formatters.currency(entry.finalAmount),
           bold: true,
-          highlightBg: _headerBg,
-          valueColor: _accentNavy,
+          highlightBg: headerBg,
+          softBorderCol: softBorderCol,
+          ink: ink,
+          mutedInk: mutedInk,
+          valueColor: AppColors.primary,
           fontSize: 13.5,
         ),
         if (isCash) ...[
@@ -837,18 +986,24 @@ class ViewChallanDialog extends StatelessWidget {
             'Cash Received / Paid',
             Formatters.currency(entry.paidAmount),
             bold: true,
+            softBorderCol: softBorderCol,
+            ink: ink,
+            mutedInk: mutedInk,
             valueColor: entry.isFullyPaid
-                ? const Color(0xFF15803D)
-                : const Color(0xFFB45309),
+                ? AppColors.successText
+                : AppColors.pendingText,
           ),
           _totalGridRow(
             'Balance Due',
             Formatters.currency(entry.remainingAmount),
             bold: true,
             isLast: true,
+            softBorderCol: softBorderCol,
+            ink: ink,
+            mutedInk: mutedInk,
             valueColor: entry.remainingAmount > 0
-                ? const Color(0xFFB91C1C)
-                : const Color(0xFF15803D),
+                ? AppColors.warningText
+                : AppColors.successText,
           ),
         ] else if (entry.chequeDetails != null)
           _totalGridRow(
@@ -856,20 +1011,23 @@ class ViewChallanDialog extends StatelessWidget {
             Formatters.currency(entry.chequeDetails!.chequeAmount),
             bold: true,
             isLast: true,
+            softBorderCol: softBorderCol,
+            ink: ink,
+            mutedInk: mutedInk,
           ),
       ],
     );
 
     return Container(
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: _border, width: 1.2)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: borderCol, width: 1.2)),
       ),
       child: isMobile
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 wordsBlock,
-                const Divider(height: 1, color: _softBorder),
+                Divider(height: 1, color: softBorderCol),
                 totalsBlock,
               ],
             )
@@ -878,7 +1036,7 @@ class ViewChallanDialog extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(flex: 6, child: wordsBlock),
-                  const VerticalDivider(width: 1, color: _border),
+                  VerticalDivider(width: 1, color: borderCol),
                   Expanded(flex: 5, child: totalsBlock),
                 ],
               ),
@@ -889,6 +1047,9 @@ class ViewChallanDialog extends StatelessWidget {
   Widget _totalGridRow(
     String label,
     String value, {
+    required Color softBorderCol,
+    required Color ink,
+    required Color mutedInk,
     bool bold = false,
     bool isLast = false,
     Color? highlightBg,
@@ -896,12 +1057,10 @@ class ViewChallanDialog extends StatelessWidget {
     double fontSize = 11.5,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6.5),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: highlightBg,
-        border: isLast
-            ? null
-            : const Border(bottom: BorderSide(color: _softBorder)),
+        border: isLast ? null : Border(bottom: BorderSide(color: softBorderCol)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -911,7 +1070,7 @@ class ViewChallanDialog extends StatelessWidget {
             style: TextStyle(
               fontSize: fontSize - 0.5,
               fontWeight: bold ? FontWeight.bold : FontWeight.w500,
-              color: bold ? _ink : _mutedInk,
+              color: bold ? ink : mutedInk,
             ),
           ),
           Text(
@@ -919,7 +1078,7 @@ class ViewChallanDialog extends StatelessWidget {
             style: TextStyle(
               fontSize: fontSize,
               fontWeight: bold ? FontWeight.bold : FontWeight.w600,
-              color: valueColor ?? _ink,
+              color: valueColor ?? ink,
             ),
           ),
         ],
@@ -927,31 +1086,36 @@ class ViewChallanDialog extends StatelessWidget {
     );
   }
 
-  Widget _buildSignatureFooter(String companyName, bool isMobile) {
+  Widget _buildSignatureFooter({
+    required String companyName,
+    required bool isMobile,
+    required Color borderCol,
+    required Color mutedInk,
+  }) {
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: isMobile ? 12 : 16,
-        vertical: 14,
+        vertical: 12,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          const Column(
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(height: 24),
+              const SizedBox(height: 20),
               SizedBox(
                 width: 150,
-                child: Divider(height: 1, color: _border),
+                child: Divider(height: 1, color: borderCol),
               ),
-              SizedBox(height: 4),
+              const SizedBox(height: 4),
               Text(
                 "Receiver's Signature",
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w600,
-                  color: _mutedInk,
+                  color: mutedInk,
                 ),
               ),
             ],
@@ -961,24 +1125,24 @@ class ViewChallanDialog extends StatelessWidget {
             children: [
               Text(
                 'For $companyName',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
-                  color: _accentNavy,
+                  color: AppColors.primary,
                 ),
               ),
-              const SizedBox(height: 22),
-              const SizedBox(
+              const SizedBox(height: 18),
+              SizedBox(
                 width: 160,
-                child: Divider(height: 1, color: _border),
+                child: Divider(height: 1, color: borderCol),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Authorised Signatory',
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w600,
-                  color: _mutedInk,
+                  color: mutedInk,
                 ),
               ),
             ],
@@ -990,7 +1154,7 @@ class ViewChallanDialog extends StatelessWidget {
 
   Widget _buildModificationHistory(BuildContext context, List challanLogs) {
     return AppCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1008,10 +1172,10 @@ class ViewChallanDialog extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           ...challanLogs.take(5).map(
                 (l) => Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
+                  padding: const EdgeInsets.only(bottom: 3),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1045,8 +1209,8 @@ class ViewChallanDialog extends StatelessWidget {
   ) {
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: isMobile ? 12 : 24,
-        vertical: 12,
+        horizontal: isMobile ? 12 : 20,
+        vertical: 10,
       ),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
@@ -1078,7 +1242,9 @@ class ViewChallanDialog extends StatelessWidget {
                 if (auth.canPrintInvoice)
                   AppSecondaryButton(
                     icon: Icons.receipt_long,
-                    label: isMobile ? 'Invoice' : AppStrings.printInvoice,
+                    label: isMobile
+                        ? 'Invoice'
+                        : AppStrings.printInvoice,
                     foregroundColor: AppColors.primary,
                     borderColor: AppColors.primary,
                     onPressed: () => _openInvoiceDialog(context),
@@ -1177,21 +1343,22 @@ class ViewChallanDialog extends StatelessWidget {
 class _BillTh extends StatelessWidget {
   final String text;
   final TextAlign align;
+  final Color color;
 
-  const _BillTh(this.text, {this.align = TextAlign.left});
+  const _BillTh(this.text, {this.align = TextAlign.left, required this.color});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
       child: Text(
         text,
         textAlign: align,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 10.5,
           fontWeight: FontWeight.bold,
           letterSpacing: 0.4,
-          color: ViewChallanDialog._accentNavy,
+          color: color,
         ),
       ),
     );
@@ -1202,26 +1369,26 @@ class _BillTd extends StatelessWidget {
   final String text;
   final TextAlign align;
   final bool bold;
-  final Color? color;
+  final Color color;
 
   const _BillTd(
     this.text, {
     this.align = TextAlign.left,
     this.bold = false,
-    this.color,
+    required this.color,
   });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       child: Text(
         text,
         textAlign: align,
         style: TextStyle(
           fontSize: 11.5,
           fontWeight: bold ? FontWeight.bold : FontWeight.w500,
-          color: color ?? ViewChallanDialog._ink,
+          color: color,
         ),
       ),
     );

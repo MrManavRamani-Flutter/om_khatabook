@@ -301,7 +301,7 @@ class _DescriptionsViewState extends State<DescriptionsView> {
     final casingStyle = context.read<ChallanProvider>().textCasingStyle;
     final listWidget = items.isEmpty
         ? Padding(
-            padding: const EdgeInsets.symmetric(vertical: 28),
+            padding: const EdgeInsets.symmetric(vertical: 20),
             child: Center(
               child: Text(
                 'No items found',
@@ -309,69 +309,104 @@ class _DescriptionsViewState extends State<DescriptionsView> {
               ),
             ),
           )
-        : ListView.separated(
-            shrinkWrap: shrinkWrap,
+        : SingleChildScrollView(
             physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
-            itemBuilder: (_, i) {
-              final entry = items[i];
-              return AppListTile(
-                dense: true,
-                leadingIcon: icon,
-                leadingColor: accentColor,
-                title: entry.value,
-                onTap: () => onEdit(entry.key, entry.value),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.edit_outlined, size: 17),
-                      tooltip: AppStrings.edit,
-                      onPressed: () => onEdit(entry.key, entry.value),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: items.map((entry) {
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accentColor.withValues(alpha: 0.07),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: accentColor.withValues(alpha: 0.28),
                     ),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.delete_outline,
-                        size: 17,
-                        color: AppColors.warningAccent,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      InkWell(
+                        borderRadius: BorderRadius.circular(4),
+                        onTap: () => onEdit(entry.key, entry.value),
+                        child: Text(
+                          entry.value,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
-                      tooltip: AppStrings.delete,
-                      onPressed: () => onDelete(entry.key),
-                    ),
-                  ],
-                ),
-              );
-            },
+                      const SizedBox(width: 8),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(4),
+                        onTap: () => onEdit(entry.key, entry.value),
+                        child: Padding(
+                          padding: const EdgeInsets.all(2),
+                          child: Icon(
+                            Icons.edit_outlined,
+                            size: 14,
+                            color: AppColors.mutedBodyText(context),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(4),
+                        onTap: () => onDelete(entry.key),
+                        child: const Padding(
+                          padding: EdgeInsets.all(2),
+                          child: Icon(
+                            Icons.close_rounded,
+                            size: 14,
+                            color: AppColors.warningAccent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
           );
 
     return AppCard(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Icon(icon, color: accentColor, size: 20),
-              const SizedBox(width: 8),
+              Icon(icon, color: accentColor, size: 17),
+              const SizedBox(width: 6),
               Text(
                 title,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
                 child: TextField(
                   controller: controller,
+                  style: const TextStyle(fontSize: 12.5),
                   inputFormatters: [DynamicCaseTextInputFormatter(casingStyle)],
                   decoration: InputDecoration(
                     hintText: hintText,
+                    hintStyle: const TextStyle(fontSize: 12),
                     isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 9,
+                    ),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(8),
                     ),
                   ),
                   onSubmitted: (_) => onAdd(),
@@ -382,12 +417,11 @@ class _DescriptionsViewState extends State<DescriptionsView> {
                 icon: Icons.add,
                 label: 'Add',
                 backgroundColor: accentColor,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                 onPressed: onAdd,
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           if (shrinkWrap) listWidget else Expanded(child: listWidget),
         ],
       ),

@@ -461,6 +461,18 @@ void main() {
         formatDescriptionWithSizes('TOP', ['32'], masterSizes),
         'TOP - 32',
       );
+      expect(
+        buildDynamicDescriptionSuggestions('TOP (23 TO 30)', ['TOP', 'KALLI'], ['TOP - 18', 'TOP - 20']),
+        contains('TOP (23 TO 30)'),
+      );
+      expect(
+        buildDynamicDescriptionSuggestions('TOP 20+24+30', ['TOP', 'KALLI'], ['TOP - 18', 'TOP - 20']),
+        contains('TOP (20 + 24 + 30)'),
+      );
+      expect(
+        buildDynamicDescriptionSuggestions('TOP 23', ['TOP', 'KALLI'], ['TOP - 18', 'TOP - 20']),
+        contains('TOP - 23'),
+      );
 
       SharedPreferences.setMockInitialValues({});
       final storage = StorageService();

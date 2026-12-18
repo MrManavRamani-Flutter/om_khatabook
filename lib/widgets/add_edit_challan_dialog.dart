@@ -1135,21 +1135,17 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       ),
     );
 
-    final descOptions =
-        context.read<ChallanProvider>().combinedDescriptionSizeOptions;
+    final descProvider = context.read<ChallanProvider>();
+    final descOptions = descProvider.combinedDescriptionSizeOptions;
+    final masterDescs = descProvider.challanDescriptions;
     final descriptionField = Autocomplete<String>(
       initialValue: TextEditingValue(text: _descriptionController.text),
       optionsBuilder: (TextEditingValue textVal) {
-        final raw = textVal.text.trim().toLowerCase();
-        if (raw.isEmpty) return descOptions.take(25);
-        final tokens =
-            raw.split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
-        return descOptions
-            .where((opt) {
-              final lower = opt.toLowerCase();
-              return tokens.every((t) => lower.contains(t));
-            })
-            .take(30);
+        return buildDynamicDescriptionSuggestions(
+          textVal.text,
+          masterDescs,
+          descOptions,
+        );
       },
       onSelected: (String selection) {
         final formatted = casingStyle.apply(selection);

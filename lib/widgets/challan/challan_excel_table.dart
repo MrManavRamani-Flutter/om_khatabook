@@ -194,7 +194,7 @@ class ChallanExcelTable extends StatelessWidget {
                 onView(item);
               },
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 child: Row(
                   children: [
                     SizedBox(
@@ -385,14 +385,17 @@ class ChallanExcelTable extends StatelessWidget {
                     SizedBox(
                       width: 54,
                       child: Center(
-                        child: PopupMenuButton<String>(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                          icon: Icon(
-                            Icons.more_vert,
-                            size: 18,
-                            color: isDark ? AppColors.white70 : AppColors.slateText,
-                          ),
+                        child: SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: PopupMenuButton<String>(
+                            padding: EdgeInsets.zero,
+                            iconSize: 16,
+                            icon: Icon(
+                              Icons.more_vert,
+                              size: 16,
+                              color: isDark ? AppColors.white70 : AppColors.slateText,
+                            ),
                           tooltip: 'More Actions',
                           onSelected: (val) {
                             if (val == 'print') onPrint(item);
@@ -450,6 +453,7 @@ class ChallanExcelTable extends StatelessWidget {
                           ],
                         ),
                       ),
+                    ),
                     ),
                   ],
                 ),

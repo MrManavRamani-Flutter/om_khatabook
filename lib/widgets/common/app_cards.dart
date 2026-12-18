@@ -29,7 +29,7 @@ class AppCard extends StatelessWidget {
     final radius = BorderRadius.circular(borderRadius);
     final effectiveBorder = borderColor ?? AppColors.cardOutline(context);
     final content = Padding(
-      padding: padding ?? const EdgeInsets.all(16),
+      padding: padding ?? const EdgeInsets.all(12),
       child: child,
     );
 
@@ -80,7 +80,7 @@ class AppKpiCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final card = AppCard(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(10),
       onTap: onTap,
       child: Row(
         children: [

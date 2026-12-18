@@ -34,7 +34,7 @@ class AppDataTableShell extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                 decoration: BoxDecoration(
                   color: AppColors.tableHeaderBg(isDark),
                   border: Border(
@@ -49,7 +49,7 @@ class AppDataTableShell extends StatelessWidget {
               body,
               if (footer != null)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                   decoration: BoxDecoration(
                     color: AppColors.tableFooterBg(isDark),
                     border: Border(

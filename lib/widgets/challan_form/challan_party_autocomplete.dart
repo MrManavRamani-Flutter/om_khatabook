@@ -13,7 +13,8 @@ class ChallanPartyAutocompleteField extends StatelessWidget {
   final ValueChanged<Party> onSelected;
   final VoidCallback onUnlock;
   final VoidCallback onClearQuery;
-  final VoidCallback onQuickAddParty;
+  final VoidCallback? onQuickAddParty;
+  final bool showQuickAddButton;
   final bool compact;
   final void Function(
     TextEditingController controller,
@@ -30,7 +31,8 @@ class ChallanPartyAutocompleteField extends StatelessWidget {
     required this.onSelected,
     required this.onUnlock,
     required this.onClearQuery,
-    required this.onQuickAddParty,
+    this.onQuickAddParty,
+    this.showQuickAddButton = false,
     this.compact = false,
     required this.onFieldBinding,
   });
@@ -299,7 +301,7 @@ class ChallanPartyAutocompleteField extends StatelessWidget {
                 },
                 validator: (v) {
                   if (selectedParty == null) {
-                    return 'Please select a party from suggestions or click "+" to add party.';
+                    return 'Please select a party from suggestions.';
                   }
                   if (v == null || v.trim().isEmpty) {
                     return 'Party name is required';
@@ -310,24 +312,26 @@ class ChallanPartyAutocompleteField extends StatelessWidget {
             },
           ),
         ),
-        const SizedBox(width: 6),
-        ExcludeFocus(
-          child: SizedBox(
-            width: compact ? 34 : 40,
-            height: compact ? 34 : 44,
-            child: IconButton.filledTonal(
-              tooltip: 'Pre-add New Party',
-              padding: EdgeInsets.zero,
-              style: IconButton.styleFrom(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+        if (showQuickAddButton && onQuickAddParty != null) ...[
+          const SizedBox(width: 6),
+          ExcludeFocus(
+            child: SizedBox(
+              width: compact ? 34 : 40,
+              height: compact ? 34 : 44,
+              child: IconButton.filledTonal(
+                tooltip: 'Pre-add New Party',
+                padding: EdgeInsets.zero,
+                style: IconButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                 ),
+                icon: Icon(Icons.person_add, size: compact ? 16 : 18),
+                onPressed: onQuickAddParty,
               ),
-              icon: Icon(Icons.person_add, size: compact ? 16 : 18),
-              onPressed: onQuickAddParty,
             ),
           ),
-        ),
+        ],
       ],
     );
   }

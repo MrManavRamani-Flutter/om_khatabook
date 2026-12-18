@@ -33,8 +33,10 @@ class AppPrimaryButton extends StatelessWidget {
     final style = ElevatedButton.styleFrom(
       backgroundColor: bg,
       foregroundColor: fg,
-      padding: padding ?? const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      padding: padding ?? const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      minimumSize: const Size(0, 34),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
     );
     final textWidget = Text(
       label,
@@ -98,11 +100,13 @@ class AppSecondaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = OutlinedButton.styleFrom(
       foregroundColor: foregroundColor,
-      padding: padding ?? const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: padding ?? const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      minimumSize: const Size(0, 34),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       side: borderColor != null
           ? BorderSide(color: borderColor!)
           : BorderSide(color: AppColors.dividerLine(context, alpha: 0.28)),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
     );
     final labelWidget = Text(
       label,
@@ -163,8 +167,10 @@ class AppDangerButton extends StatelessWidget {
       foregroundColor: fg,
       elevation: 0,
       side: filled ? null : const BorderSide(color: AppColors.warningBorder),
-      padding: padding ?? const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      padding: padding ?? const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      minimumSize: const Size(0, 34),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
     );
     final labelWidget = Text(label, style: const TextStyle(fontWeight: FontWeight.bold));
 

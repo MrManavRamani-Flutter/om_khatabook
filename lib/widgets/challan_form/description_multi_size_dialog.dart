@@ -66,6 +66,69 @@ String formatDescriptionWithSizes(
   return '$desc (${ordered.join(' + ')})';
 }
 
+/// Builds smart Autocomplete suggestions for `Desc / Size` even when the user types
+/// custom odd/even sizes or inline ranges like `TOP (23 TO 30)`, `TOP 23 30`, or `TOP 20+24+30`.
+List<String> buildDynamicDescriptionSuggestions(
+  String rawInput,
+  List<String> masterDescriptions,
+  List<String> combinedOptions,
+) {
+  final raw = rawInput.trim();
+  if (raw.isEmpty) return combinedOptions.take(25).toList();
+
+  final lower = raw.toLowerCase();
+  final dynamicMatches = <String>[];
+
+  // Match pattern: <desc> followed by numbers / range separators like `(23 TO 30)`, `23-30`, `20+24+30`, `23 30`
+  final firstDigitIdx = raw.indexOf(RegExp(r'[\d(]'));
+  if (firstDigitIdx > 0) {
+    final descPart = raw.substring(0, firstDigitIdx).replaceAll(RegExp(r'[-:]+$'), '').trim();
+    final restPart = raw.substring(firstDigitIdx);
+    final nums = RegExp(r'\d+(?:\.\d+)?')
+        .allMatches(restPart)
+        .map((m) => m.group(0)!)
+        .toList();
+
+    if (descPart.isNotEmpty && nums.isNotEmpty) {
+      final upperDesc = descPart.toUpperCase();
+      if (nums.length == 1) {
+        dynamicMatches.add('$upperDesc - ${nums.first}');
+      } else if (nums.length == 2) {
+        final hasPlus = restPart.contains('+');
+        if (hasPlus) {
+          dynamicMatches.add('$upperDesc (${nums.join(' + ')})');
+          dynamicMatches.add('$upperDesc (${nums.first} TO ${nums.last})');
+        } else {
+          dynamicMatches.add('$upperDesc (${nums.first} TO ${nums.last})');
+          dynamicMatches.add('$upperDesc (${nums.join(' + ')})');
+        }
+      } else {
+        dynamicMatches.add('$upperDesc (${nums.join(' + ')})');
+      }
+    }
+  }
+
+  final tokens = lower
+      .replaceAll(RegExp(r'[()+,]'), ' ')
+      .split(RegExp(r'\s+'))
+      .where((t) => t.isNotEmpty && t != 'to')
+      .toList();
+
+  final presetMatches = combinedOptions.where((opt) {
+    final optLower = opt.toLowerCase();
+    return tokens.every((t) => optLower.contains(t));
+  }).take(25);
+
+  final result = <String>[];
+  for (final d in dynamicMatches) {
+    if (!result.contains(d)) result.add(d);
+  }
+  for (final p in presetMatches) {
+    if (!result.contains(p)) result.add(p);
+  }
+  return result.take(30).toList();
+}
+
 /// Interactive picker allowing one Description + multiple Farma Sizes (or a To-From range),
 /// plus appending multiple Description-Size groups (e.g. `TOP (24 TO 36), KALLI (20 TO 40)`).
 class DescriptionMultiSizeDialog extends StatefulWidget {
