@@ -861,6 +861,34 @@ void main() {
         entry: saved,
       );
       expect(pdfBytes, isNotEmpty);
+
+      // Full backup export -> replace restore -> merge restore parity
+      final backupJson = await storage.exportBackupJson();
+      final pReplaced = ChallanProvider(storage);
+      await pReplaced.initialize();
+      final replaceRes = await pReplaced.importBackupWithStrategy(
+        jsonString: backupJson,
+        mode: BackupImportMode.replace,
+      );
+      expect(replaceRes.success, isTrue);
+      final restored = pReplaced.challans.firstWhere((c) => c.challanNo == '901');
+      expect(restored.items.length, 2);
+      expect(restored.items[0].designNo, 'D-101');
+      expect(restored.items[0].amount, 5000);
+      expect(restored.items[1].designNo, 'D-202');
+      expect(restored.items[1].amount, 4000);
+      expect(restored.challanAmount, 9000);
+      expect(restored.finalAmount, 9000);
+
+      // isSameChallanContent detects line-item differences even if totals match
+      final modifiedCopy = restored.copyWith(
+        items: [
+          restored.items[0],
+          restored.items[1].copyWith(designNo: 'D-999'),
+        ],
+      );
+      expect(ChallanProvider.isSameChallanContent(restored, restored), isTrue);
+      expect(ChallanProvider.isSameChallanContent(restored, modifiedCopy), isFalse);
     });
   });
 }

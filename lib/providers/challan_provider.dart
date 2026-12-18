@@ -1847,6 +1847,21 @@ class ChallanProvider extends ChangeNotifier {
     if (a.paymentOption != b.paymentOption) return false;
     if (a.isCashPaid != b.isCashPaid) return false;
 
+    if (a.items.length != b.items.length) return false;
+    for (int i = 0; i < a.items.length; i++) {
+      final ia = a.items[i];
+      final ib = b.items[i];
+      if (ia.designNo.trim().toUpperCase() != ib.designNo.trim().toUpperCase()) {
+        return false;
+      }
+      if (ia.description.trim().toUpperCase() != ib.description.trim().toUpperCase()) {
+        return false;
+      }
+      if ((ia.qty - ib.qty).abs() > 0.01) return false;
+      if ((ia.rate - ib.rate).abs() > 0.01) return false;
+      if ((ia.amount - ib.amount).abs() > 0.01) return false;
+    }
+
     return true;
   }
 

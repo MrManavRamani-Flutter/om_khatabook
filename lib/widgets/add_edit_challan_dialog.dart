@@ -615,6 +615,9 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   }
 
   void _onChallanAmountChanged(String val) {
+    if (_extraItems.isEmpty && _primaryItemAmountController.text != val) {
+      _primaryItemAmountController.text = val;
+    }
     final challanAmt = double.tryParse(val.trim()) ?? 0.0;
     if (challanAmt > 0) {
       _manualPreGstFinalAmt = null;
