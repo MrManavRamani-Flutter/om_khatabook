@@ -84,6 +84,17 @@ class ChallanCompactItem extends StatelessWidget {
                                   Formatters.shortDate(item.date),
                                   style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.grey),
                                 ),
+                                if (item.items.length > 1) ...[
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    '• ${item.items.length} Items',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.designBlue,
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                             const SizedBox(height: 3),

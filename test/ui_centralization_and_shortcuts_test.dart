@@ -881,6 +881,17 @@ void main() {
       expect(single.effectiveItems.length, 1);
       expect(single.effectiveItems.first.designNo, 'D-303');
 
+      // Multi-item design summary for Excel & Ledger PDF
+      expect(ExportService.formatDesignSummary(saved), 'D-101, D-202');
+      expect(ExportService.formatDesignSummary(single), 'D-303');
+      final sameDesignMulti = saved.copyWith(
+        items: [
+          items[0],
+          items[1].copyWith(designNo: 'D-101'),
+        ],
+      );
+      expect(ExportService.formatDesignSummary(sameDesignMulti), 'D-101 (2 items)');
+
       // Multi-item PDF generation succeeds (both A4 and A5)
       final pdfBytes = await ExportService.generateSingleInvoicePdfData(
         entry: saved,

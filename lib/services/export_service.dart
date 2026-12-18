@@ -14,6 +14,20 @@ import '../providers/challan_provider.dart';
 import '../utils/formatters.dart';
 
 class ExportService {
+  static String formatDesignSummary(ChallanEntry c) {
+    if (c.items.length > 1) {
+      final designs = c.items
+          .map((i) => i.designNo.trim())
+          .where((d) => d.isNotEmpty)
+          .toSet()
+          .toList();
+      if (designs.isEmpty) return '${c.items.length} Items';
+      if (designs.length == 1) return '${designs.first} (${c.items.length} items)';
+      return designs.join(', ');
+    }
+    return c.designNo.isNotEmpty ? c.designNo : '-';
+  }
+
   /// Generates a PDF document for the given challans (Multi-row Report)
   static Future<Uint8List> generatePdfData({
     required List<ChallanEntry> entries,
@@ -1061,7 +1075,7 @@ class ExportService {
         TextCellValue(Formatters.date(c.date)),
         TextCellValue(c.challanNo),
         TextCellValue(c.partyName),
-        TextCellValue(c.designNo.isNotEmpty ? c.designNo : '-'),
+        TextCellValue(formatDesignSummary(c)),
         DoubleCellValue(c.challanAmount),
         DoubleCellValue(c.discountAmount),
         DoubleCellValue(c.finalAmount),
@@ -1474,7 +1488,7 @@ class ExportService {
               cellText(Formatters.shortDate(c.date)),
               cellText(c.challanNo, bold: true),
               cellText(c.partyName),
-              cellText(c.designNo.isNotEmpty ? c.designNo : '-'),
+              cellText(formatDesignSummary(c)),
               cellText(Formatters.currencyPdf(c.challanAmount), align: pw.TextAlign.right),
               cellText(
                 c.discountAmount > 0 ? Formatters.currencyPdf(c.discountAmount) : '-',

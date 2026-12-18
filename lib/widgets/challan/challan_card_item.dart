@@ -151,7 +151,13 @@ class ChallanCardItem extends StatelessWidget {
       ),
     );
 
-    final designBadge = item.designNo.isNotEmpty
+    final designText = item.items.length > 1
+        ? (item.designNo.isNotEmpty
+            ? '🎨 ${item.designNo} (+${item.items.length - 1})'
+            : '📦 ${item.items.length} Items')
+        : (item.designNo.isNotEmpty ? '🎨 ${item.designNo}' : '');
+
+    final designBadge = designText.isNotEmpty
         ? Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
@@ -160,7 +166,7 @@ class ChallanCardItem extends StatelessWidget {
               border: Border.all(color: AppColors.designBlue.withValues(alpha: 0.3)),
             ),
             child: Text(
-              '🎨 ${item.designNo}',
+              designText,
               style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,

@@ -65,6 +65,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
 
   String? _selectedGstPrefix;
   String _lastSyncedPrimaryDesign = '';
+  String? _primaryAutoAmount;
   bool _hasGst = false;
   double? _manualPreGstFinalAmt;
   String? _lastSyncedFinalAmount;
@@ -531,6 +532,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     if (qty > 0 && rate > 0) {
       final computedAmt = _roundHalfUp(qty * rate);
       final formatted = computedAmt > 0 ? _formatCleanAmount(computedAmt) : '';
+      _primaryAutoAmount = formatted;
       if (_extraItems.isEmpty) {
         if (_primaryItemAmountController.text != formatted) {
           _primaryItemAmountController.text = formatted;
@@ -543,6 +545,16 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         if (_primaryItemAmountController.text != formatted) {
           _primaryItemAmountController.text = formatted;
         }
+        _recalculateMultiItemTotal();
+      }
+    } else if (_primaryAutoAmount != null &&
+        _primaryItemAmountController.text.trim() == _primaryAutoAmount) {
+      _primaryAutoAmount = null;
+      _primaryItemAmountController.clear();
+      if (_extraItems.isEmpty) {
+        _challanAmountController.clear();
+        _onChallanAmountChanged('');
+      } else {
         _recalculateMultiItemTotal();
       }
     }
@@ -633,9 +645,14 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     if (qty > 0 && rate > 0) {
       final computed = _roundHalfUp(qty * rate);
       final formatted = computed > 0 ? _formatCleanAmount(computed) : '';
+      item.lastAutoAmount = formatted;
       if (item.amountController.text != formatted) {
         item.amountController.text = formatted;
       }
+    } else if (item.lastAutoAmount != null &&
+        item.amountController.text.trim() == item.lastAutoAmount) {
+      item.lastAutoAmount = null;
+      item.amountController.clear();
     }
     _recalculateMultiItemTotal();
   }
@@ -1627,6 +1644,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
 
     final challanAmtField = TextFormField(
       controller: _challanAmountController,
+      readOnly: _extraItems.isNotEmpty,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       textInputAction: TextInputAction.next,
       onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
@@ -2816,21 +2834,25 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       ),
     );
 
-    final designField = TextFormField(
-      controller: item.designNoController,
-      textInputAction: TextInputAction.next,
-      style: TextStyle(fontSize: useCompact ? 12.5 : 13),
-      inputFormatters: const [
-        DynamicCaseTextInputFormatter(TextCasingStyle.uppercase),
-      ],
-      textCapitalization: TextCapitalization.characters,
-      decoration: InputDecoration(
-        labelText: useCompact ? 'Design' : 'Design No.',
-        isDense: true,
-        labelStyle: useCompact ? lbl : null,
-        floatingLabelStyle: useCompact ? flt : null,
-        contentPadding: useCompact ? pad : null,
-        hintText: 'D-101',
+    final designField = FocusTraversalOrder(
+      order: NumericFocusOrder(7.01 + index * 0.05),
+      child: TextFormField(
+        controller: item.designNoController,
+        textInputAction: TextInputAction.next,
+        onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+        style: TextStyle(fontSize: useCompact ? 12.5 : 13),
+        inputFormatters: const [
+          DynamicCaseTextInputFormatter(TextCasingStyle.uppercase),
+        ],
+        textCapitalization: TextCapitalization.characters,
+        decoration: InputDecoration(
+          labelText: useCompact ? 'Design' : 'Design No.',
+          isDense: true,
+          labelStyle: useCompact ? lbl : null,
+          floatingLabelStyle: useCompact ? flt : null,
+          contentPadding: useCompact ? pad : null,
+          hintText: 'D-101',
+        ),
       ),
     );
 
@@ -2855,11 +2877,19 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       },
       fieldViewBuilder: (ctx, textCtrl, focusNode, onFieldSubmitted) {
         item.descTextController = textCtrl;
-        return TextFormField(
-          controller: textCtrl,
-          focusNode: focusNode,
-          textInputAction: TextInputAction.next,
-          style: const TextStyle(fontSize: 12.5),
+        return FocusTraversalOrder(
+          order: NumericFocusOrder(7.02 + index * 0.05),
+          child: TextFormField(
+            controller: textCtrl,
+            focusNode: focusNode,
+            textInputAction: TextInputAction.next,
+            onFieldSubmitted: (_) {
+              onFieldSubmitted();
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) FocusScope.of(context).nextFocus();
+              });
+            },
+            style: const TextStyle(fontSize: 12.5),
           inputFormatters: [DynamicCaseTextInputFormatter(casingStyle)],
           onChanged: (v) => item.descriptionController.text = v,
           decoration: InputDecoration(
@@ -2891,54 +2921,67 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
               },
             ),
           ),
-        );
+        ),
+      );
       },
     );
 
-    final qtyField = TextFormField(
-      controller: item.qtyController,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      textInputAction: TextInputAction.next,
-      style: const TextStyle(fontSize: 12.5),
-      decoration: const InputDecoration(
-        labelText: 'Qty',
-        isDense: true,
-        labelStyle: lbl,
-        floatingLabelStyle: flt,
-        contentPadding: pad,
+    final qtyField = FocusTraversalOrder(
+      order: NumericFocusOrder(7.03 + index * 0.05),
+      child: TextFormField(
+        controller: item.qtyController,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textInputAction: TextInputAction.next,
+        onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+        style: const TextStyle(fontSize: 12.5),
+        decoration: const InputDecoration(
+          labelText: 'Qty',
+          isDense: true,
+          labelStyle: lbl,
+          floatingLabelStyle: flt,
+          contentPadding: pad,
+        ),
+        onChanged: (_) => _onExtraItemQtyOrRateChanged(item),
       ),
-      onChanged: (_) => _onExtraItemQtyOrRateChanged(item),
     );
 
-    final rateField = TextFormField(
-      controller: item.rateController,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      textInputAction: TextInputAction.next,
-      style: const TextStyle(fontSize: 12.5),
-      decoration: const InputDecoration(
-        labelText: 'Rate ₹',
-        isDense: true,
-        labelStyle: lbl,
-        floatingLabelStyle: flt,
-        contentPadding: pad,
+    final rateField = FocusTraversalOrder(
+      order: NumericFocusOrder(7.04 + index * 0.05),
+      child: TextFormField(
+        controller: item.rateController,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textInputAction: TextInputAction.next,
+        onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+        style: const TextStyle(fontSize: 12.5),
+        decoration: const InputDecoration(
+          labelText: 'Rate ₹',
+          isDense: true,
+          labelStyle: lbl,
+          floatingLabelStyle: flt,
+          contentPadding: pad,
+        ),
+        onChanged: (_) => _onExtraItemQtyOrRateChanged(item),
       ),
-      onChanged: (_) => _onExtraItemQtyOrRateChanged(item),
     );
 
-    final amtField = TextFormField(
-      controller: item.amountController,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      textInputAction: TextInputAction.next,
-      style: TextStyle(fontSize: useCompact ? 12.5 : 13, fontWeight: FontWeight.w600),
-      decoration: InputDecoration(
-        labelText: useCompact ? 'Amount ₹' : 'Item Amount (₹)',
-        isDense: true,
-        labelStyle: useCompact ? lbl : null,
-        floatingLabelStyle: useCompact ? flt : null,
-        contentPadding: useCompact ? pad : null,
-        hintText: '0',
+    final amtField = FocusTraversalOrder(
+      order: NumericFocusOrder(7.05 + index * 0.05),
+      child: TextFormField(
+        controller: item.amountController,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textInputAction: TextInputAction.next,
+        onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+        style: TextStyle(fontSize: useCompact ? 12.5 : 13, fontWeight: FontWeight.w600),
+        decoration: InputDecoration(
+          labelText: useCompact ? 'Amount ₹' : 'Item Amount (₹)',
+          isDense: true,
+          labelStyle: useCompact ? lbl : null,
+          floatingLabelStyle: useCompact ? flt : null,
+          contentPadding: useCompact ? pad : null,
+          hintText: '0',
+        ),
+        onChanged: (_) => _recalculateMultiItemTotal(),
       ),
-      onChanged: (_) => _recalculateMultiItemTotal(),
     );
 
     final removeBtn = SizedBox(
@@ -3010,6 +3053,7 @@ class _ExtraLineItemControllers {
   final TextEditingController rateController;
   final TextEditingController amountController;
   TextEditingController? descTextController;
+  String? lastAutoAmount;
 
   _ExtraLineItemControllers({
     String designNo = '',
