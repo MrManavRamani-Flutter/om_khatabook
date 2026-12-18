@@ -117,8 +117,6 @@ class _ReportPdfPreviewDialogState extends State<ReportPdfPreviewDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final size = MediaQuery.of(context).size;
     final effectiveFormat = widget.pdfBuilder == null && widget.initialBytes == null
         ? PdfPageFormat.a4.landscape
         : widget.pageFormat;
