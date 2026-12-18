@@ -606,7 +606,12 @@ class ChallanProvider extends ChangeNotifier {
         final q = _searchQuery.toLowerCase();
         final matchChallan = item.challanNo.toLowerCase().contains(q);
         final matchParty = item.partyName.toLowerCase().contains(q);
-        final matchDesign = item.designNo.toLowerCase().contains(q);
+        final matchDesign = item.designNo.toLowerCase().contains(q) ||
+            item.effectiveItems.any(
+              (li) =>
+                  li.designNo.toLowerCase().contains(q) ||
+                  li.description.toLowerCase().contains(q),
+            );
         final matchGst = item.gstBillNo.toLowerCase().contains(q);
         final matchChequeNo =
             item.chequeDetails?.chequeNo.toLowerCase().contains(q) ?? false;
@@ -1584,6 +1589,7 @@ class ChallanProvider extends ChangeNotifier {
     ChequeDetails? chequeDetails,
     DateTime? paymentDueDate,
     String notes = '',
+    List<ChallanLineItem> items = const [],
     String performedBy = 'OM MAVTAR',
     String userRole = 'MASTER',
   }) async {
@@ -1609,6 +1615,7 @@ class ChallanProvider extends ChangeNotifier {
       chequeDetails: chequeDetails,
       paymentDueDate: paymentDueDate,
       notes: notes.trim(),
+      items: items,
       createdAt: DateTime.now(),
       createdBy: performedBy,
     );

@@ -277,7 +277,11 @@ class ChallanExcelTable extends StatelessWidget {
                         child: Padding(
                           padding: const EdgeInsets.only(left: 4),
                           child: Text(
-                            item.designNo.isNotEmpty ? item.designNo : '-',
+                            item.items.length > 1
+                                ? (item.designNo.isNotEmpty
+                                    ? '${item.designNo} (+${item.items.length - 1})'
+                                    : '${item.items.length} Items')
+                                : (item.designNo.isNotEmpty ? item.designNo : '-'),
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,

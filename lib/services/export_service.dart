@@ -565,19 +565,89 @@ class ExportService {
                         _pdfCell('Final Amt', fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
                       ],
                     ),
-                    pw.TableRow(
-                      children: [
-                        _pdfCell('#${entry.challanNo}', fSmall, bold: true, isA5: isA5),
-                        _pdfCell(designDisplay, fSmall, bold: true, isA5: isA5),
-                        _pdfCell(descDisplay, fSmall, isA5: isA5),
-                        _pdfCell(qtyDisplay, fSmall, align: pw.TextAlign.right, isA5: isA5),
-                        _pdfCell(rateDisplay, fSmall, align: pw.TextAlign.right, isA5: isA5),
-                        _pdfCell(Formatters.currencyPdf(entry.challanAmount), fSmall, align: pw.TextAlign.right, isA5: isA5),
-                        _pdfCell(entry.discountAmount > 0 ? '-${Formatters.currencyPdf(entry.discountAmount)}' : 'Rs. 0', fSmall, align: pw.TextAlign.right, isA5: isA5),
-                        _pdfCell(gstAmount > 0 ? '+${Formatters.currencyPdf(gstAmount)}' : 'Rs. 0', fSmall, align: pw.TextAlign.right, isA5: isA5),
-                        _pdfCell(Formatters.currencyPdf(totalInvoiceAmount), fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
-                      ],
-                    ),
+                    if (entry.items.length <= 1)
+                      pw.TableRow(
+                        children: [
+                          _pdfCell('#${entry.challanNo}', fSmall, bold: true, isA5: isA5),
+                          _pdfCell(designDisplay, fSmall, bold: true, isA5: isA5),
+                          _pdfCell(descDisplay, fSmall, isA5: isA5),
+                          _pdfCell(qtyDisplay, fSmall, align: pw.TextAlign.right, isA5: isA5),
+                          _pdfCell(rateDisplay, fSmall, align: pw.TextAlign.right, isA5: isA5),
+                          _pdfCell(Formatters.currencyPdf(entry.challanAmount), fSmall, align: pw.TextAlign.right, isA5: isA5),
+                          _pdfCell(entry.discountAmount > 0 ? '-${Formatters.currencyPdf(entry.discountAmount)}' : 'Rs. 0', fSmall, align: pw.TextAlign.right, isA5: isA5),
+                          _pdfCell(gstAmount > 0 ? '+${Formatters.currencyPdf(gstAmount)}' : 'Rs. 0', fSmall, align: pw.TextAlign.right, isA5: isA5),
+                          _pdfCell(Formatters.currencyPdf(totalInvoiceAmount), fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
+                        ],
+                      )
+                    else ...[
+                      for (int i = 0; i < entry.effectiveItems.length; i++)
+                        pw.TableRow(
+                          children: [
+                            _pdfCell(
+                              i == 0 ? '#${entry.challanNo}' : 'Item ${i + 1}',
+                              fSmall,
+                              bold: i == 0,
+                              isA5: isA5,
+                            ),
+                            _pdfCell(
+                              entry.effectiveItems[i].designNo.trim().isNotEmpty
+                                  ? entry.effectiveItems[i].designNo
+                                  : '-',
+                              fSmall,
+                              bold: true,
+                              isA5: isA5,
+                            ),
+                            _pdfCell(
+                              entry.effectiveItems[i].description.trim().isNotEmpty
+                                  ? entry.effectiveItems[i].description
+                                  : '-',
+                              fSmall,
+                              isA5: isA5,
+                            ),
+                            _pdfCell(
+                              entry.effectiveItems[i].qty > 0
+                                  ? (entry.effectiveItems[i].qty % 1 == 0
+                                      ? entry.effectiveItems[i].qty.toStringAsFixed(0)
+                                      : entry.effectiveItems[i].qty.toStringAsFixed(2))
+                                  : '-',
+                              fSmall,
+                              align: pw.TextAlign.right,
+                              isA5: isA5,
+                            ),
+                            _pdfCell(
+                              entry.effectiveItems[i].rate > 0
+                                  ? Formatters.currencyPdf(entry.effectiveItems[i].rate)
+                                  : '-',
+                              fSmall,
+                              align: pw.TextAlign.right,
+                              isA5: isA5,
+                            ),
+                            _pdfCell(
+                              Formatters.currencyPdf(entry.effectiveItems[i].amount),
+                              fSmall,
+                              align: pw.TextAlign.right,
+                              isA5: isA5,
+                            ),
+                            _pdfCell('-', fSmall, align: pw.TextAlign.right, isA5: isA5),
+                            _pdfCell('-', fSmall, align: pw.TextAlign.right, isA5: isA5),
+                            _pdfCell('-', fSmall, align: pw.TextAlign.right, isA5: isA5),
+                          ],
+                        ),
+                      pw.TableRow(
+                        decoration: const pw.BoxDecoration(color: PdfColors.grey100),
+                        children: [
+                          _pdfCell('TOTAL', fSmall, bold: true, isA5: isA5),
+                          _pdfCell('${entry.effectiveItems.length} Items', fSmall, bold: true, isA5: isA5),
+                          _pdfCell('-', fSmall, isA5: isA5),
+                          _pdfCell(qtyDisplay, fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
+                          _pdfCell('-', fSmall, align: pw.TextAlign.right, isA5: isA5),
+                          _pdfCell(Formatters.currencyPdf(entry.challanAmount), fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
+                          _pdfCell(entry.discountAmount > 0 ? '-${Formatters.currencyPdf(entry.discountAmount)}' : 'Rs. 0', fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
+                          _pdfCell(gstAmount > 0 ? '+${Formatters.currencyPdf(gstAmount)}' : 'Rs. 0', fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
+                          _pdfCell(Formatters.currencyPdf(totalInvoiceAmount), fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
 

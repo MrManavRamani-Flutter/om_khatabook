@@ -10,6 +10,7 @@ import 'package:om_khatabook/models/audit_log_entry.dart';
 import 'package:om_khatabook/models/challan_entry.dart';
 import 'package:om_khatabook/providers/auth_provider.dart';
 import 'package:om_khatabook/providers/challan_provider.dart';
+import 'package:om_khatabook/services/export_service.dart';
 import 'package:om_khatabook/services/storage_service.dart';
 import 'package:om_khatabook/theme/app_colors.dart';
 import 'package:om_khatabook/utils/app_shortcuts.dart';
@@ -778,6 +779,88 @@ void main() {
       await p2.initialize();
       expect(p2.dateFilter, 'recent2days');
       expect(p2.filteredChallans.map((c) => c.challanNo).toList(), ['801', '802']);
+    });
+
+    test('Multi-product ChallanLineItem persistence, search, and PDF generation', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+
+      final items = [
+        const ChallanLineItem(
+          designNo: 'D-101',
+          description: 'TOP (24 TO 36)',
+          qty: 10,
+          rate: 500,
+          amount: 5000,
+        ),
+        const ChallanLineItem(
+          designNo: 'D-202',
+          description: 'KALLI (20 TO 40)',
+          qty: 5,
+          rate: 800,
+          amount: 4000,
+        ),
+      ];
+
+      final saved = await provider.addChallan(
+        date: DateTime.now(),
+        challanNo: '901',
+        partyId: provider.parties.first.id,
+        partyName: provider.parties.first.name,
+        designNo: 'D-101',
+        description: 'TOP (24 TO 36)',
+        qty: 15,
+        rate: 500,
+        challanAmount: 9000,
+        finalAmount: 9000,
+        items: items,
+      );
+
+      expect(saved.items.length, 2);
+      expect(saved.effectiveItems.length, 2);
+
+      // JSON round-trip preserves all line items
+      final roundTripped = ChallanEntry.fromJson(saved.toJson());
+      expect(roundTripped.items.length, 2);
+      expect(roundTripped.items[1].designNo, 'D-202');
+      expect(roundTripped.items[1].amount, 4000);
+
+      // Search matches secondary item designNo & description
+      provider.setSearchQuery('D-202');
+      expect(provider.filteredChallans.length, 1);
+      expect(provider.filteredChallans.first.challanNo, '901');
+
+      provider.setSearchQuery('KALLI');
+      expect(provider.filteredChallans.length, 1);
+
+      // Single-item fallback produces 1 effectiveItem
+      final single = ChallanEntry(
+        id: 'single_1',
+        date: DateTime.now(),
+        challanNo: '902',
+        partyId: 'p1',
+        partyName: 'TEST',
+        designNo: 'D-303',
+        description: 'SUIT',
+        qty: 2,
+        rate: 1000,
+        challanAmount: 2000,
+        finalAmount: 2000,
+        paymentOption: PaymentOption.cash,
+        createdAt: DateTime.now(),
+      );
+      expect(single.items, isEmpty);
+      expect(single.effectiveItems.length, 1);
+      expect(single.effectiveItems.first.designNo, 'D-303');
+
+      // Multi-item PDF generation succeeds
+      final pdfBytes = await ExportService.generateSingleInvoicePdfData(
+        entry: saved,
+      );
+      expect(pdfBytes, isNotEmpty);
     });
   });
 }

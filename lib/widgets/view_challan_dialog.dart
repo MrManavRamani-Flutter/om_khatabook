@@ -579,17 +579,14 @@ class ViewChallanDialog extends StatelessWidget {
     required Color ink,
     required Color mutedInk,
   }) {
-    final designDisplay =
-        entry.designNo.trim().isNotEmpty ? entry.designNo : '-';
-    final descDisplay =
-        entry.description.trim().isNotEmpty ? entry.description : '-';
-    final qtyDisplay = entry.qty > 0
-        ? (entry.qty % 1 == 0
-            ? entry.qty.toStringAsFixed(0)
-            : entry.qty.toStringAsFixed(2))
+    final items = entry.effectiveItems;
+    final isMultiItem = items.length > 1;
+    final totalQty = isMultiItem
+        ? items.fold<double>(0.0, (s, it) => s + it.qty)
+        : entry.qty;
+    String fmtQty(double q) => q > 0
+        ? (q % 1 == 0 ? q.toStringAsFixed(0) : q.toStringAsFixed(2))
         : '-';
-    final rateDisplay =
-        entry.rate > 0 ? Formatters.currency(entry.rate) : '-';
 
     final discPct = entry.discountPercent > 0
         ? entry.discountPercent
@@ -655,57 +652,146 @@ class ViewChallanDialog extends StatelessWidget {
                           _cellHeader('Final Amt (₹)', align: TextAlign.right, color: AppColors.primary),
                         ],
                       ),
-                      TableRow(
-                        children: [
-                          _cellBody('#${entry.challanNo}', bold: true, color: ink),
-                          _cellBody(
-                            designDisplay,
-                            bold: entry.designNo.trim().isNotEmpty,
-                            color: entry.designNo.trim().isNotEmpty
-                                ? AppColors.infoBlue
-                                : mutedInk,
+                      if (!isMultiItem)
+                        TableRow(
+                          children: [
+                            _cellBody('#${entry.challanNo}', bold: true, color: ink),
+                            _cellBody(
+                              entry.designNo.trim().isNotEmpty ? entry.designNo : '-',
+                              bold: entry.designNo.trim().isNotEmpty,
+                              color: entry.designNo.trim().isNotEmpty
+                                  ? AppColors.infoBlue
+                                  : mutedInk,
+                            ),
+                            _cellBody(
+                              entry.description.trim().isNotEmpty ? entry.description : '-',
+                              bold: entry.description.trim().isNotEmpty,
+                              color: entry.description.trim().isNotEmpty
+                                  ? ink
+                                  : mutedInk,
+                            ),
+                            _cellBody(fmtQty(entry.qty), align: TextAlign.right, bold: entry.qty > 0, color: entry.qty > 0 ? ink : mutedInk),
+                            _cellBody(entry.rate > 0 ? Formatters.currency(entry.rate) : '-', align: TextAlign.right, color: entry.rate > 0 ? ink : mutedInk),
+                            _cellBody(
+                              Formatters.currency(entry.challanAmount),
+                              align: TextAlign.right,
+                              bold: true,
+                              color: ink,
+                            ),
+                            _cellBody(
+                              entry.discountAmount > 0
+                                  ? '-${Formatters.currency(entry.discountAmount)}'
+                                  : '₹ 0',
+                              align: TextAlign.right,
+                              color: entry.discountAmount > 0
+                                  ? AppColors.amberAccent
+                                  : mutedInk,
+                            ),
+                            _cellBody(
+                              entry.gstAmount > 0
+                                  ? '+${Formatters.currency(entry.gstAmount)}'
+                                  : '₹ 0',
+                              align: TextAlign.right,
+                              color: entry.gstAmount > 0
+                                  ? AppColors.primary
+                                  : mutedInk,
+                            ),
+                            _cellBody(
+                              Formatters.currency(entry.finalAmount),
+                              align: TextAlign.right,
+                              bold: true,
+                              color: AppColors.primary,
+                            ),
+                          ],
+                        )
+                      else ...[
+                        for (int i = 0; i < items.length; i++)
+                          TableRow(
+                            children: [
+                              _cellBody(
+                                i == 0 ? '#${entry.challanNo}' : 'Item ${i + 1}',
+                                bold: i == 0,
+                                color: i == 0 ? ink : mutedInk,
+                              ),
+                              _cellBody(
+                                items[i].designNo.trim().isNotEmpty ? items[i].designNo : '-',
+                                bold: items[i].designNo.trim().isNotEmpty,
+                                color: items[i].designNo.trim().isNotEmpty
+                                    ? AppColors.infoBlue
+                                    : mutedInk,
+                              ),
+                              _cellBody(
+                                items[i].description.trim().isNotEmpty ? items[i].description : '-',
+                                bold: items[i].description.trim().isNotEmpty,
+                                color: items[i].description.trim().isNotEmpty
+                                    ? ink
+                                    : mutedInk,
+                              ),
+                              _cellBody(
+                                fmtQty(items[i].qty),
+                                align: TextAlign.right,
+                                bold: items[i].qty > 0,
+                                color: items[i].qty > 0 ? ink : mutedInk,
+                              ),
+                              _cellBody(
+                                items[i].rate > 0 ? Formatters.currency(items[i].rate) : '-',
+                                align: TextAlign.right,
+                                color: items[i].rate > 0 ? ink : mutedInk,
+                              ),
+                              _cellBody(
+                                Formatters.currency(items[i].amount),
+                                align: TextAlign.right,
+                                bold: true,
+                                color: ink,
+                              ),
+                              _cellBody('-', align: TextAlign.right, color: mutedInk),
+                              _cellBody('-', align: TextAlign.right, color: mutedInk),
+                              _cellBody('-', align: TextAlign.right, color: mutedInk),
+                            ],
                           ),
-                          _cellBody(
-                            descDisplay,
-                            bold: entry.description.trim().isNotEmpty,
-                            color: entry.description.trim().isNotEmpty
-                                ? ink
-                                : mutedInk,
-                          ),
-                          _cellBody(qtyDisplay, align: TextAlign.right, bold: entry.qty > 0, color: entry.qty > 0 ? ink : mutedInk),
-                          _cellBody(rateDisplay, align: TextAlign.right, color: entry.rate > 0 ? ink : mutedInk),
-                          _cellBody(
-                            Formatters.currency(entry.challanAmount),
-                            align: TextAlign.right,
-                            bold: true,
-                            color: ink,
-                          ),
-                          _cellBody(
-                            entry.discountAmount > 0
-                                ? '-${Formatters.currency(entry.discountAmount)}'
-                                : '₹ 0',
-                            align: TextAlign.right,
-                            color: entry.discountAmount > 0
-                                ? AppColors.amberAccent
-                                : mutedInk,
-                          ),
-                          _cellBody(
-                            entry.gstAmount > 0
-                                ? '+${Formatters.currency(entry.gstAmount)}'
-                                : '₹ 0',
-                            align: TextAlign.right,
-                            color: entry.gstAmount > 0
-                                ? AppColors.primary
-                                : mutedInk,
-                          ),
-                          _cellBody(
-                            Formatters.currency(entry.finalAmount),
-                            align: TextAlign.right,
-                            bold: true,
-                            color: AppColors.primary,
-                          ),
-                        ],
-                      ),
+                        TableRow(
+                          decoration: BoxDecoration(color: headerBg),
+                          children: [
+                            _cellBody('TOTAL', bold: true, color: ink),
+                            _cellBody('${items.length} Items', bold: true, color: AppColors.primary),
+                            _cellBody('-', color: mutedInk),
+                            _cellBody(fmtQty(totalQty), align: TextAlign.right, bold: true, color: ink),
+                            _cellBody('-', align: TextAlign.right, color: mutedInk),
+                            _cellBody(
+                              Formatters.currency(entry.challanAmount),
+                              align: TextAlign.right,
+                              bold: true,
+                              color: ink,
+                            ),
+                            _cellBody(
+                              entry.discountAmount > 0
+                                  ? '-${Formatters.currency(entry.discountAmount)}'
+                                  : '₹ 0',
+                              align: TextAlign.right,
+                              bold: true,
+                              color: entry.discountAmount > 0
+                                  ? AppColors.amberAccent
+                                  : mutedInk,
+                            ),
+                            _cellBody(
+                              entry.gstAmount > 0
+                                  ? '+${Formatters.currency(entry.gstAmount)}'
+                                  : '₹ 0',
+                              align: TextAlign.right,
+                              bold: true,
+                              color: entry.gstAmount > 0
+                                  ? AppColors.primary
+                                  : mutedInk,
+                            ),
+                            _cellBody(
+                              Formatters.currency(entry.finalAmount),
+                              align: TextAlign.right,
+                              bold: true,
+                              color: AppColors.primary,
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),

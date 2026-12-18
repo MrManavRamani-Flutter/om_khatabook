@@ -47,6 +47,8 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   final _gstPercentageController = TextEditingController(text: '5');
   final _notesController = TextEditingController();
   final _customDaysController = TextEditingController();
+  final _primaryItemAmountController = TextEditingController();
+  final List<_ExtraLineItemControllers> _extraItems = [];
   final _saveButtonFocusNode = FocusNode();
   final _challanNoFocusNode = FocusNode();
   final ValueNotifier<int> _calcVersion = ValueNotifier<int>(0);
@@ -125,13 +127,30 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       _customDaysController.clear();
     }
     _challanNoController.text = e.challanNo;
-    _designNoController.text = e.designNo;
-    _descriptionController.text = e.description;
-    if (e.qty > 0) {
-      _qtyController.text = _formatCleanAmount(e.qty);
-    }
-    if (e.rate > 0) {
-      _rateController.text = _formatCleanAmount(e.rate);
+    if (e.items.length > 1) {
+      final first = e.items.first;
+      _designNoController.text = first.designNo;
+      _descriptionController.text = first.description;
+      if (first.qty > 0) _qtyController.text = _formatCleanAmount(first.qty);
+      if (first.rate > 0) _rateController.text = _formatCleanAmount(first.rate);
+      if (first.amount > 0) {
+        _primaryItemAmountController.text = _formatCleanAmount(first.amount);
+      }
+      for (final item in e.items.sublist(1)) {
+        _extraItems.add(_ExtraLineItemControllers.fromItem(item, _formatCleanAmount));
+      }
+    } else {
+      _designNoController.text = e.designNo;
+      _descriptionController.text = e.description;
+      if (e.qty > 0) {
+        _qtyController.text = _formatCleanAmount(e.qty);
+      }
+      if (e.rate > 0) {
+        _rateController.text = _formatCleanAmount(e.rate);
+      }
+      if (e.challanAmount > 0) {
+        _primaryItemAmountController.text = _formatCleanAmount(e.challanAmount);
+      }
     }
     _partySearchController.text = e.partyName;
 
@@ -243,6 +262,10 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     _bankNameController.dispose();
     _chequeAmountController.dispose();
     _customDaysController.dispose();
+    _primaryItemAmountController.dispose();
+    for (final item in _extraItems) {
+      item.dispose();
+    }
     _saveButtonFocusNode.dispose();
     _challanNoFocusNode.dispose();
     _calcVersion.dispose();
@@ -507,11 +530,88 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     if (qty > 0 && rate > 0) {
       final computedAmt = _roundHalfUp(qty * rate);
       final formatted = computedAmt > 0 ? _formatCleanAmount(computedAmt) : '';
-      if (_challanAmountController.text != formatted) {
-        _challanAmountController.text = formatted;
+      if (_extraItems.isEmpty) {
+        if (_primaryItemAmountController.text != formatted) {
+          _primaryItemAmountController.text = formatted;
+        }
+        if (_challanAmountController.text != formatted) {
+          _challanAmountController.text = formatted;
+        }
+        _onChallanAmountChanged(formatted);
+      } else {
+        if (_primaryItemAmountController.text != formatted) {
+          _primaryItemAmountController.text = formatted;
+        }
+        _recalculateMultiItemTotal();
       }
-      _onChallanAmountChanged(formatted);
     }
+  }
+
+  void _addExtraItem() {
+    setState(() {
+      if (_extraItems.isEmpty && _primaryItemAmountController.text.trim().isEmpty) {
+        final existingAmt = _challanAmountController.text.trim();
+        if (existingAmt.isNotEmpty) {
+          _primaryItemAmountController.text = existingAmt;
+        } else {
+          final qty = double.tryParse(_qtyController.text.trim()) ?? 0.0;
+          final rate = double.tryParse(_rateController.text.trim()) ?? 0.0;
+          if (qty > 0 && rate > 0) {
+            _primaryItemAmountController.text =
+                _formatCleanAmount(_roundHalfUp(qty * rate));
+          }
+        }
+      }
+      _extraItems.add(_ExtraLineItemControllers());
+    });
+    _recalculateMultiItemTotal();
+  }
+
+  void _removeExtraItem(int index) {
+    if (index < 0 || index >= _extraItems.length) return;
+    setState(() {
+      final removed = _extraItems.removeAt(index);
+      removed.dispose();
+    });
+    if (_extraItems.isEmpty) {
+      final primary = _primaryItemAmountController.text.trim();
+      if (_challanAmountController.text != primary) {
+        _challanAmountController.text = primary;
+      }
+      _onChallanAmountChanged(primary);
+    } else {
+      _recalculateMultiItemTotal();
+    }
+  }
+
+  void _onExtraItemQtyOrRateChanged(_ExtraLineItemControllers item) {
+    final qty = double.tryParse(item.qtyController.text.trim()) ?? 0.0;
+    final rate = double.tryParse(item.rateController.text.trim()) ?? 0.0;
+    if (qty > 0 && rate > 0) {
+      final computed = _roundHalfUp(qty * rate);
+      final formatted = computed > 0 ? _formatCleanAmount(computed) : '';
+      if (item.amountController.text != formatted) {
+        item.amountController.text = formatted;
+      }
+    }
+    _recalculateMultiItemTotal();
+  }
+
+  void _recalculateMultiItemTotal() {
+    if (_extraItems.isEmpty) return;
+    double total = 0.0;
+    final primaryAmt =
+        double.tryParse(_primaryItemAmountController.text.trim()) ?? 0.0;
+    total += primaryAmt;
+    for (final item in _extraItems) {
+      total += double.tryParse(item.amountController.text.trim()) ?? 0.0;
+    }
+    final rounded = _roundHalfUp(total);
+    final formatted = rounded > 0 ? _formatCleanAmount(rounded) : '';
+    if (_challanAmountController.text != formatted) {
+      _challanAmountController.text = formatted;
+    }
+    _onChallanAmountChanged(formatted);
   }
 
   void _onChallanAmountChanged(String val) {
@@ -657,6 +757,11 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       _descTextController?.clear();
       _qtyController.clear();
       _rateController.clear();
+      _primaryItemAmountController.clear();
+      for (final item in _extraItems) {
+        item.dispose();
+      }
+      _extraItems.clear();
       _selectedParty = null;
       _partySearchController.clear();
       _partyTextEditingController?.clear();
@@ -798,6 +903,61 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         provider.formatCasedText(_descriptionController.text.trim());
     final qtyVal = double.tryParse(_qtyController.text.trim()) ?? 0.0;
     final rateVal = double.tryParse(_rateController.text.trim()) ?? 0.0;
+
+    final List<ChallanLineItem> lineItems = [];
+    if (_extraItems.isNotEmpty) {
+      final primaryAmt =
+          double.tryParse(_primaryItemAmountController.text.trim()) ??
+              (qtyVal > 0 && rateVal > 0 ? _roundHalfUp(qtyVal * rateVal) : 0.0);
+      if (formattedDesignNo.isNotEmpty ||
+          formattedDescription.isNotEmpty ||
+          qtyVal > 0 ||
+          rateVal > 0 ||
+          primaryAmt > 0) {
+        lineItems.add(
+          ChallanLineItem(
+            designNo: formattedDesignNo,
+            description: formattedDescription,
+            qty: qtyVal,
+            rate: rateVal,
+            amount: primaryAmt,
+          ),
+        );
+      }
+      for (final extra in _extraItems) {
+        final dNo = extra.designNoController.text.trim().toUpperCase();
+        final desc = provider.formatCasedText(extra.descriptionController.text.trim());
+        final q = double.tryParse(extra.qtyController.text.trim()) ?? 0.0;
+        final r = double.tryParse(extra.rateController.text.trim()) ?? 0.0;
+        final a = double.tryParse(extra.amountController.text.trim()) ??
+            (q > 0 && r > 0 ? _roundHalfUp(q * r) : 0.0);
+        if (dNo.isNotEmpty || desc.isNotEmpty || q > 0 || r > 0 || a > 0) {
+          lineItems.add(
+            ChallanLineItem(
+              designNo: dNo,
+              description: desc,
+              qty: q,
+              rate: r,
+              amount: a,
+            ),
+          );
+        }
+      }
+    }
+
+    final totalQtyVal = lineItems.length > 1
+        ? lineItems.fold<double>(0.0, (sum, item) => sum + item.qty)
+        : qtyVal;
+    final effectiveDesignNo = formattedDesignNo.isNotEmpty
+        ? formattedDesignNo
+        : (lineItems.isNotEmpty ? lineItems.first.designNo : '');
+    final effectiveDescription = formattedDescription.isNotEmpty
+        ? formattedDescription
+        : (lineItems.isNotEmpty ? lineItems.first.description : '');
+    final effectiveRateVal = lineItems.length > 1
+        ? (lineItems.first.rate > 0 ? lineItems.first.rate : rateVal)
+        : rateVal;
+    final savedItems = lineItems.length > 1 ? lineItems : const <ChallanLineItem>[];
     final formattedNotes =
         provider.formatCasedText(_notesController.text.trim());
     final formattedBankName =
@@ -873,10 +1033,10 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         challanNo: formattedChallanNo,
         partyId: partyId.isNotEmpty ? partyId : widget.entryToEdit!.partyId,
         partyName: formattedPartyName,
-        designNo: formattedDesignNo,
-        description: formattedDescription,
-        qty: qtyVal,
-        rate: rateVal,
+        designNo: effectiveDesignNo,
+        description: effectiveDescription,
+        qty: totalQtyVal,
+        rate: effectiveRateVal,
         challanAmount: challanAmt,
         discountAmount: discountAmt,
         discountPercent: discountPct,
@@ -890,6 +1050,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         paymentDueDate: dueDateToSave,
         clearPaymentDueDate: dueDateToSave == null,
         notes: formattedNotes,
+        items: savedItems,
       );
       await provider.updateChallan(
         updated,
@@ -902,10 +1063,10 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         challanNo: formattedChallanNo,
         partyId: partyId,
         partyName: formattedPartyName,
-        designNo: formattedDesignNo,
-        description: formattedDescription,
-        qty: qtyVal,
-        rate: rateVal,
+        designNo: effectiveDesignNo,
+        description: effectiveDescription,
+        qty: totalQtyVal,
+        rate: effectiveRateVal,
         challanAmount: challanAmt,
         discountAmount: discountAmt,
         discountPercent: discountPct,
@@ -918,6 +1079,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         chequeDetails: cheque,
         paymentDueDate: dueDateToSave,
         notes: formattedNotes,
+        items: savedItems,
         performedBy: uName,
         userRole: uRole,
       );
@@ -1670,14 +1832,37 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'EXCEL SINGLE-LINE ENTRY (Press Enter or Tab to move to next field • ⌘/Ctrl+S Save • ⌘/Ctrl+Shift+S Save & Next)',
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.3,
-              color: AppColors.mutedBodyText(context),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'EXCEL SINGLE-LINE ENTRY (Press Enter or Tab to move to next field • ⌘/Ctrl+S Save • ⌘/Ctrl+Shift+S Save & Next)',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.3,
+                    color: AppColors.mutedBodyText(context),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: _addExtraItem,
+                icon: const Icon(Icons.add_rounded, size: 15),
+                label: Text(
+                  _extraItems.isEmpty
+                      ? 'Add Item'
+                      : 'Add Item (${1 + _extraItems.length})',
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                ),
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  foregroundColor: AppColors.primary,
+                  side: BorderSide(color: AppColors.primary.withValues(alpha: 0.45)),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           LayoutBuilder(
@@ -1724,6 +1909,17 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
               return singleLineRow;
             },
           ),
+          if (_extraItems.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _buildExtraItemsSection(
+              context: context,
+              isDark: isDark,
+              casingStyle: casingStyle,
+              masterDescs: masterDescs,
+              descOptions: descOptions,
+              useCompact: true,
+            ),
+          ],
           const SizedBox(height: 12),
           // ROW 2: SINGLE-LINE COMPACT CONTROLS (GST + PAYMENT + DUE DAYS + NOTES)
           _buildDesktopCompactRow2(
@@ -1803,6 +1999,32 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
           ),
         ],
         const SizedBox(height: 14),
+        if (_extraItems.isEmpty)
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton.icon(
+              onPressed: _addExtraItem,
+              icon: const Icon(Icons.add_rounded, size: 16),
+              label: const Text('Add Another Product / Item'),
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                foregroundColor: AppColors.primary,
+                side: BorderSide(color: AppColors.primary.withValues(alpha: 0.45)),
+              ),
+            ),
+          )
+        else ...[
+          _buildExtraItemsSection(
+            context: context,
+            isDark: isDark,
+            casingStyle: casingStyle,
+            masterDescs: masterDescs,
+            descOptions: descOptions,
+            useCompact: false,
+          ),
+          const SizedBox(height: 10),
+        ],
+        const SizedBox(height: 6),
         gstSection,
         const SizedBox(height: 14),
         notesField,
@@ -2348,5 +2570,321 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         ],
       ),
     );
+  }
+
+  Widget _buildExtraItemsSection({
+    required BuildContext context,
+    required bool isDark,
+    required TextCasingStyle casingStyle,
+    required List<String> masterDescs,
+    required List<String> descOptions,
+    required bool useCompact,
+  }) {
+    final descProvider = context.read<ChallanProvider>();
+    const pad = EdgeInsets.symmetric(horizontal: 8, vertical: 9);
+    const lbl = TextStyle(fontSize: 11.5);
+    const flt = TextStyle(fontSize: 10.5);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: isDark ? 0.06 : 0.04),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.playlist_add_check_rounded, size: 16, color: AppColors.primary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'MULTI-PRODUCT ITEMS (${1 + _extraItems.length} Items • Total auto-synced to Challan ₹)',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 130,
+                child: TextFormField(
+                  controller: _primaryItemAmountController,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  style: const TextStyle(fontSize: 12),
+                  decoration: const InputDecoration(
+                    labelText: 'Item #1 Amt ₹',
+                    isDense: true,
+                    labelStyle: lbl,
+                    floatingLabelStyle: flt,
+                    contentPadding: pad,
+                  ),
+                  onChanged: (_) => _recalculateMultiItemTotal(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextButton.icon(
+                onPressed: _addExtraItem,
+                icon: const Icon(Icons.add_rounded, size: 15),
+                label: const Text('Add Item', style: TextStyle(fontSize: 11.5)),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  foregroundColor: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (int i = 0; i < _extraItems.length; i++) ...[
+            if (i > 0) const SizedBox(height: 8),
+            _buildExtraItemRow(
+              index: i,
+              item: _extraItems[i],
+              isDark: isDark,
+              casingStyle: casingStyle,
+              masterDescs: masterDescs,
+              descOptions: descOptions,
+              descProvider: descProvider,
+              useCompact: useCompact,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExtraItemRow({
+    required int index,
+    required _ExtraLineItemControllers item,
+    required bool isDark,
+    required TextCasingStyle casingStyle,
+    required List<String> masterDescs,
+    required List<String> descOptions,
+    required ChallanProvider descProvider,
+    required bool useCompact,
+  }) {
+    const pad = EdgeInsets.symmetric(horizontal: 8, vertical: 9);
+    const lbl = TextStyle(fontSize: 11.5);
+    const flt = TextStyle(fontSize: 10.5);
+
+    final designField = TextFormField(
+      controller: item.designNoController,
+      textInputAction: TextInputAction.next,
+      style: const TextStyle(fontSize: 12.5),
+      inputFormatters: const [
+        DynamicCaseTextInputFormatter(TextCasingStyle.uppercase),
+      ],
+      textCapitalization: TextCapitalization.characters,
+      decoration: InputDecoration(
+        labelText: 'Item #${index + 2} Design',
+        isDense: true,
+        labelStyle: lbl,
+        floatingLabelStyle: flt,
+        contentPadding: pad,
+      ),
+    );
+
+    final descField = Autocomplete<String>(
+      initialValue: TextEditingValue(text: item.descriptionController.text),
+      optionsBuilder: (TextEditingValue textVal) {
+        return buildDynamicDescriptionSuggestions(
+          textVal.text,
+          masterDescs,
+          descOptions,
+        );
+      },
+      onSelected: (String selection) {
+        final formatted = casingStyle.apply(selection);
+        item.descriptionController.text = formatted;
+        if (item.descTextController != null) {
+          item.descTextController!.value = TextEditingValue(
+            text: formatted,
+            selection: TextSelection.collapsed(offset: formatted.length),
+          );
+        }
+      },
+      fieldViewBuilder: (ctx, textCtrl, focusNode, onFieldSubmitted) {
+        item.descTextController = textCtrl;
+        return TextFormField(
+          controller: textCtrl,
+          focusNode: focusNode,
+          textInputAction: TextInputAction.next,
+          style: const TextStyle(fontSize: 12.5),
+          inputFormatters: [DynamicCaseTextInputFormatter(casingStyle)],
+          onChanged: (v) => item.descriptionController.text = v,
+          decoration: InputDecoration(
+            labelText: 'Desc / Size',
+            isDense: true,
+            labelStyle: lbl,
+            floatingLabelStyle: flt,
+            contentPadding: pad,
+            suffixIcon: IconButton(
+              tooltip: 'Pick Multi-Size',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              icon: Icon(Icons.checklist_rtl_rounded, size: 15, color: AppColors.primary),
+              onPressed: () async {
+                final picked = await DescriptionMultiSizeDialog.show(
+                  context,
+                  descriptions: descProvider.challanDescriptions,
+                  sizes: descProvider.challanSizes,
+                  initialText: item.descriptionController.text,
+                );
+                if (picked != null && mounted) {
+                  final formatted = casingStyle.apply(picked);
+                  item.descriptionController.text = formatted;
+                  textCtrl.value = TextEditingValue(
+                    text: formatted,
+                    selection: TextSelection.collapsed(offset: formatted.length),
+                  );
+                }
+              },
+            ),
+          ),
+        );
+      },
+    );
+
+    final qtyField = TextFormField(
+      controller: item.qtyController,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textInputAction: TextInputAction.next,
+      style: const TextStyle(fontSize: 12.5),
+      decoration: const InputDecoration(
+        labelText: 'Qty',
+        isDense: true,
+        labelStyle: lbl,
+        floatingLabelStyle: flt,
+        contentPadding: pad,
+      ),
+      onChanged: (_) => _onExtraItemQtyOrRateChanged(item),
+    );
+
+    final rateField = TextFormField(
+      controller: item.rateController,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textInputAction: TextInputAction.next,
+      style: const TextStyle(fontSize: 12.5),
+      decoration: const InputDecoration(
+        labelText: 'Rate ₹',
+        isDense: true,
+        labelStyle: lbl,
+        floatingLabelStyle: flt,
+        contentPadding: pad,
+      ),
+      onChanged: (_) => _onExtraItemQtyOrRateChanged(item),
+    );
+
+    final amtField = TextFormField(
+      controller: item.amountController,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textInputAction: TextInputAction.next,
+      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+      decoration: const InputDecoration(
+        labelText: 'Item Amt ₹',
+        isDense: true,
+        labelStyle: lbl,
+        floatingLabelStyle: flt,
+        contentPadding: pad,
+      ),
+      onChanged: (_) => _recalculateMultiItemTotal(),
+    );
+
+    final removeBtn = IconButton(
+      tooltip: 'Remove Item #${index + 2}',
+      icon: Icon(
+        Icons.delete_outline_rounded,
+        size: 18,
+        color: Theme.of(context).colorScheme.error,
+      ),
+      onPressed: () => _removeExtraItem(index),
+    );
+
+    if (useCompact) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(flex: 2, child: designField),
+          const SizedBox(width: 6),
+          Expanded(flex: 3, child: descField),
+          const SizedBox(width: 6),
+          Expanded(flex: 1, child: qtyField),
+          const SizedBox(width: 6),
+          Expanded(flex: 2, child: rateField),
+          const SizedBox(width: 6),
+          Expanded(flex: 2, child: amtField),
+          const SizedBox(width: 4),
+          removeBtn,
+        ],
+      );
+    }
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(flex: 2, child: designField),
+            const SizedBox(width: 8),
+            Expanded(flex: 3, child: descField),
+            removeBtn,
+          ],
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(child: qtyField),
+            const SizedBox(width: 8),
+            Expanded(child: rateField),
+            const SizedBox(width: 8),
+            Expanded(child: amtField),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ExtraLineItemControllers {
+  final TextEditingController designNoController;
+  final TextEditingController descriptionController;
+  final TextEditingController qtyController;
+  final TextEditingController rateController;
+  final TextEditingController amountController;
+  TextEditingController? descTextController;
+
+  _ExtraLineItemControllers({
+    String designNo = '',
+    String description = '',
+    String qty = '',
+    String rate = '',
+    String amount = '',
+  })  : designNoController = TextEditingController(text: designNo),
+        descriptionController = TextEditingController(text: description),
+        qtyController = TextEditingController(text: qty),
+        rateController = TextEditingController(text: rate),
+        amountController = TextEditingController(text: amount);
+
+  factory _ExtraLineItemControllers.fromItem(
+    ChallanLineItem item,
+    String Function(double) formatClean,
+  ) {
+    return _ExtraLineItemControllers(
+      designNo: item.designNo,
+      description: item.description,
+      qty: item.qty > 0 ? formatClean(item.qty) : '',
+      rate: item.rate > 0 ? formatClean(item.rate) : '',
+      amount: item.amount > 0 ? formatClean(item.amount) : '',
+    );
+  }
+
+  void dispose() {
+    designNoController.dispose();
+    descriptionController.dispose();
+    qtyController.dispose();
+    rateController.dispose();
+    amountController.dispose();
   }
 }

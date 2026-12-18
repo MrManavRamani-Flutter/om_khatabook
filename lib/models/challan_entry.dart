@@ -169,6 +169,65 @@ class ChequeDetails {
   }
 }
 
+/// Single product/line item inside a multi-product Challan.
+class ChallanLineItem {
+  final String designNo;
+  final String description;
+  final double qty;
+  final double rate;
+  final double amount;
+
+  const ChallanLineItem({
+    this.designNo = '',
+    this.description = '',
+    this.qty = 0.0,
+    this.rate = 0.0,
+    this.amount = 0.0,
+  });
+
+  Map<String, dynamic> toJson() {
+    return {
+      'designNo': designNo,
+      'description': description,
+      'qty': qty,
+      'rate': rate,
+      'amount': amount,
+    };
+  }
+
+  factory ChallanLineItem.fromJson(Map<String, dynamic> json) {
+    double parseNum(dynamic v) {
+      if (v == null) return 0.0;
+      if (v is num) return v.toDouble();
+      return double.tryParse(v.toString().replaceAll(',', '').trim()) ?? 0.0;
+    }
+
+    return ChallanLineItem(
+      designNo: (json['designNo'] ?? json['design_no'] ?? '').toString().trim(),
+      description: (json['description'] ?? json['itemDescription'] ?? '').toString().trim(),
+      qty: parseNum(json['qty']),
+      rate: parseNum(json['rate']),
+      amount: parseNum(json['amount']),
+    );
+  }
+
+  ChallanLineItem copyWith({
+    String? designNo,
+    String? description,
+    double? qty,
+    double? rate,
+    double? amount,
+  }) {
+    return ChallanLineItem(
+      designNo: designNo ?? this.designNo,
+      description: description ?? this.description,
+      qty: qty ?? this.qty,
+      rate: rate ?? this.rate,
+      amount: amount ?? this.amount,
+    );
+  }
+}
+
 class ChallanEntry {
   final String id;
   final DateTime date;
@@ -198,6 +257,22 @@ class ChallanEntry {
   final bool isDeleted; // Recycle bin flag
   final DateTime? deletedAt; // Timestamp when moved to bin
   final String? deletedBy; // Username who moved record to bin
+  final List<ChallanLineItem> items; // Multi-product line items
+
+  /// Returns [items] if populated, otherwise synthesizes a single line item
+  /// from the legacy top-level fields for 100% backward compatibility.
+  List<ChallanLineItem> get effectiveItems {
+    if (items.isNotEmpty) return items;
+    return [
+      ChallanLineItem(
+        designNo: designNo,
+        description: description,
+        qty: qty,
+        rate: rate,
+        amount: challanAmount > 0 ? challanAmount : finalAmount,
+      ),
+    ];
+  }
 
   ChallanEntry({
     required this.id,
@@ -228,6 +303,7 @@ class ChallanEntry {
     this.isDeleted = false,
     this.deletedAt,
     this.deletedBy,
+    this.items = const [],
   }) : paidAmount = (paidAmount != null)
             ? paidAmount
             : (paymentOption == PaymentOption.cash
@@ -349,6 +425,7 @@ class ChallanEntry {
       'isDeleted': isDeleted,
       'deletedAt': deletedAt?.toIso8601String(),
       'deletedBy': deletedBy,
+      'items': items.map((i) => i.toJson()).toList(),
     };
   }
 
@@ -456,6 +533,17 @@ class ChallanEntry {
 
     final notes = (json['notes'] ?? json['note'] ?? json['remarks'] ?? json['remark'] ?? json['description'])?.toString().trim() ?? '';
 
+    final parsedItems = <ChallanLineItem>[];
+    if (json['items'] is List) {
+      for (final rawItem in (json['items'] as List)) {
+        if (rawItem is Map) {
+          try {
+            parsedItems.add(ChallanLineItem.fromJson(Map<String, dynamic>.from(rawItem)));
+          } catch (_) {}
+        }
+      }
+    }
+
     return ChallanEntry(
       id: id,
       date: _parseDate(json['date'] ?? json['createdAt'] ?? json['created_at']),
@@ -489,6 +577,7 @@ class ChallanEntry {
       isDeleted: json['isDeleted'] == true || json['is_deleted'] == true || json['isDeleted']?.toString() == 'true',
       deletedAt: (json['deletedAt'] ?? json['deleted_at']) != null ? _parseDate(json['deletedAt'] ?? json['deleted_at']) : null,
       deletedBy: (json['deletedBy'] ?? json['deleted_by'])?.toString().trim(),
+      items: parsedItems,
     );
   }
 
@@ -522,6 +611,7 @@ class ChallanEntry {
     DateTime? deletedAt,
     String? deletedBy,
     bool clearDeletedAt = false,
+    List<ChallanLineItem>? items,
   }) {
     return ChallanEntry(
       id: id ?? this.id,
@@ -552,6 +642,7 @@ class ChallanEntry {
       isDeleted: isDeleted ?? this.isDeleted,
       deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
       deletedBy: deletedBy ?? this.deletedBy,
+      items: items ?? this.items,
     );
   }
 }
