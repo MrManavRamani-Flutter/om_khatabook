@@ -2203,8 +2203,34 @@ class ChallanProvider extends ChangeNotifier {
         await _storage.saveChallanDescriptions(_challanDescriptions);
       }
       if (analysis.challanSizes.isNotEmpty) {
-        _challanSizes = List.from(analysis.challanSizes);
+        const legacySizes = ['S', 'M', 'L', 'XL', 'XXL', '3XL', 'FREE SIZE', '3.5', '4.0'];
+        final isUntouchedLegacy = analysis.challanSizes.length == legacySizes.length &&
+            List.generate(legacySizes.length, (i) => analysis.challanSizes[i] == legacySizes[i])
+                .every((m) => m);
+        _challanSizes = isUntouchedLegacy
+            ? List<String>.from(StorageService.defaultChallanSizes)
+            : List.from(analysis.challanSizes);
         await _storage.saveChallanSizes(_challanSizes);
+      }
+      // Auto-seed bankAccounts from legacy Cheque entries if backup predates Banks feature
+      if (analysis.bankAccounts.isEmpty && _challans.isNotEmpty) {
+        final existingNames = _bankAccounts.map((b) => b.bankName.toLowerCase()).toSet();
+        bool addedAny = false;
+        for (final c in _challans) {
+          final bName = c.chequeDetails?.bankName.trim() ?? '';
+          if (bName.isNotEmpty && !existingNames.contains(bName.toLowerCase())) {
+            existingNames.add(bName.toLowerCase());
+            _bankAccounts.add(BankAccount(
+              id: 'bank_${_uuid.v4()}',
+              bankName: bName,
+              accountName: '',
+              accountNumber: '',
+              createdAt: c.createdAt,
+            ));
+            addedAny = true;
+          }
+        }
+        if (addedAny) await _storage.saveBankAccounts(_bankAccounts);
       }
       if (analysis.cashBookEntries.isNotEmpty) {
         _cashBookEntries = List.from(analysis.cashBookEntries);

@@ -680,5 +680,51 @@ void main() {
       expect(restored.gstBillNo, 'OM-701');
       expect(restored.chequeDetails?.bankName, contains('AXIS BANK'));
     });
+
+    test('Old-version backup (v1/v2 with S..3XL & legacy cheque bank) upgrades cleanly on restore', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+
+      final oldBackup = jsonEncode({
+        'app': 'OM Mavtar Group Khata Book',
+        'version': '2.1.0',
+        'parties': [
+          {'id': 'p_old', 'name': 'OLD PARTY', 'createdAt': '2025-12-01T10:00:00.000'},
+        ],
+        'challans': [
+          {
+            'id': 'c_old',
+            'challanNo': '101',
+            'partyId': 'p_old',
+            'partyName': 'OLD PARTY',
+            'date': '2025-12-05T10:00:00.000',
+            'challanAmount': 15000,
+            'finalAmount': 15000,
+            'paymentOption': 'cheque',
+            'chequeDetails': {
+              'chequeDate': '2025-12-10T10:00:00.000',
+              'chequeNo': '554433',
+              'bankName': 'SBI LEGACY',
+              'chequeAmount': 15000,
+              'status': 'cleared',
+            },
+            'createdAt': '2025-12-05T10:00:00.000',
+          }
+        ],
+        'challanSizes': ['S', 'M', 'L', 'XL', 'XXL', '3XL', 'FREE SIZE', '3.5', '4.0'],
+      });
+
+      final summary = await provider.importBackupWithStrategy(
+        jsonString: oldBackup,
+        mode: BackupImportMode.replace,
+      );
+      expect(summary.success, isTrue);
+      expect(provider.challanSizes, containsAll(['18', '20', '42']));
+      expect(provider.challanSizes, isNot(contains('XL')));
+      expect(provider.bankAccounts.any((b) => b.bankName == 'SBI LEGACY'), isTrue);
+    });
   });
 }
