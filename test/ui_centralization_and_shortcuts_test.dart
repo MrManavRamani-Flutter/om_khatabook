@@ -592,5 +592,31 @@ void main() {
       expect(find.text('Jama / Cleared'), findsOneWidget);
       expect(find.text('445566'), findsOneWidget);
     });
+
+    test('Sticky last Challan Date & auto-incremented next Challan No work across entries', () async {
+      expect(ChallanProvider.incrementChallanNo('349'), '350');
+      expect(ChallanProvider.incrementChallanNo('CH-009'), 'CH-010');
+
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+
+      await provider.addChallan(
+        date: DateTime(2026, 12, 15),
+        challanNo: '349',
+        partyId: provider.parties.first.id,
+        partyName: provider.parties.first.name,
+        challanAmount: 5000,
+        finalAmount: 5000,
+      );
+
+      expect(provider.defaultNextChallanDate, DateTime(2026, 12, 15));
+      expect(provider.suggestedNextChallanNo, '350');
+
+      provider.rememberChallanDate(DateTime(2026, 12, 16));
+      expect(provider.defaultNextChallanDate, DateTime(2026, 12, 16));
+    });
   });
 }

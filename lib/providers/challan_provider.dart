@@ -199,6 +199,8 @@ class ChallanProvider extends ChangeNotifier {
   List<String> _challanDescriptions = [];
   List<String> _challanSizes = [];
   List<BankAccount> _bankAccounts = [];
+  DateTime? _lastUsedChallanDate;
+  String? _lastAddedChallanNo;
   List<CashBookEntry> _cashBookEntries = [];
   double _cashBookAlertLimit = 0.0;
 
@@ -1197,6 +1199,46 @@ class ChallanProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  // --- STICKY CHALLAN DATE & AUTO-NEXT CHALLAN NO ---
+  void rememberChallanDate(DateTime date) {
+    _lastUsedChallanDate = date;
+  }
+
+  DateTime get defaultNextChallanDate {
+    if (_lastUsedChallanDate != null) return _lastUsedChallanDate!;
+    if (_challans.isNotEmpty) {
+      final latest = _challans.reduce(
+        (a, b) => a.createdAt.isAfter(b.createdAt) ? a : b,
+      );
+      return latest.date;
+    }
+    return DateTime.now();
+  }
+
+  String get suggestedNextChallanNo {
+    String? base = _lastAddedChallanNo;
+    if ((base == null || base.trim().isEmpty) && _challans.isNotEmpty) {
+      final latest = _challans.reduce(
+        (a, b) => a.createdAt.isAfter(b.createdAt) ? a : b,
+      );
+      base = latest.challanNo;
+    }
+    if (base == null || base.trim().isEmpty) return '';
+    return incrementChallanNo(base);
+  }
+
+  static String incrementChallanNo(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    final match = RegExp(r'^(.*?)(\d+)$').firstMatch(trimmed);
+    if (match == null) return '';
+    final prefix = match.group(1)!;
+    final numStr = match.group(2)!;
+    final next = (int.tryParse(numStr) ?? 0) + 1;
+    final padded = next.toString().padLeft(numStr.length, '0');
+    return '$prefix$padded';
+  }
+
   /// All unique months formatted as 'yyyy-MM' present across challans & expense entries
   List<String> get availableProfitLossMonths {
     final Set<String> months = {};
@@ -1543,6 +1585,8 @@ class ChallanProvider extends ChangeNotifier {
     );
 
     _challans.insert(0, entry);
+    _lastUsedChallanDate = date;
+    _lastAddedChallanNo = challanNo.trim();
     await _storage.saveChallans(_challans);
 
     await logAction(

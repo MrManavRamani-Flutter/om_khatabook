@@ -90,12 +90,18 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   @override
   void initState() {
     super.initState();
-    _selectedDate = DateTime.now();
     _chequeDate = DateTime.now();
 
     if (widget.entryToEdit != null) {
+      _selectedDate = widget.entryToEdit!.date;
       _populateFromEntry(widget.entryToEdit!);
     } else {
+      final provider = context.read<ChallanProvider>();
+      _selectedDate = provider.defaultNextChallanDate;
+      final nextNo = provider.suggestedNextChallanNo;
+      if (nextNo.isNotEmpty) {
+        _challanNoController.text = nextNo;
+      }
       _customDaysController.text = '60';
       _paymentDueDate = _selectedDate.add(const Duration(days: 60));
       if (widget.initialParty != null) {
@@ -639,10 +645,10 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
 
   void _resetForNextEntry() {
     final prevNo = _challanNoController.text.trim();
-    final numericNo = int.tryParse(prevNo);
+    final nextNo = ChallanProvider.incrementChallanNo(prevNo);
     setState(() {
-      if (numericNo != null) {
-        _challanNoController.text = '${numericNo + 1}';
+      if (nextNo.isNotEmpty) {
+        _challanNoController.text = nextNo;
       } else {
         _challanNoController.clear();
       }
@@ -1070,6 +1076,9 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       selectedDate: _selectedDate,
       onDateChanged: (d) {
         if (d != null) {
+          if (widget.entryToEdit == null) {
+            context.read<ChallanProvider>().rememberChallanDate(d);
+          }
           setState(() {
             _selectedDate = d;
             final parsedDays = int.tryParse(_customDaysController.text.trim());
