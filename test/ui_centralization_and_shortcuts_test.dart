@@ -413,9 +413,13 @@ void main() {
       final provider = ChallanProvider(storage);
       await provider.initialize();
 
+      expect(provider.challanSizes, containsAll(['18', '20', '32', '42']));
+      expect(provider.challanSizes, isNot(contains('XL')));
+
       await provider.addChallanDescription('GOWN');
-      await provider.addChallanSize('4XL');
-      expect(provider.combinedDescriptionSizeOptions, contains('GOWN - 4XL'));
+      await provider.addChallanSize('44');
+      expect(provider.combinedDescriptionSizeOptions, contains('GOWN - 44'));
+      expect(provider.combinedDescriptionSizeOptions, contains('GOWN - 32'));
 
       await tester.pumpWidget(
         ChangeNotifierProvider<ChallanProvider>.value(
@@ -429,8 +433,8 @@ void main() {
 
       expect(find.text('Descriptions & Sizes'), findsOneWidget);
       expect(find.text('GOWN'), findsOneWidget);
-      expect(find.text('4XL'), findsOneWidget);
-      expect(find.text('GOWN - 4XL'), findsOneWidget);
+      expect(find.text('44'), findsOneWidget);
+      expect(find.text('GOWN - 44'), findsOneWidget);
     });
   });
 }

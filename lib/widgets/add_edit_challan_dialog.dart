@@ -1245,7 +1245,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
             prefixIcon: useExcelRow
                 ? null
                 : const Icon(Icons.straighten_outlined, size: 17),
-            hintText: casingStyle.apply('TOP - L'),
+            hintText: casingStyle.apply('TOP - 32'),
           ),
         );
       },

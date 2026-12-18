@@ -727,6 +727,22 @@ class StorageService {
   ];
 
   static const List<String> defaultChallanSizes = [
+    '18',
+    '20',
+    '22',
+    '24',
+    '26',
+    '28',
+    '30',
+    '32',
+    '34',
+    '36',
+    '38',
+    '40',
+    '42',
+  ];
+
+  static const List<String> _legacyDefaultSizes = [
     'S',
     'M',
     'L',
@@ -746,7 +762,21 @@ class StorageService {
     }
     try {
       final List decoded = jsonDecode(str) as List;
-      return decoded.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
+      final loaded = decoded
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      // Auto-upgrade untouched legacy S..3XL default list to 18..42 farma sizes
+      if (loaded.length == _legacyDefaultSizes.length &&
+          List.generate(
+            loaded.length,
+            (i) => loaded[i] == _legacyDefaultSizes[i],
+          ).every((match) => match)) {
+        final migrated = List<String>.from(defaultChallanSizes);
+        await saveChallanSizes(migrated);
+        return migrated;
+      }
+      return loaded;
     } catch (_) {
       return List<String>.from(defaultChallanDescriptions);
     }
@@ -764,7 +794,21 @@ class StorageService {
     }
     try {
       final List decoded = jsonDecode(str) as List;
-      return decoded.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
+      final loaded = decoded
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      // Auto-upgrade untouched legacy S..3XL default list to 18..42 farma sizes
+      if (loaded.length == _legacyDefaultSizes.length &&
+          List.generate(
+            loaded.length,
+            (i) => loaded[i] == _legacyDefaultSizes[i],
+          ).every((match) => match)) {
+        final migrated = List<String>.from(defaultChallanSizes);
+        await saveChallanSizes(migrated);
+        return migrated;
+      }
+      return loaded;
     } catch (_) {
       return List<String>.from(defaultChallanSizes);
     }

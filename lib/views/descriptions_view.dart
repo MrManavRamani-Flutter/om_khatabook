@@ -170,7 +170,7 @@ class _DescriptionsViewState extends State<DescriptionsView> {
                           title: '2. Sizes (${sizes.length})',
                           icon: Icons.straighten_rounded,
                           accentColor: AppColors.cashInGreen,
-                          hintText: 'Add size (e.g. S, M, L, XL, 3.5)',
+                          hintText: 'Add size (e.g. 18, 20, 22, ..., 42, 44)',
                           controller: _newSizeController,
                           onAdd: () => _addSize(provider),
                           items: filteredSizes,
@@ -214,7 +214,7 @@ class _DescriptionsViewState extends State<DescriptionsView> {
                             title: '2. Sizes (${sizes.length})',
                             icon: Icons.straighten_rounded,
                             accentColor: AppColors.cashInGreen,
-                            hintText: 'Add size (e.g. S, M, L, XL, 3.5)',
+                            hintText: 'Add size (e.g. 18, 20, 22, ..., 42, 44)',
                             controller: _newSizeController,
                             onAdd: () => _addSize(provider),
                             items: filteredSizes,
@@ -394,3 +394,4 @@ class _DescriptionsViewState extends State<DescriptionsView> {
     );
   }
 }
+
