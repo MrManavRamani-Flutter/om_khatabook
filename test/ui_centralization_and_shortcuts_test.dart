@@ -372,16 +372,16 @@ void main() {
 
       // Verify all 10 Excel fields share the exact same vertical top Y coordinate (single line)
       final labels = [
-        'Date (DD/MM/YYYY) *',
-        'Challan No. *',
-        'Party / Business Name *',
-        'Design No.',
-        'Description / Size',
+        'Date *',
+        'Ch. No *',
+        'Party *',
+        'Design',
+        'Desc / Size',
         'Qty',
-        'Rate (₹)',
-        'Challan Amt (₹)',
-        'Disc (%)',
-        'Final Amt (₹)',
+        'Rate ₹',
+        'Challan ₹',
+        'Disc %',
+        'Final ₹',
       ];
       final yValues = labels
           .map((l) => tester.getTopLeft(find.widgetWithText(TextFormField, l)).dy)
@@ -390,12 +390,15 @@ void main() {
         expect(y, closeTo(yValues.first, 2.0));
       }
 
+      // Verify Payment Due Date defaults to +60 Days
+      expect(find.text('⏳ 60 Days Left'), findsOneWidget);
+
       // Focus Date field and press Enter -> moves to Challan No. -> Enter -> moves to Party
-      await tester.tap(find.widgetWithText(TextFormField, 'Date (DD/MM/YYYY) *'));
+      await tester.tap(find.widgetWithText(TextFormField, 'Date *'));
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
-      await tester.enterText(find.widgetWithText(TextFormField, 'Challan No. *'), '999');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Ch. No *'), '999');
       expect(find.text('999'), findsOneWidget);
     });
 

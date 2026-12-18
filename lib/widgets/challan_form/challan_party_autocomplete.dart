@@ -14,6 +14,7 @@ class ChallanPartyAutocompleteField extends StatelessWidget {
   final VoidCallback onUnlock;
   final VoidCallback onClearQuery;
   final VoidCallback onQuickAddParty;
+  final bool compact;
   final void Function(
     TextEditingController controller,
     FocusNode focusNode,
@@ -30,6 +31,7 @@ class ChallanPartyAutocompleteField extends StatelessWidget {
     required this.onUnlock,
     required this.onClearQuery,
     required this.onQuickAddParty,
+    this.compact = false,
     required this.onFieldBinding,
   });
 
@@ -188,13 +190,21 @@ class ChallanPartyAutocompleteField extends StatelessWidget {
                     : (casingStyle == TextCasingStyle.titleCase
                         ? TextCapitalization.words
                         : TextCapitalization.none),
+                style: TextStyle(fontSize: compact ? 12.5 : 13),
                 decoration: InputDecoration(
                   labelText: isLocked
-                      ? 'Selected Party (Locked) *'
-                      : 'Party / Business Name *',
+                      ? (compact ? 'Party (Locked) *' : 'Selected Party (Locked) *')
+                      : (compact ? 'Party *' : 'Party / Business Name *'),
+                  isDense: true,
+                  contentPadding: compact
+                      ? const EdgeInsets.symmetric(horizontal: 8, vertical: 9)
+                      : null,
+                  prefixIconConstraints: compact
+                      ? const BoxConstraints(minWidth: 28, minHeight: 28)
+                      : null,
                   prefixIcon: Icon(
                     isLocked ? Icons.verified : Icons.business,
-                    size: 18,
+                    size: compact ? 15 : 18,
                     color: isLocked ? AppColors.successText : null,
                   ),
                   suffixIcon: isLocked

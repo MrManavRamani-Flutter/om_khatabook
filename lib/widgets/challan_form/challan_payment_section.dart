@@ -318,16 +318,6 @@ class ChallanPaymentSection extends StatelessWidget {
                 color: isDark ? AppColors.overdueBorder : AppColors.warningText,
               ),
             ),
-          if (cashPaymentMode != CashPaymentMode.fullyPaid) ...[
-            const SizedBox(height: 14),
-            PaymentDueDateSection(
-              isDark: isDark,
-              selectedDate: selectedDate,
-              paymentDueDate: paymentDueDate,
-              customDaysController: customDaysController,
-              onPaymentDueDateChanged: onPaymentDueDateChanged,
-            ),
-          ],
         ],
       ),
     );
@@ -453,16 +443,6 @@ class ChallanPaymentSection extends StatelessWidget {
               if (val != null) onChequeStatusChanged(val);
             },
           ),
-          if (chequeStatus != ChequeStatus.cleared) ...[
-            const SizedBox(height: 14),
-            PaymentDueDateSection(
-              isDark: isDark,
-              selectedDate: selectedDate,
-              paymentDueDate: paymentDueDate,
-              customDaysController: customDaysController,
-              onPaymentDueDateChanged: onPaymentDueDateChanged,
-            ),
-          ],
         ],
       ),
     );

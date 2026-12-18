@@ -84,6 +84,7 @@ class AppDateInputField extends StatefulWidget {
   final bool requiredField;
   final bool allowClear;
   final bool isDense;
+  final bool compact;
   final TextInputAction textInputAction;
   final ValueChanged<String>? onFieldSubmitted;
   final DateTime? initialPickerDate;
@@ -96,6 +97,7 @@ class AppDateInputField extends StatefulWidget {
     this.requiredField = true,
     this.allowClear = false,
     this.isDense = true,
+    this.compact = false,
     this.textInputAction = TextInputAction.next,
     this.onFieldSubmitted,
     this.initialPickerDate,
@@ -166,22 +168,33 @@ class _AppDateInputFieldState extends State<AppDateInputField> {
       textInputAction: widget.textInputAction,
       onFieldSubmitted: widget.onFieldSubmitted,
       inputFormatters: const [DateSlashTextInputFormatter()],
-      style: const TextStyle(fontWeight: FontWeight.bold),
+      style: TextStyle(
+        fontWeight: FontWeight.bold,
+        fontSize: widget.compact ? 12.5 : 13,
+      ),
       decoration: InputDecoration(
         labelText: widget.labelText,
         hintText: 'DD/MM/YYYY',
         isDense: widget.isDense,
-        prefixIcon: const Icon(Icons.calendar_today, size: 17),
+        contentPadding: widget.compact
+            ? const EdgeInsets.symmetric(horizontal: 8, vertical: 9)
+            : null,
+        prefixIcon: widget.compact
+            ? null
+            : const Icon(Icons.calendar_today, size: 17),
+        suffixIconConstraints: widget.compact
+            ? const BoxConstraints(minWidth: 26, minHeight: 26)
+            : null,
         suffixIcon: ExcludeFocus(
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (widget.allowClear && _controller.text.isNotEmpty)
                 IconButton(
-                  icon: const Icon(Icons.clear, size: 16),
+                  icon: const Icon(Icons.clear, size: 15),
                   tooltip: 'Clear Date',
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                  constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
                   onPressed: () {
                     _internalUpdate = true;
                     _controller.clear();
@@ -189,10 +202,13 @@ class _AppDateInputFieldState extends State<AppDateInputField> {
                   },
                 ),
               IconButton(
-                icon: const Icon(Icons.date_range, size: 18),
+                icon: Icon(Icons.date_range, size: widget.compact ? 15 : 17),
                 tooltip: 'Pick from Calendar',
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                constraints: BoxConstraints(
+                  minWidth: widget.compact ? 24 : 30,
+                  minHeight: widget.compact ? 24 : 30,
+                ),
                 onPressed: _openCalendar,
               ),
             ],

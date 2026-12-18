@@ -79,7 +79,7 @@ class OmKhataBookApp extends StatelessWidget {
         final media = MediaQuery.of(context);
         return MediaQuery(
           data: media.copyWith(
-            textScaler: TextScaler.linear(uiScale),
+            textScaler: TextScaler.linear(uiScale * 0.90),
           ),
           child: child ?? const SizedBox.shrink(),
         );

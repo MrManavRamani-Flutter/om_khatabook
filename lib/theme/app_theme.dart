@@ -13,9 +13,9 @@ class AppTheme {
     double uiScale = 1.0,
   }) {
     final scale = uiScale.clamp(0.85, 1.25);
-    final density = scale <= 0.90
+    final density = scale <= 1.02
         ? VisualDensity.compact
-        : (scale >= 1.12 ? VisualDensity.comfortable : VisualDensity.standard);
+        : VisualDensity.standard;
     final hsl = HSLColor.fromColor(primary);
     final primaryLight = hsl.withLightness((hsl.lightness + 0.15).clamp(0.0, 1.0)).toColor();
     final primaryDark = hsl.withLightness((hsl.lightness - 0.10).clamp(0.0, 1.0)).toColor();
@@ -28,8 +28,8 @@ class AppTheme {
         useMaterial3: true,
         brightness: Brightness.dark,
         visualDensity: density,
-        iconTheme: IconThemeData(size: 24 * scale, color: AppColors.lightBorder),
-        primaryIconTheme: IconThemeData(size: 24 * scale, color: AppColors.lightBorder),
+        iconTheme: IconThemeData(size: 20 * scale, color: AppColors.lightBorder),
+        primaryIconTheme: IconThemeData(size: 20 * scale, color: AppColors.lightBorder),
         colorScheme: ColorScheme.fromSeed(
           seedColor: primary,
           primary: primaryLight,
@@ -55,7 +55,10 @@ class AppTheme {
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
+          isDense: true,
           fillColor: AppColors.darkCard,
+          labelStyle: const TextStyle(fontSize: 12),
+          hintStyle: const TextStyle(fontSize: 11.5),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
             borderSide: const BorderSide(color: AppColors.slate),
@@ -66,11 +69,11 @@ class AppTheme {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: primaryLight, width: 2),
+            borderSide: BorderSide(color: primaryLight, width: 1.8),
           ),
           contentPadding: EdgeInsets.symmetric(
-            horizontal: 16 * scale,
-            vertical: 14 * scale,
+            horizontal: 11 * scale,
+            vertical: 10 * scale,
           ),
         ),
         elevatedButtonTheme: ElevatedButtonThemeData(
@@ -78,10 +81,10 @@ class AppTheme {
             backgroundColor: primaryLight,
             foregroundColor: AppColors.black,
             elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
             padding: EdgeInsets.symmetric(
-              horizontal: 20 * scale,
-              vertical: 14 * scale,
+              horizontal: 16 * scale,
+              vertical: 11 * scale,
             ),
           ),
         ),
@@ -92,8 +95,8 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       visualDensity: density,
-      iconTheme: IconThemeData(size: 24 * scale, color: AppColors.lightText),
-      primaryIconTheme: IconThemeData(size: 24 * scale, color: AppColors.lightText),
+      iconTheme: IconThemeData(size: 20 * scale, color: AppColors.lightText),
+      primaryIconTheme: IconThemeData(size: 20 * scale, color: AppColors.lightText),
       colorScheme: ColorScheme.fromSeed(
         seedColor: primary,
         primary: primary,
@@ -119,7 +122,10 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
+        isDense: true,
         fillColor: AppColors.white,
+        labelStyle: const TextStyle(fontSize: 12),
+        hintStyle: const TextStyle(fontSize: 11.5),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.lightInputBorder),
@@ -130,11 +136,11 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: primary, width: 2),
+          borderSide: BorderSide(color: primary, width: 1.8),
         ),
         contentPadding: EdgeInsets.symmetric(
-          horizontal: 16 * scale,
-          vertical: 14 * scale,
+          horizontal: 11 * scale,
+          vertical: 10 * scale,
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -142,10 +148,10 @@ class AppTheme {
           backgroundColor: primary,
           foregroundColor: AppColors.white,
           elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
           padding: EdgeInsets.symmetric(
-            horizontal: 20 * scale,
-            vertical: 14 * scale,
+            horizontal: 16 * scale,
+            vertical: 11 * scale,
           ),
         ),
       ),
