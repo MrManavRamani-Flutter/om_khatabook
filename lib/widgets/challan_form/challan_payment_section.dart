@@ -566,16 +566,67 @@ class PaymentDueDateSection extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 8),
-          AppDateInputField(
-            labelText: 'Due Date (DD/MM/YYYY)',
-            selectedDate: paymentDueDate,
-            requiredField: false,
-            allowClear: true,
-            initialPickerDate: selectedDate.add(const Duration(days: 30)),
-            onDateChanged: onPaymentDueDateChanged,
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                flex: 5,
+                child: AppDateInputField(
+                  labelText: 'Due Date (DD/MM/YYYY)',
+                  compact: true,
+                  selectedDate: paymentDueDate,
+                  requiredField: false,
+                  allowClear: true,
+                  initialPickerDate: selectedDate.add(const Duration(days: 30)),
+                  onDateChanged: onPaymentDueDateChanged,
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 86,
+                child: TextField(
+                  controller: customDaysController,
+                  keyboardType: TextInputType.number,
+                  style: const TextStyle(fontSize: 12),
+                  decoration: const InputDecoration(
+                    labelText: 'Days',
+                    hintText: '75',
+                    isDense: true,
+                    labelStyle: TextStyle(fontSize: 12),
+                    floatingLabelStyle: TextStyle(fontSize: 11),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 10,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              SizedBox(
+                height: 36,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  onPressed: () {
+                    final n = int.tryParse(customDaysController.text.trim());
+                    if (n != null && n > 0) {
+                      onPaymentDueDateChanged(
+                        selectedDate.add(Duration(days: n)),
+                      );
+                      customDaysController.clear();
+                    }
+                  },
+                  child: const Text('+ Set', style: TextStyle(fontSize: 11.5)),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 6,
             runSpacing: 4,
@@ -590,48 +641,6 @@ class PaymentDueDateSection extends StatelessWidget {
                   ),
                 )
                 .toList(),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Icon(Icons.tune, size: 15, color: AppColors.primary),
-              const SizedBox(width: 6),
-              const Text(
-                'Custom Days:',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 72,
-                child: TextField(
-                  controller: customDaysController,
-                  keyboardType: TextInputType.number,
-                  style: const TextStyle(fontSize: 12),
-                  decoration: const InputDecoration(
-                    hintText: 'e.g. 75',
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 6,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              ActionChip(
-                visualDensity: VisualDensity.compact,
-                label: const Text('+ Set', style: TextStyle(fontSize: 11)),
-                onPressed: () {
-                  final n = int.tryParse(customDaysController.text.trim());
-                  if (n != null && n > 0) {
-                    onPaymentDueDateChanged(
-                      selectedDate.add(Duration(days: n)),
-                    );
-                    customDaysController.clear();
-                  }
-                },
-              ),
-            ],
           ),
         ],
       ),

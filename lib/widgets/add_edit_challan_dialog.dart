@@ -1074,7 +1074,10 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
     );
 
-    const compactPadding = EdgeInsets.symmetric(horizontal: 8, vertical: 9);
+    const compactPadding = EdgeInsets.symmetric(horizontal: 9, vertical: 10);
+    const compactLabelStyle = TextStyle(fontSize: 12);
+    const compactFloatingLabelStyle = TextStyle(fontSize: 11);
+    const compactHintStyle = TextStyle(fontSize: 12);
 
     final challanNoField = TextFormField(
       controller: _challanNoController,
@@ -1090,6 +1093,9 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       decoration: InputDecoration(
         labelText: useExcelRow ? 'Ch. No *' : 'Challan No. *',
         isDense: true,
+        labelStyle: useExcelRow ? compactLabelStyle : null,
+        floatingLabelStyle: useExcelRow ? compactFloatingLabelStyle : null,
+        hintStyle: useExcelRow ? compactHintStyle : null,
         contentPadding: useExcelRow ? compactPadding : null,
         prefixIcon: useExcelRow ? null : const Icon(Icons.tag, size: 17),
         hintText: '168',
@@ -1109,6 +1115,9 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       decoration: InputDecoration(
         labelText: useExcelRow ? 'Design' : 'Design No.',
         isDense: true,
+        labelStyle: useExcelRow ? compactLabelStyle : null,
+        floatingLabelStyle: useExcelRow ? compactFloatingLabelStyle : null,
+        hintStyle: useExcelRow ? compactHintStyle : null,
         contentPadding: useExcelRow ? compactPadding : null,
         prefixIcon:
             useExcelRow ? null : const Icon(Icons.style_outlined, size: 17),
@@ -1242,11 +1251,18 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
           decoration: InputDecoration(
             labelText: useExcelRow ? 'Desc / Size' : 'Description / Size',
             isDense: true,
+            labelStyle: useExcelRow ? compactLabelStyle : null,
+            floatingLabelStyle: useExcelRow ? compactFloatingLabelStyle : null,
+            hintStyle: useExcelRow ? compactHintStyle : null,
             contentPadding: useExcelRow ? compactPadding : null,
             prefixIcon: useExcelRow
                 ? null
                 : const Icon(Icons.straighten_outlined, size: 17),
-            suffixIconConstraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+            suffixIconConstraints: const BoxConstraints(
+              minWidth: 26,
+              minHeight: 26,
+              maxHeight: 28,
+            ),
             suffixIcon: ExcludeFocus(
               child: IconButton(
                 icon: Icon(
@@ -1293,6 +1309,9 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       decoration: InputDecoration(
         labelText: 'Qty',
         isDense: true,
+        labelStyle: useExcelRow ? compactLabelStyle : null,
+        floatingLabelStyle: useExcelRow ? compactFloatingLabelStyle : null,
+        hintStyle: useExcelRow ? compactHintStyle : null,
         contentPadding: useExcelRow ? compactPadding : null,
         prefixIcon: useExcelRow ? null : const Icon(Icons.numbers, size: 16),
         hintText: '0',
@@ -1315,6 +1334,9 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       decoration: InputDecoration(
         labelText: useExcelRow ? 'Rate ₹' : 'Rate (₹)',
         isDense: true,
+        labelStyle: useExcelRow ? compactLabelStyle : null,
+        floatingLabelStyle: useExcelRow ? compactFloatingLabelStyle : null,
+        hintStyle: useExcelRow ? compactHintStyle : null,
         contentPadding: useExcelRow ? compactPadding : null,
         prefixIcon: useExcelRow
             ? null
@@ -1345,6 +1367,9 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       decoration: InputDecoration(
         labelText: useExcelRow ? 'Challan ₹' : 'Challan Amount (₹)',
         isDense: true,
+        labelStyle: useExcelRow ? compactLabelStyle : null,
+        floatingLabelStyle: useExcelRow ? compactFloatingLabelStyle : null,
+        hintStyle: useExcelRow ? compactHintStyle : null,
         contentPadding: useExcelRow ? compactPadding : null,
         prefixIcon: useExcelRow
             ? null
@@ -1377,8 +1402,14 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         isDense: true,
         contentPadding: useExcelRow ? compactPadding : null,
         labelStyle: TextStyle(
+          fontSize: useExcelRow ? 12 : null,
           color: isDark ? AppColors.amberAccentDark : AppColors.amberAccent,
         ),
+        floatingLabelStyle: TextStyle(
+          fontSize: useExcelRow ? 11 : null,
+          color: isDark ? AppColors.amberAccentDark : AppColors.amberAccent,
+        ),
+        hintStyle: useExcelRow ? compactHintStyle : null,
         prefixIcon: useExcelRow
             ? null
             : const Padding(
@@ -1417,6 +1448,9 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       decoration: InputDecoration(
         labelText: useExcelRow ? 'Final ₹' : 'Final Amount (₹)',
         isDense: true,
+        labelStyle: useExcelRow ? compactLabelStyle : null,
+        floatingLabelStyle: useExcelRow ? compactFloatingLabelStyle : null,
+        hintStyle: useExcelRow ? compactHintStyle : null,
         contentPadding: useExcelRow ? compactPadding : null,
         prefixIcon: useExcelRow
             ? null
@@ -1676,7 +1710,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
             },
           ),
           const SizedBox(height: 12),
-          // ROW 2: GST 5% + NOTES (LEFT) | PAYMENT OPTION (RIGHT)
+          // ROW 2: GST + NOTES (LEFT) | PAYMENT OPTION + DUE DATE (RIGHT)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1692,14 +1726,21 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                 ),
               ),
               const SizedBox(width: 16),
-              Expanded(flex: 5, child: ordered(13, paymentSection)),
+              Expanded(
+                flex: 5,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ordered(13, paymentSection),
+                    if (dueDateSection != null) ...[
+                      const SizedBox(height: 12),
+                      ordered(14, dueDateSection),
+                    ],
+                  ],
+                ),
+              ),
             ],
           ),
-          // LAST SECTION BEFORE SAVE: PAYMENT DUE DATE (DEFAULT +60 DAYS)
-          if (dueDateSection != null) ...[
-            const SizedBox(height: 12),
-            ordered(14, dueDateSection),
-          ],
         ],
       );
     }

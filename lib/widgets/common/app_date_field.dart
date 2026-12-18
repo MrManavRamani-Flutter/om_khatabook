@@ -176,14 +176,17 @@ class _AppDateInputFieldState extends State<AppDateInputField> {
         labelText: widget.labelText,
         hintText: 'DD/MM/YYYY',
         isDense: widget.isDense,
+        labelStyle: widget.compact ? const TextStyle(fontSize: 12) : null,
+        floatingLabelStyle: widget.compact ? const TextStyle(fontSize: 11) : null,
+        hintStyle: widget.compact ? const TextStyle(fontSize: 12) : null,
         contentPadding: widget.compact
-            ? const EdgeInsets.symmetric(horizontal: 8, vertical: 9)
+            ? const EdgeInsets.symmetric(horizontal: 9, vertical: 10)
             : null,
         prefixIcon: widget.compact
             ? null
             : const Icon(Icons.calendar_today, size: 17),
         suffixIconConstraints: widget.compact
-            ? const BoxConstraints(minWidth: 26, minHeight: 26)
+            ? const BoxConstraints(minWidth: 26, minHeight: 26, maxHeight: 28)
             : null,
         suffixIcon: ExcludeFocus(
           child: Row(

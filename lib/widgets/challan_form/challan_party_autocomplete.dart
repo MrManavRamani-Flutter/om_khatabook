@@ -196,50 +196,57 @@ class ChallanPartyAutocompleteField extends StatelessWidget {
                       ? (compact ? 'Party (Locked) *' : 'Selected Party (Locked) *')
                       : (compact ? 'Party *' : 'Party / Business Name *'),
                   isDense: true,
+                  labelStyle: compact ? const TextStyle(fontSize: 12) : null,
+                  floatingLabelStyle:
+                      compact ? const TextStyle(fontSize: 11) : null,
+                  hintStyle: compact ? const TextStyle(fontSize: 12) : null,
                   contentPadding: compact
-                      ? const EdgeInsets.symmetric(horizontal: 8, vertical: 9)
+                      ? const EdgeInsets.symmetric(horizontal: 9, vertical: 10)
                       : null,
                   prefixIconConstraints: compact
-                      ? const BoxConstraints(minWidth: 28, minHeight: 28)
+                      ? const BoxConstraints(minWidth: 28, minHeight: 28, maxHeight: 28)
                       : null,
                   prefixIcon: Icon(
                     isLocked ? Icons.verified : Icons.business,
-                    size: compact ? 15 : 18,
+                    size: compact ? 14 : 18,
                     color: isLocked ? AppColors.successText : null,
                   ),
+                  suffixIconConstraints: compact
+                      ? const BoxConstraints(minWidth: 24, minHeight: 26, maxHeight: 28)
+                      : null,
                   suffixIcon: isLocked
                       ? ExcludeFocus(
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Container(
-                                margin: const EdgeInsets.only(right: 4),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
+                                margin: const EdgeInsets.only(right: 2),
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: compact ? 5 : 6,
+                                  vertical: compact ? 1.5 : 2,
                                 ),
                                 decoration: BoxDecoration(
                                   color: AppColors.successText
                                       .withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(6),
+                                  borderRadius: BorderRadius.circular(5),
                                   border: Border.all(
                                     color: AppColors.successText
                                         .withValues(alpha: 0.4),
                                   ),
                                 ),
-                                child: const Row(
+                                child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
                                       Icons.check_circle,
-                                      size: 12,
+                                      size: compact ? 10.5 : 12,
                                       color: AppColors.successText,
                                     ),
-                                    SizedBox(width: 3),
+                                    const SizedBox(width: 3),
                                     Text(
                                       'Locked',
                                       style: TextStyle(
-                                        fontSize: 10.5,
+                                        fontSize: compact ? 9.5 : 10.5,
                                         fontWeight: FontWeight.bold,
                                         color: AppColors.successText,
                                       ),
@@ -248,12 +255,12 @@ class ChallanPartyAutocompleteField extends StatelessWidget {
                                 ),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.close, size: 17),
+                                icon: Icon(Icons.close, size: compact ? 15 : 17),
                                 tooltip: 'Change / Unselect Party',
                                 padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(
-                                  minWidth: 28,
-                                  minHeight: 28,
+                                constraints: BoxConstraints(
+                                  minWidth: compact ? 24 : 28,
+                                  minHeight: compact ? 24 : 28,
                                 ),
                                 onPressed: () {
                                   controller.clear();
@@ -266,12 +273,12 @@ class ChallanPartyAutocompleteField extends StatelessWidget {
                       : (controller.text.isNotEmpty
                           ? ExcludeFocus(
                               child: IconButton(
-                                icon: const Icon(Icons.clear, size: 17),
+                                icon: Icon(Icons.clear, size: compact ? 15 : 17),
                                 tooltip: 'Clear Query',
                                 padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(
-                                  minWidth: 28,
-                                  minHeight: 28,
+                                constraints: BoxConstraints(
+                                  minWidth: compact ? 24 : 28,
+                                  minHeight: compact ? 24 : 28,
                                 ),
                                 onPressed: () {
                                   controller.clear();
@@ -305,12 +312,20 @@ class ChallanPartyAutocompleteField extends StatelessWidget {
         ),
         const SizedBox(width: 6),
         ExcludeFocus(
-          child: IconButton.filledTonal(
-            tooltip: 'Pre-add New Party',
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 36, minHeight: 40),
-            icon: const Icon(Icons.person_add, size: 18),
-            onPressed: onQuickAddParty,
+          child: SizedBox(
+            width: compact ? 34 : 40,
+            height: compact ? 34 : 44,
+            child: IconButton.filledTonal(
+              tooltip: 'Pre-add New Party',
+              padding: EdgeInsets.zero,
+              style: IconButton.styleFrom(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              icon: Icon(Icons.person_add, size: compact ? 16 : 18),
+              onPressed: onQuickAddParty,
+            ),
           ),
         ),
       ],

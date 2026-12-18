@@ -15,11 +15,20 @@ import 'common/app_ui.dart';
 import 'invoice_preview_dialog.dart';
 import 'password_confirmation_dialog.dart';
 
-/// Full-screen Bill / Challan Detail View structured like an authentic business bill.
+/// Full-screen Formal Commercial Bill / Delivery Challan Detail View.
+/// Uses a clean, structured official-style bill sheet layout (non-government
+/// commercial format) with itemized grid, Indian-words total, and signatures.
 class ViewChallanDialog extends StatelessWidget {
   final ChallanEntry entry;
 
   const ViewChallanDialog({super.key, required this.entry});
+
+  static const _ink = Color(0xFF0F172A);
+  static const _mutedInk = Color(0xFF475569);
+  static const _border = Color(0xFF94A3B8);
+  static const _softBorder = Color(0xFFCBD5E1);
+  static const _headerBg = Color(0xFFF1F5F9);
+  static const _accentNavy = Color(0xFF1E3A5F);
 
   Future<void> _showDeleteConfirm(BuildContext context) async {
     final confirmed = await promptPasswordConfirmation(
@@ -81,7 +90,6 @@ class ViewChallanDialog extends StatelessWidget {
         provider.auditLogs.where((l) => l.entityId == entry.id).toList();
     final hasWarning = entry.hasWarning;
     final isCash = entry.paymentOption == PaymentOption.cash;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 768;
 
@@ -103,15 +111,15 @@ class ViewChallanDialog extends StatelessWidget {
                 Text(
                   'Challan #${entry.challanNo}',
                   style: const TextStyle(
-                    fontSize: 18,
+                    fontSize: 17,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Text(
                   'Dated: ${Formatters.date(entry.date)}',
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 12,
                     color: AppColors.mutedBodyText(context),
                   ),
                 ),
@@ -125,91 +133,32 @@ class ViewChallanDialog extends StatelessWidget {
             ],
           ),
           body: SingleChildScrollView(
-            padding: EdgeInsets.all(isMobile ? 12 : 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 1. STATUS ALERT BANNER
-                _buildStatusBanner(context, isCash, hasWarning),
-                const SizedBox(height: 16),
-
-                // 2. BILL LETTERHEAD HEADER CARD
-                _buildLetterheadCard(context, provider, isMobile),
-                const SizedBox(height: 16),
-
-                // 3. BILLED TO (PARTY) + PAYMENT & TRACKING METADATA
-                if (isMobile) ...[
-                  _buildPartyCard(context, party),
-                  const SizedBox(height: 14),
-                  _buildMetadataCard(context, isCash),
-                ] else
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(flex: 5, child: _buildPartyCard(context, party)),
-                        const SizedBox(width: 16),
-                        Expanded(flex: 5, child: _buildMetadataCard(context, isCash)),
-                      ],
+            padding: EdgeInsets.symmetric(
+              horizontal: isMobile ? 10 : 24,
+              vertical: isMobile ? 12 : 18,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 960),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildStatusBanner(context, isCash, hasWarning),
+                    const SizedBox(height: 14),
+                    _buildFormalBillSheet(
+                      context: context,
+                      provider: provider,
+                      party: party,
+                      isCash: isCash,
+                      isMobile: isMobile,
                     ),
-                  ),
-                const SizedBox(height: 16),
-
-                // 4. FULL-WIDTH BILL LINE ITEM & TOTALS CARD
-                _buildBillTableAndTotalsCard(context, isDark, isCash),
-
-                // 5. MODIFICATION HISTORY (IF AUTHORIZED)
-                if (auth.canViewAuditLogs && challanLogs.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  AppCard(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(Icons.history, size: 16, color: AppColors.primary),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Modification History (${challanLogs.length})',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        ...challanLogs.take(5).map(
-                              (l) => Padding(
-                                padding: const EdgeInsets.only(bottom: 4),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      Formatters.dateTime(l.timestamp),
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        color: AppColors.grey,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        '${l.description} by @${l.performedBy} [${l.userRole}]',
-                                        style: const TextStyle(fontSize: 12),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
+                    if (auth.canViewAuditLogs && challanLogs.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      _buildModificationHistory(context, challanLogs),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
           bottomNavigationBar: _buildBottomActionBar(context, auth, isMobile),
@@ -265,56 +214,154 @@ class ViewChallanDialog extends StatelessWidget {
     );
   }
 
-  Widget _buildLetterheadCard(
-    BuildContext context,
+  Widget _buildFormalBillSheet({
+    required BuildContext context,
+    required ChallanProvider provider,
+    required Party? party,
+    required bool isCash,
+    required bool isMobile,
+  }) {
+    final companyName = provider.companyName.isNotEmpty
+        ? provider.companyName
+        : AppStrings.defaultCompanyNameUpper;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: _border, width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.14),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: DefaultTextStyle(
+        style: const TextStyle(color: _ink, fontSize: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 1. TOP TITLE BAR (OFFICIAL-STYLE COMMERCIAL BILL HEADER)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              decoration: const BoxDecoration(
+                color: _accentNavy,
+                border: Border(bottom: BorderSide(color: _border, width: 1.2)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    entry.gstBillNo.isNotEmpty
+                        ? 'DELIVERY CHALLAN / TAX BILL'
+                        : 'DELIVERY CHALLAN / COMMERCIAL BILL',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1.1,
+                    ),
+                  ),
+                  const Text(
+                    'ORIGINAL FOR RECIPIENT',
+                    style: TextStyle(
+                      color: Color(0xFFCBD5E1),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.7,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // 2. FIRM LETTERHEAD + CHALLAN METADATA BOX
+            _buildBillHeaderSection(provider, companyName, isMobile),
+
+            // 3. BILLED TO (PARTY) + PAYMENT METADATA (2-COLUMN GRID)
+            _buildPartyAndPaymentGrid(party, isCash, isMobile),
+
+            // 4. ITEMIZED PARTICULARS TABLE WITH GRID BORDERS
+            _buildItemizedBillTable(),
+
+            // 5. AMOUNT IN WORDS + TOTALS BREAKDOWN
+            _buildWordsAndTotalsSplit(isCash, isMobile),
+
+            // 6. SIGNATURE & DECLARATION FOOTER
+            _buildSignatureFooter(companyName, isMobile),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBillHeaderSection(
     ChallanProvider provider,
+    String companyName,
     bool isMobile,
   ) {
-    final companySection = Row(
+    final firmBlock = Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        const AppLogoWidget(size: 56, borderRadius: 12, showEditBadge: false),
-        const SizedBox(width: 14),
+        const AppLogoWidget(size: 54, borderRadius: 8, showEditBadge: false),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                provider.companyName.isNotEmpty
-                    ? provider.companyName
-                    : AppStrings.defaultCompanyNameUpper,
+                companyName,
                 style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: -0.2,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w900,
+                  color: _accentNavy,
+                  letterSpacing: 0.3,
                 ),
               ),
               if (provider.companyTagline.isNotEmpty)
-                Text(
-                  provider.companyTagline,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.mutedBodyText(context),
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: Text(
+                    provider.companyTagline,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: _mutedInk,
+                    ),
                   ),
                 ),
-              if (provider.companyAddress.isNotEmpty ||
-                  provider.companyGstin.isNotEmpty ||
-                  provider.companyPhone.isNotEmpty)
+              if (provider.companyAddress.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 3),
                   child: Text(
-                    [
-                      if (provider.companyAddress.isNotEmpty)
-                        provider.companyAddress,
+                    provider.companyAddress,
+                    style: const TextStyle(fontSize: 11, color: _ink),
+                  ),
+                ),
+              if (provider.companyGstin.isNotEmpty ||
+                  provider.companyPhone.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Wrap(
+                    spacing: 14,
+                    children: [
                       if (provider.companyGstin.isNotEmpty)
-                        'GSTIN: ${provider.companyGstin}',
+                        Text(
+                          'GSTIN: ${provider.companyGstin}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: _ink,
+                          ),
+                        ),
                       if (provider.companyPhone.isNotEmpty)
-                        'Ph: ${provider.companyPhone}',
-                    ].join('  •  '),
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: AppColors.mutedBodyText(context),
-                    ),
+                        Text(
+                          'Ph: ${provider.companyPhone}',
+                          style: const TextStyle(fontSize: 11, color: _ink),
+                        ),
+                    ],
                   ),
                 ),
             ],
@@ -323,167 +370,267 @@ class ViewChallanDialog extends StatelessWidget {
       ],
     );
 
-    final billBadge = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+    final metaBox = Container(
+      width: isMobile ? double.infinity : 290,
       decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+        color: _headerBg,
+        border: Border.all(color: _softBorder),
       ),
       child: Column(
-        crossAxisAlignment:
-            isMobile ? CrossAxisAlignment.start : CrossAxisAlignment.end,
         children: [
-          Text(
-            'DELIVERY CHALLAN / BILL',
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.8,
-              color: AppColors.primary,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'Challan #${entry.challanNo}',
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-          ),
-          Text(
-            'Date: ${Formatters.date(entry.date)}',
-            style: TextStyle(
-              fontSize: 12,
-              color: AppColors.mutedBodyText(context),
-            ),
-          ),
+          _metaGridRow('Challan No.', '#${entry.challanNo}', boldValue: true),
+          _metaGridRow('Challan Date', Formatters.date(entry.date)),
           if (entry.gstBillNo.isNotEmpty)
-            Text(
-              'GST Bill: ${entry.gstBillNo}',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: AppColors.primary,
-              ),
+            _metaGridRow('GST Bill No.', entry.gstBillNo, boldValue: true),
+          _metaGridRow('Payment Mode', entry.paymentOption.label),
+          if (entry.paymentDueDate != null)
+            _metaGridRow(
+              'Due Date',
+              Formatters.date(entry.paymentDueDate!),
+              valueColor:
+                  entry.isPaymentOverdue ? const Color(0xFFB91C1C) : _accentNavy,
+              boldValue: true,
+              isLast: true,
+            )
+          else
+            _metaGridRow(
+              'Created',
+              Formatters.date(entry.createdAt),
+              isLast: true,
             ),
         ],
       ),
     );
 
-    return AppCard(
-      padding: EdgeInsets.all(isMobile ? 14 : 20),
+    return Container(
+      padding: EdgeInsets.all(isMobile ? 12 : 16),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: _border, width: 1.2)),
+      ),
       child: isMobile
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                companySection,
+                firmBlock,
                 const SizedBox(height: 12),
-                billBadge,
+                metaBox,
               ],
             )
           : Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: companySection),
-                const SizedBox(width: 20),
-                billBadge,
+                Expanded(child: firmBlock),
+                const SizedBox(width: 16),
+                metaBox,
               ],
             ),
     );
   }
 
-  Widget _buildPartyCard(BuildContext context, Party? party) {
-    return AppCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _metaGridRow(
+    String label,
+    String value, {
+    bool boldValue = false,
+    Color? valueColor,
+    bool isLast = false,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        border: isLast
+            ? null
+            : const Border(bottom: BorderSide(color: _softBorder)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            'BILLED TO / PARTY DETAILS',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.6,
-              color: AppColors.primary,
+            label,
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: _mutedInk,
             ),
           ),
-          const SizedBox(height: 10),
-          AppInfoRow(label: 'Party Name', value: entry.partyName),
-          if (party != null && party.phone.isNotEmpty)
-            AppInfoRow(label: 'Phone', value: party.phone),
-          if (party != null && party.gstNumber.isNotEmpty)
-            AppInfoRow(label: 'Party GSTIN', value: party.gstNumber),
-          if (party != null && party.address.isNotEmpty)
-            AppInfoRow(label: 'Address', value: party.address),
-          if (entry.notes.isNotEmpty)
-            AppInfoRow(label: 'Notes / Remarks', value: entry.notes),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: boldValue ? FontWeight.bold : FontWeight.w600,
+                color: valueColor ?? _ink,
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildMetadataCard(BuildContext context, bool isCash) {
-    return AppCard(
-      padding: const EdgeInsets.all(16),
+  Widget _buildPartyAndPaymentGrid(
+    Party? party,
+    bool isCash,
+    bool isMobile,
+  ) {
+    final partyBox = Padding(
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'PAYMENT & BILLING METADATA',
+          const Text(
+            'BILLED TO (PARTY DETAILS)',
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 10,
               fontWeight: FontWeight.bold,
-              letterSpacing: 0.6,
-              color: AppColors.primary,
+              letterSpacing: 0.7,
+              color: _accentNavy,
             ),
           ),
-          const SizedBox(height: 10),
-          AppInfoRow(label: 'Payment Option', value: entry.paymentOption.label),
-          if (entry.paymentDueDate != null)
-            AppInfoRow(
-              label: 'Payment Due Date',
-              value:
-                  '${Formatters.date(entry.paymentDueDate!)} • ${entry.paymentDueCountdownText}',
-              valueColor: entry.isPaymentOverdue
-                  ? AppColors.warningText
-                  : AppColors.primary,
+          const SizedBox(height: 6),
+          Text(
+            'M/s ${entry.partyName}',
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.bold,
+              color: _ink,
             ),
-          if (!isCash && entry.chequeDetails != null) ...[
-            AppInfoRow(
-              label: 'Cheque No.',
-              value: entry.chequeDetails!.chequeNo,
-            ),
-            AppInfoRow(
-              label: 'Bank Name',
-              value: entry.chequeDetails!.bankName,
-            ),
-            AppInfoRow(
-              label: 'Cheque Date',
-              value: Formatters.date(entry.chequeDetails!.chequeDate),
-            ),
-            AppInfoRow(
-              label: 'Cheque Status',
-              value: entry.chequeDetails!.status.label,
+          ),
+          if (party != null && party.address.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(
+              'Address: ${party.address}',
+              style: const TextStyle(fontSize: 11, color: _ink),
             ),
           ],
-          AppInfoRow(
-            label: 'Created By',
-            value: '@${entry.createdBy} (${Formatters.dateTime(entry.createdAt)})',
-          ),
-          if (entry.lastModifiedBy != null)
-            AppInfoRow(
-              label: 'Last Modified',
-              value:
-                  '@${entry.lastModifiedBy} (${entry.lastModifiedAt != null ? Formatters.dateTime(entry.lastModifiedAt!) : 'Updated'})',
+          if (party != null && party.phone.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              'Phone: ${party.phone}',
+              style: const TextStyle(fontSize: 11, color: _ink),
             ),
+          ],
+          const SizedBox(height: 2),
+          Text(
+            'GSTIN: ${party != null && party.gstNumber.isNotEmpty ? party.gstNumber : "Unregistered / N/A"}',
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: _mutedInk,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final statusLabel = entry.isPartiallyPaid
+        ? 'PARTIALLY PAID'
+        : (entry.isFullyPaid ? 'PAID' : 'UNPAID / DUE');
+    final statusColor = entry.isFullyPaid
+        ? const Color(0xFF15803D)
+        : (entry.isPartiallyPaid
+            ? const Color(0xFFB45309)
+            : const Color(0xFFB91C1C));
+
+    final paymentBox = Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'DISPATCH & PAYMENT DETAILS',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.7,
+              color: _accentNavy,
+            ),
+          ),
+          const SizedBox(height: 6),
+          _billKvLine('Payment Status', statusLabel, valueColor: statusColor),
+          if (entry.paymentDueDate != null)
+            _billKvLine(
+              'Due Countdown',
+              entry.paymentDueCountdownText,
+              valueColor: entry.isPaymentOverdue
+                  ? const Color(0xFFB91C1C)
+                  : _accentNavy,
+            ),
+          if (!isCash && entry.chequeDetails != null) ...[
+            _billKvLine('Cheque No.', entry.chequeDetails!.chequeNo),
+            _billKvLine('Bank Name', entry.chequeDetails!.bankName),
+            _billKvLine(
+              'Cheque Date',
+              Formatters.date(entry.chequeDetails!.chequeDate),
+            ),
+            _billKvLine('Cheque Status', entry.chequeDetails!.status.label),
+          ],
+          _billKvLine('Prepared By', '@${entry.createdBy}'),
+          if (entry.notes.isNotEmpty) _billKvLine('Remarks', entry.notes),
+        ],
+      ),
+    );
+
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: _border, width: 1.2)),
+      ),
+      child: isMobile
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                partyBox,
+                const Divider(height: 1, color: _softBorder),
+                paymentBox,
+              ],
+            )
+          : IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: partyBox),
+                  const VerticalDivider(width: 1, color: _border),
+                  Expanded(child: paymentBox),
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _billKvLine(String label, String value, {Color? valueColor}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 105,
+            child: Text(
+              '$label:',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: _mutedInk,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: valueColor ?? _ink,
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildBillTableAndTotalsCard(
-    BuildContext context,
-    bool isDark,
-    bool isCash,
-  ) {
+  Widget _buildItemizedBillTable() {
     final qtyDisplay = entry.qty > 0
         ? (entry.qty % 1 == 0
             ? entry.qty.toStringAsFixed(0)
@@ -493,241 +640,286 @@ class ViewChallanDialog extends StatelessWidget {
         entry.rate > 0 ? Formatters.currency(entry.rate) : '-';
     final descDisplay = entry.description.isNotEmpty ? entry.description : '-';
     final designDisplay = entry.designNo.isNotEmpty ? entry.designNo : '-';
+    final discDisplay = entry.discountAmount > 0
+        ? '-${Formatters.currency(entry.discountAmount)}'
+        : '-';
+    final gstDisplay =
+        entry.gstAmount > 0 ? Formatters.currency(entry.gstAmount) : '-';
 
-    return AppCard(
-      padding: const EdgeInsets.all(16),
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: _border, width: 1.2)),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 957),
+          child: Table(
+            border: const TableBorder(
+              horizontalInside: BorderSide(color: _softBorder, width: 1),
+              verticalInside: BorderSide(color: _softBorder, width: 1),
+            ),
+            columnWidths: const {
+              0: FixedColumnWidth(44), // Sr
+              1: FixedColumnWidth(96), // Design
+              2: FlexColumnWidth(3), // Description / Size
+              3: FixedColumnWidth(68), // Qty
+              4: FixedColumnWidth(96), // Rate
+              5: FixedColumnWidth(112), // Challan Amt
+              6: FixedColumnWidth(98), // Discount
+              7: FixedColumnWidth(98), // GST
+              8: FixedColumnWidth(116), // Final Amt
+            },
+            children: [
+              // TABLE HEADER
+              const TableRow(
+                decoration: BoxDecoration(color: _headerBg),
+                children: [
+                  _BillTh('SR.', align: TextAlign.center),
+                  _BillTh('DESIGN NO.'),
+                  _BillTh('DESCRIPTION / SIZE'),
+                  _BillTh('QTY', align: TextAlign.right),
+                  _BillTh('RATE', align: TextAlign.right),
+                  _BillTh('AMOUNT', align: TextAlign.right),
+                  _BillTh('DISC.', align: TextAlign.right),
+                  _BillTh('GST', align: TextAlign.right),
+                  _BillTh('NET TOTAL', align: TextAlign.right),
+                ],
+              ),
+              // LINE ITEM ROW
+              TableRow(
+                children: [
+                  const _BillTd('1', align: TextAlign.center),
+                  _BillTd(designDisplay, bold: true),
+                  _BillTd(descDisplay, bold: true),
+                  _BillTd(qtyDisplay, align: TextAlign.right),
+                  _BillTd(rateDisplay, align: TextAlign.right),
+                  _BillTd(
+                    Formatters.currency(entry.challanAmount),
+                    align: TextAlign.right,
+                  ),
+                  _BillTd(
+                    discDisplay,
+                    align: TextAlign.right,
+                    color: entry.discountAmount > 0
+                        ? const Color(0xFFB45309)
+                        : _mutedInk,
+                  ),
+                  _BillTd(
+                    gstDisplay,
+                    align: TextAlign.right,
+                    color: entry.gstAmount > 0 ? _accentNavy : _mutedInk,
+                  ),
+                  _BillTd(
+                    Formatters.currency(entry.finalAmount),
+                    align: TextAlign.right,
+                    bold: true,
+                    color: _accentNavy,
+                  ),
+                ],
+              ),
+              // TABLE TOTAL ROW
+              TableRow(
+                decoration: const BoxDecoration(color: _headerBg),
+                children: [
+                  const _BillTd('', align: TextAlign.center),
+                  const _BillTd(''),
+                  const _BillTd('TOTAL', bold: true, align: TextAlign.right),
+                  _BillTd(qtyDisplay, align: TextAlign.right, bold: true),
+                  const _BillTd(''),
+                  _BillTd(
+                    Formatters.currency(entry.challanAmount),
+                    align: TextAlign.right,
+                    bold: true,
+                  ),
+                  _BillTd(discDisplay, align: TextAlign.right, bold: true),
+                  _BillTd(gstDisplay, align: TextAlign.right, bold: true),
+                  _BillTd(
+                    Formatters.currency(entry.finalAmount),
+                    align: TextAlign.right,
+                    bold: true,
+                    color: _accentNavy,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWordsAndTotalsSplit(bool isCash, bool isMobile) {
+    final taxableValue =
+        (entry.challanAmount - entry.discountAmount).clamp(0.0, double.infinity);
+
+    final wordsBlock = Padding(
+      padding: const EdgeInsets.all(12),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'CHALLAN PARTICULARS & BILL BREAKDOWN',
+          const Text(
+            'AMOUNT CHARGEABLE (IN WORDS)',
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 10,
               fontWeight: FontWeight.bold,
-              letterSpacing: 0.6,
-              color: AppColors.primary,
+              letterSpacing: 0.7,
+              color: _accentNavy,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _amountInWords(entry.finalAmount),
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: _ink,
             ),
           ),
           const SizedBox(height: 12),
-          AppDataTableShell(
-            minWidth: 920,
-            header: const Row(
-              children: [
-                SizedBox(width: 90, child: AppTableHeaderCell('CHALLAN #')),
-                Expanded(flex: 2, child: AppTableHeaderCell('DESIGN NO.')),
-                Expanded(
-                  flex: 3,
-                  child: AppTableHeaderCell('DESCRIPTION / SIZE'),
-                ),
-                SizedBox(
-                  width: 72,
-                  child: AppTableHeaderCell(
-                    'QTY',
-                    alignment: Alignment.centerRight,
-                  ),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: AppTableHeaderCell(
-                    'RATE',
-                    alignment: Alignment.centerRight,
-                  ),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: AppTableHeaderCell(
-                    'CHALLAN AMT',
-                    alignment: Alignment.centerRight,
-                  ),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: AppTableHeaderCell(
-                    'DISCOUNT',
-                    alignment: Alignment.centerRight,
-                  ),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: AppTableHeaderCell(
-                    'GST',
-                    alignment: Alignment.centerRight,
-                  ),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: AppTableHeaderCell(
-                    'FINAL AMT',
-                    alignment: Alignment.centerRight,
-                  ),
-                ),
-              ],
-            ),
-            body: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              color: AppColors.tableRowBg(isDark, true),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 90,
-                    child: Text(
-                      '#${entry.challanNo}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13.5,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    flex: 2,
-                    child: Text(
-                      designDisplay,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: entry.designNo.isNotEmpty
-                            ? AppColors.infoBlue
-                            : AppColors.grey,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    flex: 3,
-                    child: Text(
-                      descDisplay,
-                      style: const TextStyle(fontWeight: FontWeight.w500),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 72,
-                    child: Text(
-                      qtyDisplay,
-                      textAlign: TextAlign.right,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                  Expanded(
-                    flex: 2,
-                    child: AppTableAmountCell(text: rateDisplay),
-                  ),
-                  Expanded(
-                    flex: 2,
-                    child: AppTableAmountCell(
-                      text: Formatters.currency(entry.challanAmount),
-                    ),
-                  ),
-                  Expanded(
-                    flex: 2,
-                    child: AppTableAmountCell(
-                      text: entry.discountAmount > 0
-                          ? '-${Formatters.currency(entry.discountAmount)}'
-                          : '-',
-                      color: entry.discountAmount > 0
-                          ? AppColors.amberAccent
-                          : AppColors.grey,
-                    ),
-                  ),
-                  Expanded(
-                    flex: 2,
-                    child: AppTableAmountCell(
-                      text: entry.gstAmount > 0
-                          ? Formatters.currency(entry.gstAmount)
-                          : '-',
-                      color: entry.gstAmount > 0
-                          ? AppColors.primary
-                          : AppColors.grey,
-                    ),
-                  ),
-                  Expanded(
-                    flex: 2,
-                    child: AppTableAmountCell(
-                      text: Formatters.currency(entry.finalAmount),
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
-                  ),
-                ],
-              ),
+          const Text(
+            'TERMS & DECLARATION',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.7,
+              color: _mutedInk,
             ),
           ),
-          const SizedBox(height: 16),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Container(
-              constraints: const BoxConstraints(maxWidth: 420),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? AppColors.white.withValues(alpha: 0.03)
-                    : AppColors.lightScaffold,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: AppColors.dividerLine(context, alpha: 0.2),
-                ),
-              ),
-              child: Column(
+          const SizedBox(height: 3),
+          const Text(
+            '1. Goods once sold will not be taken back or exchanged.\n'
+            '2. Please verify quantity & description at delivery.\n'
+            '3. Commercial Challan / Bill for business accounting only.',
+            style: TextStyle(fontSize: 10.5, color: _mutedInk, height: 1.4),
+          ),
+        ],
+      ),
+    );
+
+    final totalsBlock = Column(
+      children: [
+        _totalGridRow(
+          'Gross Challan Amount',
+          Formatters.currency(entry.challanAmount),
+        ),
+        if (entry.discountAmount > 0)
+          _totalGridRow(
+            entry.discountPercent > 0
+                ? 'Less: Discount (${entry.discountPercent.toStringAsFixed(entry.discountPercent % 1 == 0 ? 0 : 2)}%)'
+                : 'Less: Discount',
+            '-${Formatters.currency(entry.discountAmount)}',
+            valueColor: const Color(0xFFB45309),
+          ),
+        if (entry.discountAmount > 0 && entry.gstAmount > 0)
+          _totalGridRow(
+            'Taxable Value',
+            Formatters.currency(taxableValue),
+          ),
+        if (entry.gstAmount > 0)
+          _totalGridRow(
+            entry.gstBillNo.isNotEmpty
+                ? 'Add: GST (${entry.gstBillNo})'
+                : 'Add: GST',
+            '+${Formatters.currency(entry.gstAmount)}',
+            valueColor: _accentNavy,
+          ),
+        _totalGridRow(
+          'GRAND TOTAL',
+          Formatters.currency(entry.finalAmount),
+          bold: true,
+          highlightBg: _headerBg,
+          valueColor: _accentNavy,
+          fontSize: 13.5,
+        ),
+        if (isCash) ...[
+          _totalGridRow(
+            'Cash Received / Paid',
+            Formatters.currency(entry.paidAmount),
+            bold: true,
+            valueColor: entry.isFullyPaid
+                ? const Color(0xFF15803D)
+                : const Color(0xFFB45309),
+          ),
+          _totalGridRow(
+            'Balance Due',
+            Formatters.currency(entry.remainingAmount),
+            bold: true,
+            isLast: true,
+            valueColor: entry.remainingAmount > 0
+                ? const Color(0xFFB91C1C)
+                : const Color(0xFF15803D),
+          ),
+        ] else if (entry.chequeDetails != null)
+          _totalGridRow(
+            'Cheque (${entry.chequeDetails!.status.label})',
+            Formatters.currency(entry.chequeDetails!.chequeAmount),
+            bold: true,
+            isLast: true,
+          ),
+      ],
+    );
+
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: _border, width: 1.2)),
+      ),
+      child: isMobile
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                wordsBlock,
+                const Divider(height: 1, color: _softBorder),
+                totalsBlock,
+              ],
+            )
+          : IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildSummaryLine(
-                    'Challan Amount',
-                    Formatters.currency(entry.challanAmount),
-                  ),
-                  if (entry.discountAmount > 0) ...[
-                    const SizedBox(height: 6),
-                    _buildSummaryLine(
-                      entry.discountPercent > 0
-                          ? 'Discount (${entry.discountPercent.toStringAsFixed(entry.discountPercent % 1 == 0 ? 0 : 2)}%)'
-                          : 'Discount',
-                      '-${Formatters.currency(entry.discountAmount)}',
-                      valueColor: AppColors.amberAccent,
-                    ),
-                  ],
-                  if (entry.gstAmount > 0) ...[
-                    const SizedBox(height: 6),
-                    _buildSummaryLine(
-                      entry.gstBillNo.isNotEmpty
-                          ? 'GST (${entry.gstBillNo})'
-                          : 'GST Amount',
-                      '+${Formatters.currency(entry.gstAmount)}',
-                      valueColor: AppColors.primary,
-                    ),
-                  ],
-                  const Divider(height: 16),
-                  _buildSummaryLine(
-                    'Final Bill Amount',
-                    Formatters.currency(entry.finalAmount),
-                    isBold: true,
-                    fontSize: 15,
-                    valueColor: AppColors.primary,
-                  ),
-                  if (isCash) ...[
-                    const SizedBox(height: 6),
-                    _buildSummaryLine(
-                      'Cash Received / Paid',
-                      Formatters.currency(entry.paidAmount),
-                      isBold: true,
-                      valueColor: entry.isFullyPaid
-                          ? AppColors.successText
-                          : AppColors.pendingText,
-                    ),
-                    const SizedBox(height: 6),
-                    _buildSummaryLine(
-                      'Remaining Balance Due',
-                      Formatters.currency(entry.remainingAmount),
-                      isBold: true,
-                      valueColor: entry.remainingAmount > 0
-                          ? AppColors.warningText
-                          : AppColors.successText,
-                    ),
-                  ] else if (entry.chequeDetails != null) ...[
-                    const SizedBox(height: 6),
-                    _buildSummaryLine(
-                      'Cheque Amount (${entry.chequeDetails!.status.label})',
-                      Formatters.currency(entry.chequeDetails!.chequeAmount),
-                      isBold: true,
-                    ),
-                  ],
+                  Expanded(flex: 6, child: wordsBlock),
+                  const VerticalDivider(width: 1, color: _border),
+                  Expanded(flex: 5, child: totalsBlock),
                 ],
               ),
+            ),
+    );
+  }
+
+  Widget _totalGridRow(
+    String label,
+    String value, {
+    bool bold = false,
+    bool isLast = false,
+    Color? highlightBg,
+    Color? valueColor,
+    double fontSize = 11.5,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6.5),
+      decoration: BoxDecoration(
+        color: highlightBg,
+        border: isLast
+            ? null
+            : const Border(bottom: BorderSide(color: _softBorder)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: fontSize - 0.5,
+              fontWeight: bold ? FontWeight.bold : FontWeight.w500,
+              color: bold ? _ink : _mutedInk,
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: fontSize,
+              fontWeight: bold ? FontWeight.bold : FontWeight.w600,
+              color: valueColor ?? _ink,
             ),
           ),
         ],
@@ -735,33 +927,114 @@ class ViewChallanDialog extends StatelessWidget {
     );
   }
 
-  Widget _buildSummaryLine(
-    String label,
-    String value, {
-    bool isBold = false,
-    double fontSize = 13,
-    Color? valueColor,
-  }) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: fontSize - 0.5,
-            fontWeight: isBold ? FontWeight.bold : FontWeight.w500,
-            color: isBold ? null : AppColors.grey,
+  Widget _buildSignatureFooter(String companyName, bool isMobile) {
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 12 : 16,
+        vertical: 14,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(height: 24),
+              SizedBox(
+                width: 150,
+                child: Divider(height: 1, color: _border),
+              ),
+              SizedBox(height: 4),
+              Text(
+                "Receiver's Signature",
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: _mutedInk,
+                ),
+              ),
+            ],
           ),
-        ),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: fontSize,
-            fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
-            color: valueColor,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                'For $companyName',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: _accentNavy,
+                ),
+              ),
+              const SizedBox(height: 22),
+              const SizedBox(
+                width: 160,
+                child: Divider(height: 1, color: _border),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Authorised Signatory',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: _mutedInk,
+                ),
+              ),
+            ],
           ),
-        ),
-      ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildModificationHistory(BuildContext context, List challanLogs) {
+    return AppCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.history, size: 15, color: AppColors.primary),
+              const SizedBox(width: 8),
+              Text(
+                'Modification History (${challanLogs.length})',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ...challanLogs.take(5).map(
+                (l) => Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        Formatters.dateTime(l.timestamp),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.grey,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '${l.description} by @${l.performedBy} [${l.userRole}]',
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+        ],
+      ),
     );
   }
 
@@ -805,9 +1078,7 @@ class ViewChallanDialog extends StatelessWidget {
                 if (auth.canPrintInvoice)
                   AppSecondaryButton(
                     icon: Icons.receipt_long,
-                    label: isMobile
-                        ? 'Invoice'
-                        : AppStrings.printInvoice,
+                    label: isMobile ? 'Invoice' : AppStrings.printInvoice,
                     foregroundColor: AppColors.primary,
                     borderColor: AppColors.primary,
                     onPressed: () => _openInvoiceDialog(context),
@@ -825,6 +1096,132 @@ class ViewChallanDialog extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  static String _amountInWords(double amount) {
+    final rounded = amount.round();
+    if (rounded <= 0) return 'Rupees Zero Only';
+    return 'Rupees ${_numberToIndianWords(rounded)} Only';
+  }
+
+  static String _numberToIndianWords(int n) {
+    if (n == 0) return 'Zero';
+    const ones = [
+      '',
+      'One',
+      'Two',
+      'Three',
+      'Four',
+      'Five',
+      'Six',
+      'Seven',
+      'Eight',
+      'Nine',
+      'Ten',
+      'Eleven',
+      'Twelve',
+      'Thirteen',
+      'Fourteen',
+      'Fifteen',
+      'Sixteen',
+      'Seventeen',
+      'Eighteen',
+      'Nineteen',
+    ];
+    const tens = [
+      '',
+      '',
+      'Twenty',
+      'Thirty',
+      'Forty',
+      'Fifty',
+      'Sixty',
+      'Seventy',
+      'Eighty',
+      'Ninety',
+    ];
+
+    String twoDigits(int num) {
+      if (num < 20) return ones[num];
+      final t = tens[num ~/ 10];
+      final o = ones[num % 10];
+      return o.isEmpty ? t : '$t $o';
+    }
+
+    String threeDigits(int num) {
+      final h = num ~/ 100;
+      final rem = num % 100;
+      if (h == 0) return twoDigits(rem);
+      if (rem == 0) return '${ones[h]} Hundred';
+      return '${ones[h]} Hundred ${twoDigits(rem)}';
+    }
+
+    final parts = <String>[];
+    final crore = n ~/ 10000000;
+    final lakh = (n ~/ 100000) % 100;
+    final thousand = (n ~/ 1000) % 100;
+    final rest = n % 1000;
+
+    if (crore > 0) parts.add('${twoDigits(crore)} Crore');
+    if (lakh > 0) parts.add('${twoDigits(lakh)} Lakh');
+    if (thousand > 0) parts.add('${twoDigits(thousand)} Thousand');
+    if (rest > 0) parts.add(threeDigits(rest));
+
+    return parts.join(' ');
+  }
+}
+
+class _BillTh extends StatelessWidget {
+  final String text;
+  final TextAlign align;
+
+  const _BillTh(this.text, {this.align = TextAlign.left});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      child: Text(
+        text,
+        textAlign: align,
+        style: const TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.bold,
+          letterSpacing: 0.4,
+          color: ViewChallanDialog._accentNavy,
+        ),
+      ),
+    );
+  }
+}
+
+class _BillTd extends StatelessWidget {
+  final String text;
+  final TextAlign align;
+  final bool bold;
+  final Color? color;
+
+  const _BillTd(
+    this.text, {
+    this.align = TextAlign.left,
+    this.bold = false,
+    this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      child: Text(
+        text,
+        textAlign: align,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: bold ? FontWeight.bold : FontWeight.w500,
+          color: color ?? ViewChallanDialog._ink,
         ),
       ),
     );
