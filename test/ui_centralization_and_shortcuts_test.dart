@@ -552,6 +552,31 @@ void main() {
         'HDFC BANK • OM MAVTAR GROUP (A/c 502000123456)',
       );
 
+      // Keep a cleared cheque entry and verify BanksView + BankLedgerDialog
+      await provider.addBankAccount(
+        bankName: 'ICICI BANK',
+        accountName: 'OM MAVTAR',
+        accountNumber: '778899',
+      );
+      final icici = provider.bankAccounts.first;
+      await provider.addChallan(
+        date: DateTime(2026, 12, 18),
+        challanNo: '602',
+        partyId: provider.parties.first.id,
+        partyName: provider.parties.first.name,
+        challanAmount: 30000,
+        finalAmount: 30000,
+        paymentOption: PaymentOption.cheque,
+        chequeDetails: ChequeDetails(
+          chequeDate: DateTime(2026, 12, 18),
+          chequeNo: '445566',
+          bankName: icici.displayLabel,
+          chequeAmount: 30000,
+          status: ChequeStatus.cleared,
+        ),
+      );
+      expect(matchChallansForBankAccount(icici, provider.challans).length, 1);
+
       await tester.pumpWidget(
         ChangeNotifierProvider<ChallanProvider>.value(
           value: provider,
@@ -560,6 +585,12 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Bank Accounts'), findsOneWidget);
+      expect(find.text('ICICI BANK'), findsOneWidget);
+
+      await tester.tap(find.text('ICICI BANK'));
+      await tester.pumpAndSettle();
+      expect(find.text('Jama / Cleared'), findsOneWidget);
+      expect(find.text('445566'), findsOneWidget);
     });
   });
 }

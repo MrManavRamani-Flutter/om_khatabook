@@ -5,11 +5,35 @@ import '../models/bank_account.dart';
 import '../models/challan_entry.dart';
 import '../providers/challan_provider.dart';
 import '../theme/app_colors.dart';
+import '../utils/formatters.dart';
 import '../widgets/common/app_ui.dart';
+import '../widgets/view_challan_dialog.dart';
 
-/// Dedicated section to manage Bank Accounts for Cheque deposit tracking.
-/// Selected bank details are saved as a snapshot on each Challan's ChequeDetails
-/// so editing or deleting master banks never affects previous challans.
+/// Matches all non-deleted Cheque [challans] belonging to a given [account].
+List<ChallanEntry> matchChallansForBankAccount(
+  BankAccount account,
+  List<ChallanEntry> challans,
+) {
+  final targetLabel = account.displayLabel.trim().toLowerCase();
+  final targetBank = account.bankName.trim().toLowerCase();
+  final targetAccNo = account.accountNumber.trim().toLowerCase();
+
+  return challans.where((c) {
+    if (c.paymentOption != PaymentOption.cheque || c.chequeDetails == null) {
+      return false;
+    }
+    final stored = c.chequeDetails!.bankName.trim().toLowerCase();
+    if (stored.isEmpty) return false;
+    if (stored == targetLabel) return true;
+    if (targetAccNo.isNotEmpty) {
+      return stored.contains(targetBank) && stored.contains(targetAccNo);
+    }
+    return stored == targetBank || stored.startsWith('$targetBank •');
+  }).toList();
+}
+
+/// Dedicated section to manage Bank Accounts and track Party-wise Cheque
+/// deposits (Jama Amount) per bank account.
 class BanksView extends StatefulWidget {
   const BanksView({super.key});
 
@@ -161,6 +185,13 @@ class _BanksViewState extends State<BanksView> {
     }
   }
 
+  void _openBankLedger(BankAccount account) {
+    showDialog(
+      context: context,
+      builder: (_) => BankLedgerDialog(account: account),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ChallanProvider>();
@@ -187,7 +218,7 @@ class _BanksViewState extends State<BanksView> {
             AppSectionHeader(
               title: 'Bank Accounts',
               subtitle:
-                  'Add your deposit bank accounts here — select directly when entering Cheque Challans',
+                  'Click any bank account to view Party-wise Cheque deposits & Jama (Cleared) hisab',
             ),
             const SizedBox(height: 12),
 
@@ -370,10 +401,10 @@ class _BanksViewState extends State<BanksView> {
                       ),
                     )
                   : AppDataTableShell(
-                      minWidth: 720,
+                      minWidth: 920,
                       header: const Row(
                         children: [
-                          SizedBox(width: 36, child: AppTableHeaderCell('#')),
+                          SizedBox(width: 34, child: AppTableHeaderCell('#')),
                           Expanded(
                             flex: 3,
                             child: AppTableHeaderCell('BANK NAME'),
@@ -383,15 +414,29 @@ class _BanksViewState extends State<BanksView> {
                             child: AppTableHeaderCell('ACCOUNT NAME'),
                           ),
                           Expanded(
-                            flex: 3,
+                            flex: 2,
                             child: AppTableHeaderCell('ACCOUNT NO.'),
                           ),
                           Expanded(
                             flex: 2,
                             child: AppTableHeaderCell('IFSC'),
                           ),
+                          Expanded(
+                            flex: 2,
+                            child: AppTableHeaderCell(
+                              'CHEQUES',
+                              alignment: Alignment.centerRight,
+                            ),
+                          ),
+                          Expanded(
+                            flex: 2,
+                            child: AppTableHeaderCell(
+                              'JAMA (CLEARED)',
+                              alignment: Alignment.centerRight,
+                            ),
+                          ),
                           SizedBox(
-                            width: 84,
+                            width: 72,
                             child: AppTableHeaderCell(
                               'ACTIONS',
                               alignment: Alignment.centerRight,
@@ -408,106 +453,189 @@ class _BanksViewState extends State<BanksView> {
                         ),
                         itemBuilder: (_, index) {
                           final acc = accounts[index];
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
+                          final matched = matchChallansForBankAccount(
+                            acc,
+                            provider.challans,
+                          );
+                          double clearedSum = 0;
+                          double pendingSum = 0;
+                          for (final c in matched) {
+                            final amt = c.chequeDetails?.chequeAmount ?? c.finalAmount;
+                            if (c.chequeDetails?.status == ChequeStatus.cleared) {
+                              clearedSum += amt;
+                            } else if (c.chequeDetails?.status == ChequeStatus.pending) {
+                              pendingSum += amt;
+                            }
+                          }
+
+                          return Material(
                             color: AppColors.tableRowBg(isDark, index.isEven),
-                            child: Row(
-                              children: [
-                                SizedBox(
-                                  width: 36,
-                                  child: Text(
-                                    '${index + 1}',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.mutedBodyText(context),
-                                    ),
-                                  ),
+                            child: InkWell(
+                              onTap: () => _openBankLedger(acc),
+                              hoverColor: AppColors.primary.withValues(alpha: 0.06),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 7,
                                 ),
-                                Expanded(
-                                  flex: 3,
-                                  child: Text(
-                                    acc.bankName,
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                                Expanded(
-                                  flex: 3,
-                                  child: Text(
-                                    acc.accountName.isNotEmpty
-                                        ? acc.accountName
-                                        : '-',
-                                    style: const TextStyle(fontSize: 12.5),
-                                  ),
-                                ),
-                                Expanded(
-                                  flex: 3,
-                                  child: Text(
-                                    acc.accountNumber.isNotEmpty
-                                        ? acc.accountNumber
-                                        : '-',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.primary,
-                                    ),
-                                  ),
-                                ),
-                                Expanded(
-                                  flex: 2,
-                                  child: Text(
-                                    acc.ifscCode.isNotEmpty
-                                        ? acc.ifscCode
-                                        : '-',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.mutedBodyText(context),
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: 84,
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      IconButton(
-                                        icon: const Icon(
-                                          Icons.edit_outlined,
-                                          size: 16,
+                                child: Row(
+                                  children: [
+                                    SizedBox(
+                                      width: 34,
+                                      child: Text(
+                                        '${index + 1}',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.mutedBodyText(context),
                                         ),
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(
-                                          minWidth: 28,
-                                          minHeight: 28,
-                                        ),
-                                        tooltip: AppStrings.edit,
-                                        onPressed: () =>
-                                            _showEditDialog(provider, acc),
                                       ),
-                                      IconButton(
-                                        icon: const Icon(
-                                          Icons.delete_outline,
-                                          size: 16,
-                                          color: AppColors.warningAccent,
-                                        ),
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(
-                                          minWidth: 28,
-                                          minHeight: 28,
-                                        ),
-                                        tooltip: AppStrings.delete,
-                                        onPressed: () =>
-                                            provider.deleteBankAccount(acc.id),
+                                    ),
+                                    Expanded(
+                                      flex: 3,
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.account_balance,
+                                            size: 14,
+                                            color: AppColors.primary,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              acc.bankName,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                    Expanded(
+                                      flex: 3,
+                                      child: Text(
+                                        acc.accountName.isNotEmpty
+                                            ? acc.accountName
+                                            : '-',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 12.5),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      flex: 2,
+                                      child: Text(
+                                        acc.accountNumber.isNotEmpty
+                                            ? acc.accountNumber
+                                            : '-',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      flex: 2,
+                                      child: Text(
+                                        acc.ifscCode.isNotEmpty
+                                            ? acc.ifscCode
+                                            : '-',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.mutedBodyText(context),
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      flex: 2,
+                                      child: Text(
+                                        matched.isEmpty
+                                            ? '0'
+                                            : '${matched.length} Chq',
+                                        textAlign: TextAlign.right,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: matched.isEmpty
+                                              ? AppColors.mutedBodyText(context)
+                                              : null,
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      flex: 2,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            Formatters.currency(clearedSum),
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.bold,
+                                              color: clearedSum > 0
+                                                  ? AppColors.successText
+                                                  : AppColors.mutedBodyText(context),
+                                            ),
+                                          ),
+                                          if (pendingSum > 0)
+                                            Text(
+                                              '+${Formatters.currency(pendingSum)} Pend.',
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                color: AppColors.pendingText,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: 72,
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.end,
+                                        children: [
+                                          SizedBox(
+                                            width: 28,
+                                            height: 28,
+                                            child: IconButton(
+                                              icon: const Icon(
+                                                Icons.edit_outlined,
+                                                size: 16,
+                                              ),
+                                              padding: EdgeInsets.zero,
+                                              tooltip: AppStrings.edit,
+                                              onPressed: () =>
+                                                  _showEditDialog(provider, acc),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          SizedBox(
+                                            width: 28,
+                                            height: 28,
+                                            child: IconButton(
+                                              icon: const Icon(
+                                                Icons.delete_outline,
+                                                size: 16,
+                                                color: AppColors.warningAccent,
+                                              ),
+                                              padding: EdgeInsets.zero,
+                                              tooltip: AppStrings.delete,
+                                              onPressed: () =>
+                                                  provider.deleteBankAccount(acc.id),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
                           );
                         },
@@ -515,6 +643,346 @@ class _BanksViewState extends State<BanksView> {
                     ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-screen Bank Account Ledger showing which Party deposited how much
+/// Cheque amount into this specific bank account, with status filter & drill-down.
+class BankLedgerDialog extends StatefulWidget {
+  final BankAccount account;
+
+  const BankLedgerDialog({super.key, required this.account});
+
+  @override
+  State<BankLedgerDialog> createState() => _BankLedgerDialogState();
+}
+
+class _BankLedgerDialogState extends State<BankLedgerDialog> {
+  final _searchCtrl = TextEditingController();
+  String _query = '';
+  ChequeStatus? _statusFilter;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<ChallanProvider>();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final allEntries = matchChallansForBankAccount(
+      widget.account,
+      provider.challans,
+    );
+
+    double totalCleared = 0;
+    double totalPending = 0;
+    double totalBounced = 0;
+    for (final c in allEntries) {
+      final amt = c.chequeDetails?.chequeAmount ?? c.finalAmount;
+      final st = c.chequeDetails?.status;
+      if (st == ChequeStatus.cleared) {
+        totalCleared += amt;
+      } else if (st == ChequeStatus.bounced) {
+        totalBounced += amt;
+      } else {
+        totalPending += amt;
+      }
+    }
+
+    final q = _query.trim().toLowerCase();
+    final filtered = allEntries.where((c) {
+      if (_statusFilter != null && c.chequeDetails?.status != _statusFilter) {
+        return false;
+      }
+      if (q.isEmpty) return true;
+      return c.partyName.toLowerCase().contains(q) ||
+          c.challanNo.toLowerCase().contains(q) ||
+          (c.chequeDetails?.chequeNo.toLowerCase().contains(q) ?? false);
+    }).toList();
+
+    return Dialog.fullscreen(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                widget.account.bankName,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              Text(
+                [
+                  if (widget.account.accountName.isNotEmpty)
+                    widget.account.accountName,
+                  if (widget.account.accountNumber.isNotEmpty)
+                    'A/c ${widget.account.accountNumber}',
+                  if (widget.account.ifscCode.isNotEmpty)
+                    'IFSC: ${widget.account.ifscCode}',
+                ].join('  •  '),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.mutedBodyText(context),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton.icon(
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Icons.close, size: 17),
+              label: const Text(AppStrings.close),
+            ),
+            const SizedBox(width: 8),
+          ],
+        ),
+        body: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // KPI SUMMARY ROW
+              Row(
+                children: [
+                  Expanded(
+                    child: AppKpiCard(
+                      label: 'Jama / Cleared',
+                      value: Formatters.currency(totalCleared),
+                      icon: Icons.check_circle_outline,
+                      color: AppColors.successText,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: AppKpiCard(
+                      label: 'Pending Cheques',
+                      value: Formatters.currency(totalPending),
+                      icon: Icons.schedule,
+                      color: AppColors.pendingText,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: AppKpiCard(
+                      label: 'Bounced',
+                      value: Formatters.currency(totalBounced),
+                      icon: Icons.error_outline,
+                      color: AppColors.warningText,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: AppKpiCard(
+                      label: 'Total Entries',
+                      value: '${allEntries.length}',
+                      icon: Icons.receipt_long,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+
+              // SEARCH + STATUS FILTER
+              Row(
+                children: [
+                  Expanded(
+                    child: AppSearchField(
+                      controller: _searchCtrl,
+                      hintText: 'Search Party Name, Challan #, or Cheque No...',
+                      currentQuery: _query,
+                      onChanged: (v) => setState(() => _query = v),
+                      onClear: () {
+                        _searchCtrl.clear();
+                        setState(() => _query = '');
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('All', style: TextStyle(fontSize: 11.5)),
+                        selected: _statusFilter == null,
+                        onSelected: (_) => setState(() => _statusFilter = null),
+                      ),
+                      ...ChequeStatus.values.map(
+                        (s) => ChoiceChip(
+                          label: Text(s.label, style: const TextStyle(fontSize: 11.5)),
+                          selected: _statusFilter == s,
+                          onSelected: (_) => setState(() => _statusFilter = s),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+
+              // PARTY-WISE DEPOSIT LIST
+              Expanded(
+                child: filtered.isEmpty
+                    ? Center(
+                        child: Text(
+                          allEntries.isEmpty
+                              ? 'No Cheque entries deposited in this bank account yet.'
+                              : 'No matching Cheque entries.',
+                          style: TextStyle(color: AppColors.mutedBodyText(context)),
+                        ),
+                      )
+                    : AppDataTableShell(
+                        minWidth: 780,
+                        header: const Row(
+                          children: [
+                            SizedBox(width: 96, child: AppTableHeaderCell('DATE')),
+                            SizedBox(width: 90, child: AppTableHeaderCell('CHALLAN #')),
+                            Expanded(flex: 3, child: AppTableHeaderCell('PARTY NAME')),
+                            Expanded(flex: 2, child: AppTableHeaderCell('CHEQUE NO.')),
+                            SizedBox(width: 96, child: AppTableHeaderCell('CHQ DATE')),
+                            SizedBox(
+                              width: 96,
+                              child: AppTableHeaderCell(
+                                'STATUS',
+                                alignment: Alignment.center,
+                              ),
+                            ),
+                            Expanded(
+                              flex: 2,
+                              child: AppTableHeaderCell(
+                                'AMOUNT (₹)',
+                                alignment: Alignment.centerRight,
+                              ),
+                            ),
+                          ],
+                        ),
+                        body: ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: filtered.length,
+                          separatorBuilder: (_, _) => Divider(
+                            height: 1,
+                            color: AppColors.dividerLine(context, alpha: 0.12),
+                          ),
+                          itemBuilder: (_, idx) {
+                            final c = filtered[idx];
+                            final chq = c.chequeDetails!;
+                            final stColor = chq.status == ChequeStatus.cleared
+                                ? AppColors.successText
+                                : (chq.status == ChequeStatus.bounced
+                                    ? AppColors.warningText
+                                    : AppColors.pendingText);
+                            return Material(
+                              color: AppColors.tableRowBg(isDark, idx.isEven),
+                              child: InkWell(
+                                onTap: () => showDialog(
+                                  context: context,
+                                  builder: (_) => ViewChallanDialog(entry: c),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 7,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      SizedBox(
+                                        width: 96,
+                                        child: Text(
+                                          Formatters.date(c.date),
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
+                                      ),
+                                      SizedBox(
+                                        width: 90,
+                                        child: Text(
+                                          '#${c.challanNo}',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        flex: 3,
+                                        child: Text(
+                                          c.partyName,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        flex: 2,
+                                        child: Text(
+                                          chq.chequeNo,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.primary,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                      SizedBox(
+                                        width: 96,
+                                        child: Text(
+                                          Formatters.date(chq.chequeDate),
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
+                                      ),
+                                      SizedBox(
+                                        width: 96,
+                                        child: Center(
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: stColor.withValues(alpha: 0.14),
+                                              borderRadius: BorderRadius.circular(5),
+                                            ),
+                                            child: Text(
+                                              chq.status.label,
+                                              style: TextStyle(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.bold,
+                                                color: stColor,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        flex: 2,
+                                        child: AppTableAmountCell(
+                                          text: Formatters.currency(chq.chequeAmount),
+                                          fontWeight: FontWeight.bold,
+                                          color: stColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
     );
