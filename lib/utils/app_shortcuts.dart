@@ -16,7 +16,7 @@ class AppShortcuts {
     }
   }
 
-  static String get primaryModifierLabel => isMacOS ? '⌘' : 'Ctrl';
+  static String get primaryModifierLabel => 'Ctrl';
 
   /// Binds both `Cmd + key` (macOS) and `Ctrl + key` (Windows/Linux) to [callback].
   static Map<ShortcutActivator, VoidCallback> bothModifiers(
@@ -51,55 +51,55 @@ class AppShortcuts {
     }
   }
 
-  /// Master shortcut reference displayed in the Keyboard Shortcuts Cheat Sheet (F1 / Cmd+\ / Ctrl+\).
+  /// Master shortcut reference displayed in the Keyboard Shortcuts Cheat Sheet (F1 / Ctrl+\).
   static const List<({String keys, String description, String category})> cheatSheetItems = [
     (
-      keys: '⌘ / Ctrl + N',
+      keys: 'Ctrl + N',
       description: 'New Challan & Bill Entry',
       category: 'Quick Entries (Anywhere)',
     ),
     (
-      keys: '⌘ / Ctrl + Shift + P',
+      keys: 'Ctrl + Shift + P',
       description: 'New Party Entry',
       category: 'Quick Entries (Anywhere)',
     ),
     (
-      keys: '⌘ / Ctrl + Shift + I',
+      keys: 'Ctrl + Shift + I',
       description: 'New Cash In (Cashbook) / Income (P&L)',
       category: 'Quick Entries (Anywhere)',
     ),
     (
-      keys: '⌘ / Ctrl + Shift + O',
+      keys: 'Ctrl + Shift + O',
       description: 'New Cash Out (Cashbook) / Expense (P&L)',
       category: 'Quick Entries (Anywhere)',
     ),
     (
-      keys: '⌘ / Ctrl + Shift + L',
+      keys: 'Ctrl + Shift + L',
       description: 'New Category / Quick Preset Item',
       category: 'Quick Entries (Anywhere)',
     ),
     (
-      keys: '⌘ / Ctrl + E',
+      keys: 'Ctrl + E',
       description: 'Open Export Report (PDF / Excel)',
       category: 'Quick Entries (Anywhere)',
     ),
     (
-      keys: '⌘ / Ctrl + F',
+      keys: 'Ctrl + F',
       description: 'Focus Active Screen Search Box',
       category: 'Navigation',
     ),
     (
-      keys: '⌘ / Ctrl + 1..8',
+      keys: 'Ctrl + 1..8',
       description: 'Switch Sidebar Screen (1: Challans .. 8: Cashbook)',
       category: 'Navigation',
     ),
     (
-      keys: '⌘ / Ctrl + B',
+      keys: 'Ctrl + B',
       description: 'Collapse / Expand Sidebar',
       category: 'Navigation',
     ),
     (
-      keys: 'F1 or ⌘ / Ctrl + /',
+      keys: 'F1 or Ctrl + /',
       description: 'Show This Keyboard Shortcuts Guide',
       category: 'Navigation',
     ),
@@ -134,7 +134,7 @@ class AppShortcuts {
       category: 'Table Actions',
     ),
     (
-      keys: 'Del or ⌘/Ctrl + Backspace',
+      keys: 'Del or Ctrl + Backspace',
       description: 'Delete / Move Selected Row to Trash',
       category: 'Table Actions',
     ),
@@ -144,17 +144,17 @@ class AppShortcuts {
       category: 'Form & Dialog Controls',
     ),
     (
-      keys: '⌘ / Ctrl + S',
+      keys: 'Ctrl + S',
       description: 'Save & Close Entry Form',
       category: 'Form & Dialog Controls',
     ),
     (
-      keys: '⌘ / Ctrl + I',
+      keys: 'Ctrl + I',
       description: 'Add Another Product / Item (in Challan Entry)',
       category: 'Form & Dialog Controls',
     ),
     (
-      keys: '⌘ / Ctrl + Shift + S',
+      keys: 'Ctrl + Shift + S',
       description: 'Save & Add Next Entry (Rapid Entry)',
       category: 'Form & Dialog Controls',
     ),

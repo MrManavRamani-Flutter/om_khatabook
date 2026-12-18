@@ -1670,6 +1670,23 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
             ? null
             : const BoxConstraints(minWidth: 0, minHeight: 0),
         hintText: '0',
+        suffix: ValueListenableBuilder<int>(
+          valueListenable: _calcVersion,
+          builder: (_, _, _) {
+            final challanAmt =
+                double.tryParse(_challanAmountController.text.trim()) ?? 0.0;
+            final discAmt = _computeDiscountAmount(challanAmt);
+            if (discAmt <= 0) return const SizedBox.shrink();
+            return Text(
+              '-₹${_formatCleanAmount(discAmt)}',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: isDark ? AppColors.amberAccentDark : AppColors.amberAccent,
+              ),
+            );
+          },
+        ),
         helper: useExcelRow
             ? null
             : ValueListenableBuilder<int>(
@@ -1926,7 +1943,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                     const SizedBox(width: 8),
                     Expanded(flex: 11, child: ordered(8, challanAmtField)),
                     const SizedBox(width: 8),
-                    Expanded(flex: 8, child: ordered(9, discountField)),
+                    Expanded(flex: 10, child: ordered(9, discountField)),
                     const SizedBox(width: 8),
                     ..._buildInlineGstAfterDiscount(
                       context: context,
@@ -2335,6 +2352,8 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                     DropdownButtonFormField<ChequeStatus>(
                       initialValue: _chequeStatus,
                       isDense: true,
+                      icon: const SizedBox.shrink(),
+                      iconSize: 0,
                       style: TextStyle(
                         fontSize: 12,
                         color: isDark ? AppColors.white : AppColors.lightText,
@@ -2430,12 +2449,15 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         ordered(
           11,
           SizedBox(
-            width: 78,
+            width: 58,
             child: DropdownButtonFormField<String>(
               initialValue: _activePrefix,
               isDense: true,
+              icon: const SizedBox.shrink(),
+              iconSize: 0,
               style: TextStyle(
                 fontSize: 12,
+                fontWeight: FontWeight.w600,
                 color: isDark ? AppColors.white : AppColors.lightText,
               ),
               decoration: const InputDecoration(
@@ -2443,7 +2465,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                 isDense: true,
                 labelStyle: lbl,
                 floatingLabelStyle: flt,
-                contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
               ),
               items: _gstPrefixes
                   .map(
