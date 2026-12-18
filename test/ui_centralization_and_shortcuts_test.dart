@@ -391,8 +391,9 @@ void main() {
         expect(y, closeTo(yValues.first, 2.0));
       }
 
-      // Verify Payment Due Date defaults to +60 Days
-      expect(find.text('⏳ 60 Days Left'), findsOneWidget);
+      // Verify Payment Due Days defaults to 60 and auto-calculates Due Date
+      expect(find.widgetWithText(TextFormField, 'Due Days'), findsOneWidget);
+      expect(find.textContaining('(60d)'), findsOneWidget);
 
       // Focus Date field and press Enter -> moves to Challan No. -> Enter -> moves to Party
       await tester.tap(find.widgetWithText(TextFormField, 'Date *'));
@@ -449,8 +450,12 @@ void main() {
         'KALLI (20 TO 40)',
       );
       expect(
+        formatDescriptionWithSizes('TOP', ['20', '24', '30', '40'], masterSizes),
+        'TOP (20 + 24 + 30 + 40)',
+      );
+      expect(
         formatDescriptionWithSizes('TOP', ['20', '24', '32'], masterSizes),
-        'TOP (20, 24, 32)',
+        'TOP (20 + 24 + 32)',
       );
       expect(
         formatDescriptionWithSizes('TOP', ['32'], masterSizes),

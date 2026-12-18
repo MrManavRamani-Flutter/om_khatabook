@@ -96,6 +96,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     if (widget.entryToEdit != null) {
       _populateFromEntry(widget.entryToEdit!);
     } else {
+      _customDaysController.text = '60';
       _paymentDueDate = _selectedDate.add(const Duration(days: 60));
       if (widget.initialParty != null) {
         _selectedParty = widget.initialParty;
@@ -111,6 +112,12 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   void _populateFromEntry(ChallanEntry e) {
     _selectedDate = e.date;
     _paymentDueDate = e.paymentDueDate;
+    if (e.paymentDueDate != null) {
+      final diff = e.paymentDueDate!.difference(e.date).inDays;
+      _customDaysController.text = (diff >= 0 ? diff : 0).toString();
+    } else {
+      _customDaysController.clear();
+    }
     _challanNoController.text = e.challanNo;
     _designNoController.text = e.designNo;
     _descriptionController.text = e.description;
@@ -661,13 +668,13 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       _paymentOption = PaymentOption.cash;
       _cashPaymentMode = CashPaymentMode.unpaid;
       _dueDateManuallyEdited = false;
+      _customDaysController.text = '60';
       _paymentDueDate = _selectedDate.add(const Duration(days: 60));
       _chequeDate = DateTime.now();
       _chequeNoController.clear();
       _bankNameController.clear();
       _chequeAmountController.clear();
       _chequeStatus = ChequeStatus.pending;
-      _customDaysController.clear();
       _calcVersion.value++;
     });
     _formKey.currentState?.reset();
@@ -1065,7 +1072,10 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         if (d != null) {
           setState(() {
             _selectedDate = d;
-            if (widget.entryToEdit == null && !_dueDateManuallyEdited) {
+            final parsedDays = int.tryParse(_customDaysController.text.trim());
+            if (parsedDays != null && parsedDays >= 0) {
+              _paymentDueDate = d.add(Duration(days: parsedDays));
+            } else if (widget.entryToEdit == null && !_dueDateManuallyEdited) {
               _paymentDueDate = d.add(const Duration(days: 60));
             }
           });
@@ -1710,36 +1720,13 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
             },
           ),
           const SizedBox(height: 12),
-          // ROW 2: GST + NOTES (LEFT) | PAYMENT OPTION + DUE DATE (RIGHT)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 5,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ordered(11, gstSection),
-                    const SizedBox(height: 12),
-                    ordered(12, notesField),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                flex: 5,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ordered(13, paymentSection),
-                    if (dueDateSection != null) ...[
-                      const SizedBox(height: 12),
-                      ordered(14, dueDateSection),
-                    ],
-                  ],
-                ),
-              ),
-            ],
+          // ROW 2: SINGLE-LINE COMPACT CONTROLS (GST + PAYMENT + DUE DAYS + NOTES)
+          _buildDesktopCompactRow2(
+            context: context,
+            isDark: isDark,
+            casingStyle: casingStyle,
+            needsDueDate: needsDueDate,
+            ordered: ordered,
           ),
         ],
       );
@@ -1821,6 +1808,515 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
           dueDateSection,
         ],
       ],
+    );
+  }
+
+  Widget _buildDesktopCompactRow2({
+    required BuildContext context,
+    required bool isDark,
+    required TextCasingStyle casingStyle,
+    required bool needsDueDate,
+    required Widget Function(double order, Widget child) ordered,
+  }) {
+    const pad = EdgeInsets.symmetric(horizontal: 9, vertical: 10);
+    const lbl = TextStyle(fontSize: 12);
+    const flt = TextStyle(fontSize: 11);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.dividerLine(context, alpha: 0.22)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // 1. GST CHECKBOX + INLINE COMPACT FIELDS
+                ordered(
+                  11,
+                  InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: () => _toggleGst(!_hasGst),
+                    child: Container(
+                      height: 36,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      decoration: BoxDecoration(
+                        color: _hasGst
+                            ? AppColors.primary.withValues(alpha: 0.12)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: _hasGst
+                              ? AppColors.primary.withValues(alpha: 0.5)
+                              : AppColors.dividerLine(context, alpha: 0.3),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: Checkbox(
+                              value: _hasGst,
+                              activeColor: AppColors.primary,
+                              onChanged: (v) => _toggleGst(v ?? false),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const Text(
+                            'GST',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (_hasGst) ...[
+                  const SizedBox(width: 8),
+                  ordered(
+                    12,
+                    SizedBox(
+                      width: 82,
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _activePrefix,
+                        isDense: true,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark ? AppColors.white : AppColors.lightText,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'Prefix',
+                          isDense: true,
+                          labelStyle: lbl,
+                          floatingLabelStyle: flt,
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 8,
+                          ),
+                        ),
+                        items: _gstPrefixes
+                            .map(
+                              (p) => DropdownMenuItem(
+                                value: p,
+                                child: Text(p, style: const TextStyle(fontSize: 12)),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (p) {
+                          if (p != null) _selectPrefix(p);
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  ordered(
+                    13,
+                    SizedBox(
+                      width: 125,
+                      child: TextFormField(
+                        controller: _gstBillNoController,
+                        textInputAction: TextInputAction.next,
+                        onFieldSubmitted: (_) =>
+                            FocusScope.of(context).nextFocus(),
+                        style: const TextStyle(fontSize: 12),
+                        inputFormatters: const [
+                          DynamicCaseTextInputFormatter(TextCasingStyle.uppercase),
+                        ],
+                        decoration: const InputDecoration(
+                          labelText: 'GST Bill No.',
+                          hintText: 'JK-01',
+                          isDense: true,
+                          labelStyle: lbl,
+                          floatingLabelStyle: flt,
+                          contentPadding: pad,
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  ordered(
+                    14,
+                    SizedBox(
+                      width: 68,
+                      child: TextFormField(
+                        controller: _gstPercentageController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        textInputAction: TextInputAction.next,
+                        onFieldSubmitted: (_) =>
+                            FocusScope.of(context).nextFocus(),
+                        style: const TextStyle(fontSize: 12),
+                        decoration: const InputDecoration(
+                          labelText: 'GST %',
+                          hintText: '5',
+                          isDense: true,
+                          labelStyle: lbl,
+                          floatingLabelStyle: flt,
+                          contentPadding: pad,
+                        ),
+                        onChanged: (_) => setState(() => _recalculateGst()),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  ordered(
+                    15,
+                    SizedBox(
+                      width: 96,
+                      child: TextFormField(
+                        controller: _gstAmountController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        textInputAction: TextInputAction.next,
+                        onFieldSubmitted: (_) =>
+                            FocusScope.of(context).nextFocus(),
+                        style: const TextStyle(fontSize: 12),
+                        decoration: const InputDecoration(
+                          labelText: 'GST ₹',
+                          hintText: '0',
+                          isDense: true,
+                          labelStyle: lbl,
+                          floatingLabelStyle: flt,
+                          contentPadding: pad,
+                        ),
+                        onChanged: _onManualGstAmountChanged,
+                      ),
+                    ),
+                  ),
+                ],
+
+                const SizedBox(width: 10),
+                // 2. PAYMENT OPTION (CASH / CHEQUE)
+                ordered(
+                  16,
+                  SegmentedButton<PaymentOption>(
+                    style: SegmentedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      textStyle: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(
+                        value: PaymentOption.cash,
+                        label: Text('Cash'),
+                      ),
+                      ButtonSegment(
+                        value: PaymentOption.cheque,
+                        label: Text('Cheque'),
+                      ),
+                    ],
+                    selected: {_paymentOption},
+                    onSelectionChanged: (s) =>
+                        setState(() => _paymentOption = s.first),
+                  ),
+                ),
+
+                // 3. CASH PAYMENT MODE (PAID / PARTIAL / DUE) + PARTIAL AMOUNT
+                if (_paymentOption == PaymentOption.cash) ...[
+                  const SizedBox(width: 8),
+                  ordered(
+                    17,
+                    SegmentedButton<CashPaymentMode>(
+                      style: SegmentedButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        textStyle: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(
+                          value: CashPaymentMode.fullyPaid,
+                          label: Text('Paid'),
+                        ),
+                        ButtonSegment(
+                          value: CashPaymentMode.partiallyPaid,
+                          label: Text('Partial'),
+                        ),
+                        ButtonSegment(
+                          value: CashPaymentMode.unpaid,
+                          label: Text('Due'),
+                        ),
+                      ],
+                      selected: {_cashPaymentMode},
+                      onSelectionChanged: (s) {
+                        setState(() {
+                          _cashPaymentMode = s.first;
+                          final finalAmt = double.tryParse(
+                                _finalAmountController.text.trim(),
+                              ) ??
+                              0.0;
+                          if (_cashPaymentMode == CashPaymentMode.fullyPaid) {
+                            _paidAmountController.text =
+                                finalAmt > 0 ? _formatCleanAmount(finalAmt) : '';
+                          } else if (_cashPaymentMode == CashPaymentMode.unpaid) {
+                            _paidAmountController.text = '0';
+                          } else if (_paidAmountController.text == '0' ||
+                              _paidAmountController.text.isEmpty) {
+                            _paidAmountController.text = '';
+                          }
+                        });
+                      },
+                    ),
+                  ),
+                  if (_cashPaymentMode == CashPaymentMode.partiallyPaid) ...[
+                    const SizedBox(width: 8),
+                    ordered(
+                      18,
+                      SizedBox(
+                        width: 110,
+                        child: TextFormField(
+                          controller: _paidAmountController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          textInputAction: TextInputAction.next,
+                          onFieldSubmitted: (_) =>
+                              FocusScope.of(context).nextFocus(),
+                          style: const TextStyle(fontSize: 12),
+                          decoration: const InputDecoration(
+                            labelText: 'Paid ₹ *',
+                            hintText: '0',
+                            isDense: true,
+                            labelStyle: lbl,
+                            floatingLabelStyle: flt,
+                            contentPadding: pad,
+                          ),
+                          onChanged: (_) => setState(() {}),
+                          validator: (v) {
+                            if (_paymentOption != PaymentOption.cash ||
+                                _cashPaymentMode !=
+                                    CashPaymentMode.partiallyPaid) {
+                              return null;
+                            }
+                            final paid = double.tryParse((v ?? '').trim());
+                            if (paid == null || paid <= 0) return '> 0';
+                            return null;
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+
+                // 4. COMPACT DUE DAYS (AUTO-CALC FROM CHALLAN DATE)
+                if (needsDueDate) ...[
+                  const SizedBox(width: 10),
+                  ordered(
+                    19,
+                    PaymentDueDateSection(
+                      isDark: isDark,
+                      compact: true,
+                      selectedDate: _selectedDate,
+                      paymentDueDate: _paymentDueDate,
+                      customDaysController: _customDaysController,
+                      onPaymentDueDateChanged: (d) => setState(() {
+                        _dueDateManuallyEdited = true;
+                        _paymentDueDate = d;
+                      }),
+                    ),
+                  ),
+                ],
+
+                // 5. NOTES / REMARKS (SINGLE LINE)
+                const SizedBox(width: 10),
+                ordered(
+                  20,
+                  SizedBox(
+                    width: 240,
+                    child: TextFormField(
+                      controller: _notesController,
+                      textInputAction: TextInputAction.next,
+                      onFieldSubmitted: (_) =>
+                          FocusScope.of(context).nextFocus(),
+                      style: const TextStyle(fontSize: 12),
+                      inputFormatters: [
+                        DynamicCaseTextInputFormatter(casingStyle),
+                      ],
+                      decoration: InputDecoration(
+                        labelText: 'Notes / Remarks',
+                        hintText: casingStyle.apply('Optional remarks'),
+                        isDense: true,
+                        labelStyle: lbl,
+                        floatingLabelStyle: flt,
+                        contentPadding: pad,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // COMPACT SINGLE-LINE CHEQUE ROW (ONLY WHEN CHEQUE IS SELECTED)
+          if (_paymentOption == PaymentOption.cheque) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: ordered(
+                    21,
+                    AppDateInputField(
+                      labelText: 'Cheque Date *',
+                      compact: true,
+                      selectedDate: _chequeDate,
+                      onDateChanged: (d) {
+                        if (d != null) setState(() => _chequeDate = d);
+                      },
+                      onFieldSubmitted: (_) =>
+                          FocusScope.of(context).nextFocus(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 3,
+                  child: ordered(
+                    22,
+                    TextFormField(
+                      controller: _chequeNoController,
+                      keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.next,
+                      onFieldSubmitted: (_) =>
+                          FocusScope.of(context).nextFocus(),
+                      style: const TextStyle(fontSize: 12),
+                      decoration: const InputDecoration(
+                        labelText: 'Cheque No. *',
+                        isDense: true,
+                        labelStyle: lbl,
+                        floatingLabelStyle: flt,
+                        contentPadding: pad,
+                      ),
+                      validator: (v) {
+                        if (_paymentOption == PaymentOption.cheque &&
+                            (v == null || v.trim().isEmpty)) {
+                          return 'Required';
+                        }
+                        return null;
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 4,
+                  child: ordered(
+                    23,
+                    TextFormField(
+                      controller: _bankNameController,
+                      textInputAction: TextInputAction.next,
+                      onFieldSubmitted: (_) =>
+                          FocusScope.of(context).nextFocus(),
+                      style: const TextStyle(fontSize: 12),
+                      inputFormatters: [
+                        DynamicCaseTextInputFormatter(casingStyle),
+                      ],
+                      decoration: const InputDecoration(
+                        labelText: 'Bank Name *',
+                        isDense: true,
+                        labelStyle: lbl,
+                        floatingLabelStyle: flt,
+                        contentPadding: pad,
+                      ),
+                      validator: (v) {
+                        if (_paymentOption == PaymentOption.cheque &&
+                            (v == null || v.trim().isEmpty)) {
+                          return 'Required';
+                        }
+                        return null;
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 3,
+                  child: ordered(
+                    24,
+                    TextFormField(
+                      controller: _chequeAmountController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      textInputAction: TextInputAction.next,
+                      onFieldSubmitted: (_) =>
+                          FocusScope.of(context).nextFocus(),
+                      style: const TextStyle(fontSize: 12),
+                      decoration: const InputDecoration(
+                        labelText: 'Cheque ₹',
+                        isDense: true,
+                        labelStyle: lbl,
+                        floatingLabelStyle: flt,
+                        contentPadding: pad,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 3,
+                  child: ordered(
+                    25,
+                    DropdownButtonFormField<ChequeStatus>(
+                      initialValue: _chequeStatus,
+                      isDense: true,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isDark ? AppColors.white : AppColors.lightText,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Status',
+                        isDense: true,
+                        labelStyle: lbl,
+                        floatingLabelStyle: flt,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 8,
+                        ),
+                      ),
+                      items: ChequeStatus.values
+                          .map(
+                            (s) => DropdownMenuItem(
+                              value: s,
+                              child: Text(
+                                s.label,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (s) {
+                        if (s != null) setState(() => _chequeStatus = s);
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

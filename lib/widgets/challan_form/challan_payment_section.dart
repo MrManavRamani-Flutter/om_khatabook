@@ -449,15 +449,14 @@ class ChallanPaymentSection extends StatelessWidget {
   }
 }
 
-/// Payment Due Date selector with overdue badge, preset day chips, and custom days.
+/// Compact Payment Due Days field that auto-calculates Due Date from Challan Date.
 class PaymentDueDateSection extends StatelessWidget {
   final bool isDark;
   final DateTime selectedDate;
   final DateTime? paymentDueDate;
   final TextEditingController customDaysController;
   final ValueChanged<DateTime?> onPaymentDueDateChanged;
-
-  static const _quickDays = [7, 15, 30, 45, 60, 90];
+  final bool compact;
 
   const PaymentDueDateSection({
     super.key,
@@ -466,11 +465,12 @@ class PaymentDueDateSection extends StatelessWidget {
     required this.paymentDueDate,
     required this.customDaysController,
     required this.onPaymentDueDateChanged,
+    this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    int? days;
+    int? daysLeft;
     bool isOverdue = false;
     if (paymentDueDate != null) {
       final now = DateTime.now();
@@ -480,170 +480,79 @@ class PaymentDueDateSection extends StatelessWidget {
         paymentDueDate!.month,
         paymentDueDate!.day,
       );
-      days = due.difference(today).inDays;
+      daysLeft = due.difference(today).inDays;
       isOverdue = today.isAfter(due);
     }
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkGradientMid : AppColors.lightScaffold,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: isOverdue
-              ? AppColors.overdueBorder
-              : (isDark
-                  ? AppColors.white.withValues(alpha: 0.12)
-                  : AppColors.lightInputBorder),
-          width: isOverdue ? 1.5 : 1,
+    final dueDateLabel = paymentDueDate != null
+        ? 'Due: ${Formatters.date(paymentDueDate!)}'
+        : 'No Due Date';
+
+    final badgeColor = isOverdue
+        ? AppColors.overdueBorder
+        : (daysLeft == 0 || daysLeft == 1
+            ? AppColors.amberAccent
+            : AppColors.primary);
+
+    return Row(
+      mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        SizedBox(
+          width: compact ? 86 : 110,
+          child: TextFormField(
+            controller: customDaysController,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.next,
+            onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+            style: TextStyle(
+              fontSize: compact ? 12 : 13,
+              fontWeight: FontWeight.bold,
+            ),
+            decoration: InputDecoration(
+              labelText: 'Due Days',
+              hintText: '60',
+              isDense: true,
+              labelStyle: compact ? const TextStyle(fontSize: 12) : null,
+              floatingLabelStyle: compact ? const TextStyle(fontSize: 11) : null,
+              hintStyle: compact ? const TextStyle(fontSize: 12) : null,
+              contentPadding: compact
+                  ? const EdgeInsets.symmetric(horizontal: 9, vertical: 10)
+                  : null,
+            ),
+            onChanged: (val) {
+              final trimmed = val.trim();
+              if (trimmed.isEmpty) {
+                onPaymentDueDateChanged(null);
+                return;
+              }
+              final n = int.tryParse(trimmed);
+              if (n != null && n >= 0) {
+                onPaymentDueDateChanged(selectedDate.add(Duration(days: n)));
+              }
+            },
+          ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.event_available,
-                    size: 16,
-                    color: isOverdue
-                        ? AppColors.overdueBorder
-                        : AppColors.primary,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Payment Due Date *',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? AppColors.white : AppColors.lightText,
-                    ),
-                  ),
-                ],
-              ),
-              if (paymentDueDate != null && days != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isOverdue
-                        ? AppColors.overdueBorder.withValues(alpha: 0.15)
-                        : (days == 0 || days == 1
-                            ? AppColors.amberHighlight.withValues(alpha: 0.15)
-                            : AppColors.primary.withValues(alpha: 0.15)),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                      color: isOverdue
-                          ? AppColors.overdueBorder
-                          : (days == 0 || days == 1
-                              ? AppColors.amberHighlight
-                              : AppColors.primary),
-                    ),
-                  ),
-                  child: Text(
-                    isOverdue
-                        ? '🚨 ${days.abs()} Days Overdue'
-                        : (days == 0
-                            ? '⚠️ Due Today'
-                            : (days == 1
-                                ? '⚠️ Due Tomorrow'
-                                : '⏳ $days Days Left')),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: isOverdue
-                          ? AppColors.overdueBorder
-                          : (days == 0 || days == 1
-                              ? AppColors.amberAccent
-                              : AppColors.primary),
-                    ),
-                  ),
-                ),
-            ],
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+          decoration: BoxDecoration(
+            color: badgeColor.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(7),
+            border: Border.all(color: badgeColor.withValues(alpha: 0.45)),
           ),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                flex: 5,
-                child: AppDateInputField(
-                  labelText: 'Due Date (DD/MM/YYYY)',
-                  compact: true,
-                  selectedDate: paymentDueDate,
-                  requiredField: false,
-                  allowClear: true,
-                  initialPickerDate: selectedDate.add(const Duration(days: 30)),
-                  onDateChanged: onPaymentDueDateChanged,
-                ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 86,
-                child: TextField(
-                  controller: customDaysController,
-                  keyboardType: TextInputType.number,
-                  style: const TextStyle(fontSize: 12),
-                  decoration: const InputDecoration(
-                    labelText: 'Days',
-                    hintText: '75',
-                    isDense: true,
-                    labelStyle: TextStyle(fontSize: 12),
-                    floatingLabelStyle: TextStyle(fontSize: 11),
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 10,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              SizedBox(
-                height: 36,
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  onPressed: () {
-                    final n = int.tryParse(customDaysController.text.trim());
-                    if (n != null && n > 0) {
-                      onPaymentDueDateChanged(
-                        selectedDate.add(Duration(days: n)),
-                      );
-                      customDaysController.clear();
-                    }
-                  },
-                  child: const Text('+ Set', style: TextStyle(fontSize: 11.5)),
-                ),
-              ),
-            ],
+          child: Text(
+            daysLeft != null
+                ? '$dueDateLabel (${isOverdue ? '${daysLeft.abs()}d Overdue' : '${daysLeft}d'})'
+                : dueDateLabel,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: badgeColor,
+            ),
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: _quickDays
-                .map(
-                  (d) => ActionChip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text('+$d Days', style: const TextStyle(fontSize: 11)),
-                    onPressed: () => onPaymentDueDateChanged(
-                      selectedDate.add(Duration(days: d)),
-                    ),
-                  ),
-                )
-                .toList(),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

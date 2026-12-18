@@ -9,12 +9,13 @@ import '../common/app_ui.dart';
 /// Examples:
 /// - `TOP` + `['32']` -> `TOP - 32`
 /// - `TOP` + `['24','26','28','30','32','34','36']` -> `TOP (24 TO 36)`
-/// - `KALLI` + `['20','24','28']` (non-contiguous) -> `KALLI (20, 24, 28)`
+/// - `TOP` + `['20','24','30','40']` (non-contiguous) -> `TOP (20 + 24 + 30 + 40)`
 String formatDescriptionWithSizes(
   String description,
   List<String> selectedSizes,
-  List<String> masterSizes,
-) {
+  List<String> masterSizes, {
+  bool preferPlusList = false,
+}) {
   final desc = description.trim();
   if (desc.isEmpty) return '';
 
@@ -48,7 +49,7 @@ String formatDescriptionWithSizes(
     indices.add(idx);
   }
 
-  if (allInMaster && indices.length >= 2) {
+  if (!preferPlusList && allInMaster && indices.length >= 2) {
     indices.sort();
     bool isContiguous = true;
     for (int i = 1; i < indices.length; i++) {
@@ -62,7 +63,7 @@ String formatDescriptionWithSizes(
     }
   }
 
-  return '$desc (${ordered.join(', ')})';
+  return '$desc (${ordered.join(' + ')})';
 }
 
 /// Interactive picker allowing one Description + multiple Farma Sizes (or a To-From range),
@@ -445,3 +446,4 @@ class _DescriptionMultiSizeDialogState
     );
   }
 }
+
