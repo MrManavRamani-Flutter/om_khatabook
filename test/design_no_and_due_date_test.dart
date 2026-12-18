@@ -77,6 +77,7 @@ void main() {
         designNo: 'PRINT-88',
       );
 
+      provider.setDateFilter('all');
       provider.setSearchQuery('EMBROIDERY');
       expect(provider.filteredChallans.length, 1);
       expect(provider.filteredChallans.first.designNo, 'EMBROIDERY-77');

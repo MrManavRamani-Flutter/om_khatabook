@@ -32,9 +32,9 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
   int? _selectedExpenseIndex;
   int? _selectedIncomeIndex;
   int _expensePage = 0;
-  int _expensePageSize = -1;
+  int _expensePageSize = 50;
   int _incomePage = 0;
-  int _incomePageSize = -1;
+  int _incomePageSize = 50;
 
   @override
   void dispose() {

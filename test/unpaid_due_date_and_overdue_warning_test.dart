@@ -145,6 +145,7 @@ void main() {
       expect(provider.overdueChallans.first.challanNo, '168');
 
       // Filter by overdue
+      provider.setDateFilter('all');
       provider.setStatusFilter('overdue');
       expect(provider.filteredChallans.length, 1);
       expect(provider.filteredChallans.first.challanNo, '168');

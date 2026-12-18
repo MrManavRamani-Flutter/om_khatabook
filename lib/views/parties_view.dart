@@ -33,7 +33,7 @@ class _PartiesViewState extends State<PartiesView> {
   String _sortBy = 'name';
   int? _selectedRowIndex = 0;
   int _currentPage = 0;
-  int _pageSize = -1;
+  int _pageSize = 50;
 
   @override
   void dispose() {

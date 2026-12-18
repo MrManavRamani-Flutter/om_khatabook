@@ -20,7 +20,7 @@ class ChallanListView extends StatefulWidget {
 class _ChallanListViewState extends State<ChallanListView> {
   int? _selectedRowIndex = 0;
   int _currentPage = 0;
-  int _pageSize = -1;
+  int _pageSize = 50;
   bool _overdueExpanded = false;
   final TextEditingController _searchController = TextEditingController();
 
@@ -496,6 +496,7 @@ class _ChallanListViewState extends State<ChallanListView> {
           AppStrings.periodLabel,
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.grey),
         ),
+        _buildDateChip(provider, 'recent2days', 'Today & Yesterday'),
         _buildDateChip(provider, 'all', AppStrings.filterAllTime),
         _buildDateChip(provider, 'today', AppStrings.filterToday),
         _buildDateChip(provider, 'week', AppStrings.filterLast7Days),

@@ -73,6 +73,7 @@ void main() {
       );
 
       // Default is Date Newest First (descending)
+      provider.setDateFilter('all');
       expect(provider.sortField, ChallanSortField.date);
       expect(provider.sortAscending, false);
       expect(
@@ -128,6 +129,7 @@ void main() {
       );
 
       // Switch to Challan Number sorting (defaults to Ascending 1 to N)
+      provider.setDateFilter('all');
       provider.setSortField(ChallanSortField.challanNo);
       expect(provider.sortField, ChallanSortField.challanNo);
       expect(provider.sortAscending, true);

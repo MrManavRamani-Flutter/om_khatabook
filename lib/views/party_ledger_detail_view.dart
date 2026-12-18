@@ -35,7 +35,7 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
   bool _sortAscending = false;
   int? _selectedRowIndex = 0;
   int _currentPage = 0;
-  int _pageSize = -1;
+  int _pageSize = 50;
   bool _overdueExpanded = false;
   final TextEditingController _searchController = TextEditingController();
 

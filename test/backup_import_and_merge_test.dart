@@ -209,6 +209,7 @@ void main() {
         jsonString: multiDateBackup,
         mode: BackupImportMode.replace,
       );
+      provider.setDateFilter('all');
 
       final list = provider.filteredChallans;
       expect(list.length, equals(3));
@@ -257,6 +258,7 @@ void main() {
         jsonString: dataset,
         mode: BackupImportMode.replace,
       );
+      provider.setDateFilter('all');
     });
 
     test('Search filter properly matches imported Challan No, Party, and Cheque No', () {

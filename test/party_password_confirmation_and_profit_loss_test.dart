@@ -52,6 +52,8 @@ void main() {
         paymentOption: PaymentOption.cash,
       );
 
+      challanProvider.setDateFilter('all');
+
       // Total Final Amount is 18,000
       expect(challanProvider.totalFinalAmount, equals(18000.0));
       // Total Paid Amount is 10,000 + 3,000 = 13,000

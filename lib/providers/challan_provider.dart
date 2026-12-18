@@ -169,7 +169,7 @@ class ChallanProvider extends ChangeNotifier {
   Set<String> _selectedPartyIds = {}; // Supports multiple or single party selection
   PaymentOption? _paymentOptionFilter;
   String? _statusFilter; // 'all', 'paid', 'unpaid', 'pending', 'bounced'
-  String _dateFilter = 'all'; // 'all', 'today', 'week', 'month', 'custom', 'monthly_picker'
+  String _dateFilter = 'recent2days'; // 'recent2days', 'all', 'today', 'week', 'month', 'custom', 'monthly_picker'
   DateTime? _customStartDate;
   DateTime? _customEndDate;
   int? _selectedMonth; // 1 - 12
@@ -649,7 +649,14 @@ class ChallanProvider extends ChangeNotifier {
       }
 
       // 5. Date Filter
-      if (_dateFilter == 'today') {
+      if (_dateFilter == 'recent2days') {
+        final todayStart = DateTime(now.year, now.month, now.day);
+        final yesterdayStart = todayStart.subtract(const Duration(days: 1));
+        final tomorrowStart = todayStart.add(const Duration(days: 1));
+        if (item.date.isBefore(yesterdayStart) || !item.date.isBefore(tomorrowStart)) {
+          return false;
+        }
+      } else if (_dateFilter == 'today') {
         if (item.date.year != now.year ||
             item.date.month != now.month ||
             item.date.day != now.day) {
@@ -716,6 +723,8 @@ class ChallanProvider extends ChangeNotifier {
     if (_dateFilter == 'monthly_picker' && _selectedMonth != null && _selectedYear != null) {
       final date = DateTime(_selectedYear!, _selectedMonth!);
       parts.add('Month: ${DateFormat('MMMM yyyy').format(date)}');
+    } else if (_dateFilter == 'recent2days') {
+      parts.add('Period: Today & Yesterday');
     } else if (_dateFilter == 'today') {
       parts.add('Period: Today');
     } else if (_dateFilter == 'week') {

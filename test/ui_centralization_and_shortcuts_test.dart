@@ -726,5 +726,58 @@ void main() {
       expect(provider.challanSizes, isNot(contains('XL')));
       expect(provider.bankAccounts.any((b) => b.bankName == 'SBI LEGACY'), isTrue);
     });
+
+    test('ChallanProvider defaults to Today & Yesterday filter and resets after restart', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      final p1 = ChallanProvider(storage);
+      await p1.initialize();
+
+      expect(p1.dateFilter, 'recent2days');
+
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day, 10);
+      final yesterday = today.subtract(const Duration(days: 1));
+      final fiveDaysAgo = today.subtract(const Duration(days: 5));
+
+      await p1.addChallan(
+        date: today,
+        challanNo: '801',
+        partyId: p1.parties.first.id,
+        partyName: p1.parties.first.name,
+        challanAmount: 1000,
+        finalAmount: 1000,
+      );
+      await p1.addChallan(
+        date: yesterday,
+        challanNo: '802',
+        partyId: p1.parties.first.id,
+        partyName: p1.parties.first.name,
+        challanAmount: 2000,
+        finalAmount: 2000,
+      );
+      await p1.addChallan(
+        date: fiveDaysAgo,
+        challanNo: '803',
+        partyId: p1.parties.first.id,
+        partyName: p1.parties.first.name,
+        challanAmount: 3000,
+        finalAmount: 3000,
+      );
+
+      // Default filter shows only Today & Yesterday (801, 802)
+      expect(p1.filteredChallans.map((c) => c.challanNo).toList(), ['801', '802']);
+
+      // User switches to All Time -> shows all 3
+      p1.setDateFilter('all');
+      expect(p1.filteredChallans.length, 3);
+
+      // Reopening app (new ChallanProvider) resets back to Today & Yesterday
+      final p2 = ChallanProvider(storage);
+      await p2.initialize();
+      expect(p2.dateFilter, 'recent2days');
+      expect(p2.filteredChallans.map((c) => c.challanNo).toList(), ['801', '802']);
+    });
   });
 }
