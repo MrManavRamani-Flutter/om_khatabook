@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf/pdf.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:om_khatabook/constants/app_strings.dart';
@@ -880,11 +881,17 @@ void main() {
       expect(single.effectiveItems.length, 1);
       expect(single.effectiveItems.first.designNo, 'D-303');
 
-      // Multi-item PDF generation succeeds
+      // Multi-item PDF generation succeeds (both A4 and A5)
       final pdfBytes = await ExportService.generateSingleInvoicePdfData(
         entry: saved,
       );
       expect(pdfBytes, isNotEmpty);
+
+      final pdfA5Bytes = await ExportService.generateSingleInvoicePdfData(
+        entry: saved,
+        pageFormat: PdfPageFormat.a5,
+      );
+      expect(pdfA5Bytes, isNotEmpty);
 
       // Full backup export -> replace restore -> merge restore parity
       final backupJson = await storage.exportBackupJson();

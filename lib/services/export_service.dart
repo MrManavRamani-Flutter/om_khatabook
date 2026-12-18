@@ -258,10 +258,13 @@ class ExportService {
               entry.designNo.trim().isNotEmpty ? entry.designNo : '-';
           final descDisplay =
               entry.description.trim().isNotEmpty ? entry.description : '-';
-          final qtyDisplay = entry.qty > 0
-              ? (entry.qty % 1 == 0
-                  ? entry.qty.toStringAsFixed(0)
-                  : entry.qty.toStringAsFixed(2))
+          final totalQty = entry.items.length > 1
+              ? entry.effectiveItems.fold<double>(0.0, (s, it) => s + it.qty)
+              : entry.qty;
+          final qtyDisplay = totalQty > 0
+              ? (totalQty % 1 == 0
+                  ? totalQty.toStringAsFixed(0)
+                  : totalQty.toStringAsFixed(2))
               : '-';
           final rateDisplay = entry.rate > 0
               ? Formatters.currencyPdf(entry.rate)
