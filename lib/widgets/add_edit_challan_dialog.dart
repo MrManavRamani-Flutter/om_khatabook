@@ -584,6 +584,43 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     }
   }
 
+  void _removePrimaryItem() {
+    if (_extraItems.isEmpty) {
+      setState(() {
+        _designNoController.clear();
+        _descriptionController.clear();
+        _descTextController?.clear();
+        _qtyController.clear();
+        _rateController.clear();
+        _primaryItemAmountController.clear();
+        _challanAmountController.clear();
+      });
+      _onChallanAmountChanged('');
+      return;
+    }
+    setState(() {
+      final next = _extraItems.removeAt(0);
+      _designNoController.text = next.designNoController.text;
+      _descriptionController.text = next.descriptionController.text;
+      if (_descTextController != null) {
+        _descTextController!.text = next.descriptionController.text;
+      }
+      _qtyController.text = next.qtyController.text;
+      _rateController.text = next.rateController.text;
+      _primaryItemAmountController.text = next.amountController.text;
+      next.dispose();
+    });
+    if (_extraItems.isEmpty) {
+      final primary = _primaryItemAmountController.text.trim();
+      if (_challanAmountController.text != primary) {
+        _challanAmountController.text = primary;
+      }
+      _onChallanAmountChanged(primary);
+    } else {
+      _recalculateMultiItemTotal();
+    }
+  }
+
   void _onExtraItemQtyOrRateChanged(_ExtraLineItemControllers item) {
     final qty = double.tryParse(item.qtyController.text.trim()) ?? 0.0;
     final rate = double.tryParse(item.rateController.text.trim()) ?? 0.0;
@@ -1127,6 +1164,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
             _saveEntry,
         const SingleActivator(LogicalKeyboardKey.enter, meta: true): _saveEntry,
         ...AppShortcuts.bothModifiers(LogicalKeyboardKey.keyS, _saveEntry),
+        ...AppShortcuts.bothModifiers(LogicalKeyboardKey.keyI, _addExtraItem),
         if (!isEdit)
           ...AppShortcuts.bothModifiers(
             LogicalKeyboardKey.keyS,
@@ -1148,9 +1186,38 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
               icon: const Icon(Icons.arrow_back),
               onPressed: () => Navigator.of(context).pop(),
             ),
-            title: Text(
-              isEdit ? 'Edit Challan & Bill Entry' : 'New Challan & Bill Entry',
-              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+            title: Row(
+              children: [
+                Text(
+                  isEdit ? 'Edit Challan & Bill Entry' : 'New Challan & Bill Entry',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                if (useExcelRow) ...[
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _shortcutHintChip('${AppShortcuts.primaryModifierLabel}+I', 'Add Item'),
+                          const SizedBox(width: 6),
+                          _shortcutHintChip('${AppShortcuts.primaryModifierLabel}+S', 'Save'),
+                          if (!isEdit) ...[
+                            const SizedBox(width: 6),
+                            _shortcutHintChip('${AppShortcuts.primaryModifierLabel}+⇧+S', 'Save & Next'),
+                          ],
+                          const SizedBox(width: 6),
+                          _shortcutHintChip('Alt+1/2', 'Cash/Cheque'),
+                          const SizedBox(width: 6),
+                          _shortcutHintChip('Enter/Tab', 'Next Field'),
+                          const SizedBox(width: 6),
+                          _shortcutHintChip('Esc', 'Close'),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
           body: Center(
@@ -1186,18 +1253,19 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                         children: [
                           TextButton(
                             onPressed: () => Navigator.of(context).pop(),
-                            child: const Text(AppStrings.cancel),
+                            child: const Text('${AppStrings.cancel} (Esc)'),
                           ),
                           if (!isEdit) ...[
                             const SizedBox(width: 10),
                             AppSecondaryButton(
                               icon: Icons.add_circle_outline,
-                              label: AppStrings.saveAndAddNext,
+                              label:
+                                  '${AppStrings.saveAndAddNext} (${AppShortcuts.primaryModifierLabel}+⇧+S)',
                               foregroundColor: AppColors.primary,
                               borderColor: AppColors.primary,
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 18,
-                                vertical: 14,
+                                horizontal: 16,
+                                vertical: 13,
                               ),
                               onPressed: () => _saveEntry(addNext: true),
                             ),
@@ -1206,10 +1274,12 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                           AppPrimaryButton(
                             focusNode: _saveButtonFocusNode,
                             icon: Icons.save,
-                            label: isEdit ? 'Update Entry' : 'Save Challan Entry',
+                            label: isEdit
+                                ? 'Update Entry (${AppShortcuts.primaryModifierLabel}+S)'
+                                : 'Save Challan Entry (${AppShortcuts.primaryModifierLabel}+S)',
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 24,
-                              vertical: 16,
+                              horizontal: 20,
+                              vertical: 14,
                             ),
                             onPressed: () => _saveEntry(),
                           ),
@@ -1835,42 +1905,10 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'EXCEL SINGLE-LINE ENTRY (Press Enter or Tab to move to next field • ⌘/Ctrl+S Save • ⌘/Ctrl+Shift+S Save & Next)',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.3,
-                    color: AppColors.mutedBodyText(context),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton.icon(
-                onPressed: _addExtraItem,
-                icon: const Icon(Icons.add_rounded, size: 15),
-                label: Text(
-                  _extraItems.isEmpty
-                      ? 'Add Item'
-                      : 'Add Item (${1 + _extraItems.length})',
-                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
-                ),
-                style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  foregroundColor: AppColors.primary,
-                  side: BorderSide(color: AppColors.primary.withValues(alpha: 0.45)),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
+          // ROW 1: UNIFORM CHALLAN HEADER & TOTALS
           LayoutBuilder(
             builder: (context, constraints) {
-              const minRowWidth = 1360.0;
+              const minRowWidth = 960.0;
               final rowWidth = constraints.maxWidth >= minRowWidth
                   ? constraints.maxWidth
                   : minRowWidth;
@@ -1880,25 +1918,17 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(flex: 15, child: ordered(1, dateField)),
-                    const SizedBox(width: 6),
+                    Expanded(flex: 14, child: ordered(1, dateField)),
+                    const SizedBox(width: 8),
                     Expanded(flex: 9, child: ordered(2, challanNoField)),
-                    const SizedBox(width: 6),
-                    Expanded(flex: 22, child: ordered(3, partyAutocomplete)),
-                    const SizedBox(width: 6),
-                    Expanded(flex: 9, child: ordered(4, designNoField)),
-                    const SizedBox(width: 6),
-                    Expanded(flex: 15, child: ordered(5, descriptionField)),
-                    const SizedBox(width: 6),
-                    Expanded(flex: 7, child: ordered(6, qtyField)),
-                    const SizedBox(width: 6),
-                    Expanded(flex: 9, child: ordered(7, rateField)),
-                    const SizedBox(width: 6),
-                    Expanded(flex: 11, child: ordered(8, challanAmtField)),
-                    const SizedBox(width: 6),
-                    Expanded(flex: 8, child: ordered(9, discountField)),
-                    const SizedBox(width: 6),
-                    Expanded(flex: 11, child: ordered(10, finalAmtField)),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 26, child: ordered(3, partyAutocomplete)),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 12, child: ordered(8, challanAmtField)),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 9, child: ordered(9, discountField)),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 12, child: ordered(10, finalAmtField)),
                   ],
                 ),
               );
@@ -1912,19 +1942,22 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
               return singleLineRow;
             },
           ),
-          if (_extraItems.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            _buildExtraItemsSection(
-              context: context,
-              isDark: isDark,
-              casingStyle: casingStyle,
-              masterDescs: masterDescs,
-              descOptions: descOptions,
-              useCompact: true,
-            ),
-          ],
-          const SizedBox(height: 12),
-          // ROW 2: SINGLE-LINE COMPACT CONTROLS (GST + PAYMENT + DUE DAYS + NOTES)
+          const SizedBox(height: 10),
+          // ROW 2: UNIFIED PRODUCTS / ITEMS SECTION (Item #1, #2, #3... ALL IN ONE PLACE)
+          _buildUnifiedItemsSection(
+            context: context,
+            isDark: isDark,
+            casingStyle: casingStyle,
+            masterDescs: masterDescs,
+            descOptions: descOptions,
+            useCompact: true,
+            designNoField: ordered(4, designNoField),
+            descriptionField: ordered(5, descriptionField),
+            qtyField: ordered(6, qtyField),
+            rateField: ordered(7, rateField),
+          ),
+          const SizedBox(height: 10),
+          // ROW 3: SINGLE-LINE COMPACT CONTROLS (GST + PAYMENT + DUE DAYS + NOTES)
           _buildDesktopCompactRow2(
             context: context,
             isDark: isDark,
@@ -1939,60 +1972,43 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (isMobile) ...[
-          Row(
-            children: [
-              Expanded(flex: 5, child: dateField),
-              const SizedBox(width: 10),
-              Expanded(flex: 4, child: challanNoField),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(flex: 4, child: designNoField),
-              const SizedBox(width: 10),
-              Expanded(flex: 5, child: descriptionField),
-            ],
-          ),
-        ] else ...[
-          Row(
-            children: [
-              Expanded(flex: 4, child: dateField),
-              const SizedBox(width: 12),
-              Expanded(flex: 3, child: challanNoField),
-              const SizedBox(width: 12),
-              Expanded(flex: 3, child: designNoField),
-              const SizedBox(width: 12),
-              Expanded(flex: 4, child: descriptionField),
-            ],
-          ),
-        ],
-        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(flex: 5, child: dateField),
+            const SizedBox(width: 10),
+            Expanded(flex: 4, child: challanNoField),
+          ],
+        ),
+        const SizedBox(height: 12),
         partyAutocomplete,
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
+        _buildUnifiedItemsSection(
+          context: context,
+          isDark: isDark,
+          casingStyle: casingStyle,
+          masterDescs: masterDescs,
+          descOptions: descOptions,
+          useCompact: false,
+          designNoField: designNoField,
+          descriptionField: descriptionField,
+          qtyField: qtyField,
+          rateField: rateField,
+        ),
+        const SizedBox(height: 12),
         if (isMobile) ...[
+          challanAmtField,
+          const SizedBox(height: 10),
           Row(
             children: [
-              Expanded(child: qtyField),
+              Expanded(child: discountField),
               const SizedBox(width: 10),
-              Expanded(child: rateField),
+              Expanded(child: finalAmtField),
             ],
           ),
-          const SizedBox(height: 12),
-          challanAmtField,
-          const SizedBox(height: 12),
-          discountField,
-          const SizedBox(height: 12),
-          finalAmtField,
         ] else ...[
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(flex: 2, child: qtyField),
-              const SizedBox(width: 10),
-              Expanded(flex: 2, child: rateField),
-              const SizedBox(width: 10),
               Expanded(flex: 3, child: challanAmtField),
               const SizedBox(width: 10),
               Expanded(flex: 2, child: discountField),
@@ -2002,32 +2018,6 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
           ),
         ],
         const SizedBox(height: 14),
-        if (_extraItems.isEmpty)
-          Align(
-            alignment: Alignment.centerRight,
-            child: OutlinedButton.icon(
-              onPressed: _addExtraItem,
-              icon: const Icon(Icons.add_rounded, size: 16),
-              label: const Text('Add Another Product / Item'),
-              style: OutlinedButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                foregroundColor: AppColors.primary,
-                side: BorderSide(color: AppColors.primary.withValues(alpha: 0.45)),
-              ),
-            ),
-          )
-        else ...[
-          _buildExtraItemsSection(
-            context: context,
-            isDark: isDark,
-            casingStyle: casingStyle,
-            masterDescs: masterDescs,
-            descOptions: descOptions,
-            useCompact: false,
-          ),
-          const SizedBox(height: 10),
-        ],
-        const SizedBox(height: 6),
         gstSection,
         const SizedBox(height: 14),
         notesField,
@@ -2575,74 +2565,213 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     );
   }
 
-  Widget _buildExtraItemsSection({
+  Widget _shortcutHintChip(String keys, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            keys,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.bold,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10.5,
+              color: AppColors.mutedBodyText(context),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUnifiedItemsSection({
     required BuildContext context,
     required bool isDark,
     required TextCasingStyle casingStyle,
     required List<String> masterDescs,
     required List<String> descOptions,
     required bool useCompact,
+    required Widget designNoField,
+    required Widget descriptionField,
+    required Widget qtyField,
+    required Widget rateField,
   }) {
     final descProvider = context.read<ChallanProvider>();
-    const pad = EdgeInsets.symmetric(horizontal: 8, vertical: 9);
-    const lbl = TextStyle(fontSize: 11.5);
-    const flt = TextStyle(fontSize: 10.5);
+    const pad = EdgeInsets.symmetric(horizontal: 9, vertical: 10);
+    const lbl = TextStyle(fontSize: 12);
+    const flt = TextStyle(fontSize: 11);
+    final totalCount = 1 + _extraItems.length;
+
+    final primaryAmountField = TextFormField(
+      controller: _primaryItemAmountController,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textInputAction: TextInputAction.next,
+      style: TextStyle(fontSize: useCompact ? 12.5 : 13, fontWeight: FontWeight.w600),
+      decoration: InputDecoration(
+        labelText: useCompact ? 'Amount ₹' : 'Item Amount (₹)',
+        isDense: true,
+        labelStyle: useCompact ? lbl : null,
+        floatingLabelStyle: useCompact ? flt : null,
+        contentPadding: useCompact ? pad : null,
+        hintText: '0',
+      ),
+      onChanged: (v) {
+        if (_extraItems.isEmpty) {
+          if (_challanAmountController.text != v) {
+            _challanAmountController.text = v;
+          }
+          _onChallanAmountChanged(v);
+        } else {
+          _recalculateMultiItemTotal();
+        }
+      },
+    );
+
+    Widget buildItem1Row() {
+      final indexBadge = Container(
+        width: 28,
+        height: 36,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          '#1',
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.bold,
+            color: AppColors.primary,
+          ),
+        ),
+      );
+      final deleteBtn = SizedBox(
+        width: 34,
+        child: IconButton(
+          tooltip: _extraItems.isEmpty ? 'Clear Item #1' : 'Remove Item #1',
+          padding: EdgeInsets.zero,
+          icon: Icon(
+            _extraItems.isEmpty
+                ? Icons.backspace_outlined
+                : Icons.delete_outline_rounded,
+            size: 18,
+            color: _extraItems.isEmpty
+                ? AppColors.mutedBodyText(context, alpha: 0.7)
+                : Theme.of(context).colorScheme.error,
+          ),
+          onPressed: _removePrimaryItem,
+        ),
+      );
+
+      if (useCompact) {
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            indexBadge,
+            const SizedBox(width: 8),
+            Expanded(flex: 12, child: designNoField),
+            const SizedBox(width: 8),
+            Expanded(flex: 24, child: descriptionField),
+            const SizedBox(width: 8),
+            Expanded(flex: 8, child: qtyField),
+            const SizedBox(width: 8),
+            Expanded(flex: 11, child: rateField),
+            const SizedBox(width: 8),
+            Expanded(flex: 12, child: primaryAmountField),
+            const SizedBox(width: 4),
+            deleteBtn,
+          ],
+        );
+      }
+
+      return Column(
+        children: [
+          Row(
+            children: [
+              indexBadge,
+              const SizedBox(width: 8),
+              Expanded(flex: 2, child: designNoField),
+              const SizedBox(width: 8),
+              Expanded(flex: 3, child: descriptionField),
+              deleteBtn,
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: qtyField),
+              const SizedBox(width: 8),
+              Expanded(child: rateField),
+              const SizedBox(width: 8),
+              Expanded(child: primaryAmountField),
+            ],
+          ),
+        ],
+      );
+    }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: isDark ? 0.06 : 0.04),
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+        border: Border.all(
+          color: _extraItems.isNotEmpty
+              ? AppColors.primary.withValues(alpha: 0.35)
+              : AppColors.dividerLine(context, alpha: 0.22),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Icon(Icons.playlist_add_check_rounded, size: 16, color: AppColors.primary),
+              Icon(Icons.inventory_2_outlined, size: 16, color: AppColors.primary),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'MULTI-PRODUCT ITEMS (${1 + _extraItems.length} Items • Total auto-synced to Challan ₹)',
+                  'PRODUCTS / ITEMS ($totalCount ${totalCount == 1 ? 'Item' : 'Items'} • Auto-synced to Challan ₹)',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
+                    letterSpacing: 0.3,
                     color: AppColors.primary,
                   ),
                 ),
               ),
-              SizedBox(
-                width: 130,
-                child: TextFormField(
-                  controller: _primaryItemAmountController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  style: const TextStyle(fontSize: 12),
-                  decoration: const InputDecoration(
-                    labelText: 'Item #1 Amt ₹',
-                    isDense: true,
-                    labelStyle: lbl,
-                    floatingLabelStyle: flt,
-                    contentPadding: pad,
-                  ),
-                  onChanged: (_) => _recalculateMultiItemTotal(),
-                ),
-              ),
-              const SizedBox(width: 8),
-              TextButton.icon(
+              OutlinedButton.icon(
                 onPressed: _addExtraItem,
                 icon: const Icon(Icons.add_rounded, size: 15),
-                label: const Text('Add Item', style: TextStyle(fontSize: 11.5)),
-                style: TextButton.styleFrom(
+                label: Text(
+                  'Add Item (${AppShortcuts.primaryModifierLabel}+I)',
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                ),
+                style: OutlinedButton.styleFrom(
                   visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   foregroundColor: AppColors.primary,
+                  side: BorderSide(color: AppColors.primary.withValues(alpha: 0.45)),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
+          buildItem1Row(),
           for (int i = 0; i < _extraItems.length; i++) ...[
-            if (i > 0) const SizedBox(height: 8),
+            const SizedBox(height: 8),
             _buildExtraItemRow(
               index: i,
               item: _extraItems[i],
@@ -2669,24 +2798,43 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     required ChallanProvider descProvider,
     required bool useCompact,
   }) {
-    const pad = EdgeInsets.symmetric(horizontal: 8, vertical: 9);
-    const lbl = TextStyle(fontSize: 11.5);
-    const flt = TextStyle(fontSize: 10.5);
+    const pad = EdgeInsets.symmetric(horizontal: 9, vertical: 10);
+    const lbl = TextStyle(fontSize: 12);
+    const flt = TextStyle(fontSize: 11);
+
+    final indexBadge = Container(
+      width: 28,
+      height: 36,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        '#${index + 2}',
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.bold,
+          color: AppColors.primary,
+        ),
+      ),
+    );
 
     final designField = TextFormField(
       controller: item.designNoController,
       textInputAction: TextInputAction.next,
-      style: const TextStyle(fontSize: 12.5),
+      style: TextStyle(fontSize: useCompact ? 12.5 : 13),
       inputFormatters: const [
         DynamicCaseTextInputFormatter(TextCasingStyle.uppercase),
       ],
       textCapitalization: TextCapitalization.characters,
       decoration: InputDecoration(
-        labelText: 'Item #${index + 2} Design',
+        labelText: useCompact ? 'Design' : 'Design No.',
         isDense: true,
-        labelStyle: lbl,
-        floatingLabelStyle: flt,
-        contentPadding: pad,
+        labelStyle: useCompact ? lbl : null,
+        floatingLabelStyle: useCompact ? flt : null,
+        contentPadding: useCompact ? pad : null,
+        hintText: 'D-101',
       ),
     );
 
@@ -2785,40 +2933,47 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       controller: item.amountController,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       textInputAction: TextInputAction.next,
-      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-      decoration: const InputDecoration(
-        labelText: 'Item Amt ₹',
+      style: TextStyle(fontSize: useCompact ? 12.5 : 13, fontWeight: FontWeight.w600),
+      decoration: InputDecoration(
+        labelText: useCompact ? 'Amount ₹' : 'Item Amount (₹)',
         isDense: true,
-        labelStyle: lbl,
-        floatingLabelStyle: flt,
-        contentPadding: pad,
+        labelStyle: useCompact ? lbl : null,
+        floatingLabelStyle: useCompact ? flt : null,
+        contentPadding: useCompact ? pad : null,
+        hintText: '0',
       ),
       onChanged: (_) => _recalculateMultiItemTotal(),
     );
 
-    final removeBtn = IconButton(
-      tooltip: 'Remove Item #${index + 2}',
-      icon: Icon(
-        Icons.delete_outline_rounded,
-        size: 18,
-        color: Theme.of(context).colorScheme.error,
+    final removeBtn = SizedBox(
+      width: 34,
+      child: IconButton(
+        tooltip: 'Remove Item #${index + 2}',
+        padding: EdgeInsets.zero,
+        icon: Icon(
+          Icons.delete_outline_rounded,
+          size: 18,
+          color: Theme.of(context).colorScheme.error,
+        ),
+        onPressed: () => _removeExtraItem(index),
       ),
-      onPressed: () => _removeExtraItem(index),
     );
 
     if (useCompact) {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Expanded(flex: 2, child: designField),
-          const SizedBox(width: 6),
-          Expanded(flex: 3, child: descField),
-          const SizedBox(width: 6),
-          Expanded(flex: 1, child: qtyField),
-          const SizedBox(width: 6),
-          Expanded(flex: 2, child: rateField),
-          const SizedBox(width: 6),
-          Expanded(flex: 2, child: amtField),
+          indexBadge,
+          const SizedBox(width: 8),
+          Expanded(flex: 12, child: designField),
+          const SizedBox(width: 8),
+          Expanded(flex: 24, child: descField),
+          const SizedBox(width: 8),
+          Expanded(flex: 8, child: qtyField),
+          const SizedBox(width: 8),
+          Expanded(flex: 11, child: rateField),
+          const SizedBox(width: 8),
+          Expanded(flex: 12, child: amtField),
           const SizedBox(width: 4),
           removeBtn,
         ],
@@ -2829,13 +2984,15 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       children: [
         Row(
           children: [
+            indexBadge,
+            const SizedBox(width: 8),
             Expanded(flex: 2, child: designField),
             const SizedBox(width: 8),
             Expanded(flex: 3, child: descField),
             removeBtn,
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Row(
           children: [
             Expanded(child: qtyField),

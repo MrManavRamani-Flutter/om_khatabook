@@ -373,25 +373,46 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify all 10 Excel fields share the exact same vertical top Y coordinate (single line)
-      final labels = [
+      // Verify Row 1 header fields share the exact same vertical top Y coordinate
+      final headerLabels = [
         'Date *',
         'Ch. No *',
         'Party *',
-        'Design',
-        'Desc / Size',
-        'Qty',
-        'Rate ₹',
         'Challan ₹',
         'Disc %',
         'Final ₹',
       ];
-      final yValues = labels
+      final headerYValues = headerLabels
           .map((l) => tester.getTopLeft(find.widgetWithText(TextFormField, l)).dy)
           .toList();
-      for (final y in yValues) {
-        expect(y, closeTo(yValues.first, 2.0));
+      for (final y in headerYValues) {
+        expect(y, closeTo(headerYValues.first, 2.0));
       }
+
+      // Verify Unified Item #1 fields share the exact same vertical top Y coordinate
+      expect(find.text('#1'), findsOneWidget);
+      final itemLabels = [
+        'Design',
+        'Desc / Size',
+        'Qty',
+        'Rate ₹',
+        'Amount ₹',
+      ];
+      final itemYValues = itemLabels
+          .map((l) => tester.getTopLeft(find.widgetWithText(TextFormField, l)).dy)
+          .toList();
+      for (final y in itemYValues) {
+        expect(y, closeTo(itemYValues.first, 2.0));
+      }
+
+      // Adding Item #2 keeps everything in the same unified items box
+      await tester.tap(
+        find.text('Add Item (${AppShortcuts.primaryModifierLabel}+I)'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('#1'), findsOneWidget);
+      expect(find.text('#2'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'Design'), findsNWidgets(2));
 
       // Verify Payment Due Days defaults to 60 and auto-calculates Due Date
       expect(find.widgetWithText(TextFormField, 'Due Days *'), findsOneWidget);

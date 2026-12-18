@@ -149,6 +149,11 @@ class AppShortcuts {
       category: 'Form & Dialog Controls',
     ),
     (
+      keys: '⌘ / Ctrl + I',
+      description: 'Add Another Product / Item (in Challan Entry)',
+      category: 'Form & Dialog Controls',
+    ),
+    (
       keys: '⌘ / Ctrl + Shift + S',
       description: 'Save & Add Next Entry (Rapid Entry)',
       category: 'Form & Dialog Controls',
