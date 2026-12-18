@@ -156,13 +156,9 @@ class ExportService {
     final cName = (companyName != null && companyName.isNotEmpty)
         ? companyName
         : 'OM MAVTAR GROUP';
-    final cTagline = (companyTagline != null && companyTagline.isNotEmpty)
-        ? companyTagline
-        : 'Commercial Textile Trading & Challan Ledger';
     final cAddress = companyAddress ?? 'Ring Road, Surat, Gujarat - 395002';
     final cGstin = companyGstin ?? '24AAAFO8899M1Z3';
     final cPhone = companyPhone ?? '+91 98250 12345';
-    final cEmail = companyEmail ?? 'om.mavtar.group@gmail.com';
 
     final bBankName = bankName ?? 'State Bank of India';
     final bAccount = bankAccountNo ?? '39820011002233';
@@ -210,10 +206,6 @@ class ExportService {
       effectiveGstRate = (gstAmount / taxableValue) * 100.0;
     }
 
-    final cgstRate = effectiveGstRate / 2.0;
-    final sgstRate = effectiveGstRate / 2.0;
-    final cgstAmount = gstAmount / 2.0;
-    final sgstAmount = gstAmount / 2.0;
     final totalInvoiceAmount = finalAlreadyIncludesGst
         ? entry.finalAmount
         : taxableValue + (hasGst ? gstAmount : 0.0);
@@ -236,6 +228,161 @@ class ExportService {
             ? const pw.EdgeInsets.symmetric(horizontal: 14, vertical: 12)
             : const pw.EdgeInsets.symmetric(horizontal: 20, vertical: 18),
         build: (pw.Context context) {
+          final fBase = isA5 ? 7.0 : 8.5;
+          final fSmall = isA5 ? 6.2 : 7.5;
+          final fTitle = isA5 ? 10.5 : 13.0;
+          final pad = isA5
+              ? const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4)
+              : const pw.EdgeInsets.symmetric(horizontal: 9, vertical: 6);
+          final borderSide = pw.BorderSide(
+            color: PdfColors.grey700,
+            width: isA5 ? 0.6 : 0.8,
+          );
+          final softBorderSide = pw.BorderSide(
+            color: PdfColors.grey400,
+            width: isA5 ? 0.45 : 0.6,
+          );
+
+          final billTitle = hasGst
+              ? 'TAX INVOICE / DELIVERY CHALLAN'
+              : 'DELIVERY CHALLAN / BILL';
+          final statusText = entry.isPartiallyPaid
+              ? 'PARTIALLY PAID'
+              : (entry.isFullyPaid
+                  ? 'FULLY PAID'
+                  : (entry.paymentOption == PaymentOption.cash
+                      ? 'UNPAID / DUE'
+                      : 'CHEQUE: ${entry.chequeDetails?.status.label.toUpperCase() ?? "PENDING"}'));
+
+          final designDisplay =
+              entry.designNo.trim().isNotEmpty ? entry.designNo : '-';
+          final descDisplay =
+              entry.description.trim().isNotEmpty ? entry.description : '-';
+          final qtyDisplay = entry.qty > 0
+              ? (entry.qty % 1 == 0
+                  ? entry.qty.toStringAsFixed(0)
+                  : entry.qty.toStringAsFixed(2))
+              : '-';
+          final rateDisplay = entry.rate > 0
+              ? Formatters.currencyPdf(entry.rate)
+              : '-';
+          final discPct = entry.discountPercent > 0
+              ? entry.discountPercent
+              : (entry.discountAmount > 0 && entry.challanAmount > 0
+                  ? (entry.discountAmount / entry.challanAmount) * 100.0
+                  : 0.0);
+          final discPctStr = discPct > 0
+              ? '${discPct.toStringAsFixed(discPct % 1 == 0 ? 0 : 1)}%'
+              : '0%';
+          final gstPctStr = effectiveGstRate > 0
+              ? '${effectiveGstRate.toStringAsFixed(effectiveGstRate % 1 == 0 ? 0 : 1)}%'
+              : '0%';
+
+          pw.Widget kvLine(String label, String val, {bool boldVal = false}) {
+            return pw.Padding(
+              padding: const pw.EdgeInsets.only(bottom: 2),
+              child: pw.RichText(
+                text: pw.TextSpan(
+                  style: pw.TextStyle(fontSize: fBase, color: PdfColors.grey900),
+                  children: [
+                    pw.TextSpan(
+                      text: '$label ',
+                      style: pw.TextStyle(
+                        fontWeight: pw.FontWeight.bold,
+                        color: PdfColors.grey700,
+                      ),
+                    ),
+                    pw.TextSpan(
+                      text: val,
+                      style: pw.TextStyle(
+                        fontWeight: boldVal
+                            ? pw.FontWeight.bold
+                            : pw.FontWeight.normal,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          pw.Widget twoColRow(pw.Widget left, pw.Widget right) {
+            return pw.Container(
+              decoration: pw.BoxDecoration(
+                border: pw.Border(bottom: borderSide),
+              ),
+              child: pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Expanded(child: pw.Padding(padding: pad, child: left)),
+                  pw.Container(
+                    width: 0.7,
+                    color: PdfColors.grey700,
+                  ),
+                  pw.Expanded(child: pw.Padding(padding: pad, child: right)),
+                ],
+              ),
+            );
+          }
+
+          pw.Widget calcRow(
+            String label,
+            String val, {
+            bool bold = false,
+            PdfColor? bg,
+          }) {
+            return pw.Container(
+              decoration: pw.BoxDecoration(
+                color: bg,
+                border: pw.Border(top: softBorderSide),
+              ),
+              child: pw.Row(
+                children: [
+                  pw.Expanded(
+                    child: pw.Padding(
+                      padding: pw.EdgeInsets.symmetric(
+                        horizontal: isA5 ? 6 : 9,
+                        vertical: isA5 ? 3 : 4.5,
+                      ),
+                      child: pw.Text(
+                        label,
+                        textAlign: pw.TextAlign.right,
+                        style: pw.TextStyle(
+                          fontSize: bold ? fBase + 0.5 : fBase,
+                          fontWeight: bold
+                              ? pw.FontWeight.bold
+                              : pw.FontWeight.normal,
+                          color: bold ? PdfColors.grey900 : PdfColors.grey700,
+                        ),
+                      ),
+                    ),
+                  ),
+                  pw.Container(
+                    width: isA5 ? 76 : 108,
+                    padding: pw.EdgeInsets.symmetric(
+                      horizontal: isA5 ? 6 : 9,
+                      vertical: isA5 ? 3 : 4.5,
+                    ),
+                    decoration: pw.BoxDecoration(
+                      border: pw.Border(left: softBorderSide),
+                    ),
+                    child: pw.Text(
+                      val,
+                      textAlign: pw.TextAlign.right,
+                      style: pw.TextStyle(
+                        fontSize: bold ? fBase + 0.8 : fBase,
+                        fontWeight: bold
+                            ? pw.FontWeight.bold
+                            : pw.FontWeight.normal,
+                        color: bold ? PdfColors.teal900 : PdfColors.grey900,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+
           return pw.Container(
             decoration: pw.BoxDecoration(
               border: pw.Border.all(
@@ -246,72 +393,257 @@ class ExportService {
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.stretch,
               children: [
-                // 1. TOP HEADER BANNER
-                _buildInvoiceHeaderBanner(isA5),
-
-                // 2. SUPPLIER & INVOICE META
-                _buildSupplierAndInvoiceMeta(
-                  isA5: isA5,
-                  logoImage: logoImage,
-                  companyName: cName,
-                  companyTagline: cTagline,
-                  companyAddress: cAddress,
-                  companyGstin: cGstin,
-                  companyPhone: cPhone,
-                  companyEmail: cEmail,
-                  invoiceNumber: invoiceNumber,
-                  challanNo: entry.challanNo,
-                  date: entry.date,
+                // 1. TITLE BANNER
+                pw.Container(
+                  padding: pw.EdgeInsets.symmetric(
+                    horizontal: isA5 ? 8 : 12,
+                    vertical: isA5 ? 5 : 8,
+                  ),
+                  decoration: pw.BoxDecoration(
+                    color: PdfColors.grey200,
+                    border: pw.Border(bottom: borderSide),
+                  ),
+                  child: pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [
+                      pw.Text(
+                        billTitle,
+                        style: pw.TextStyle(
+                          fontSize: fTitle,
+                          fontWeight: pw.FontWeight.bold,
+                          color: PdfColors.teal900,
+                        ),
+                      ),
+                      pw.Container(
+                        padding: const pw.EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: pw.BoxDecoration(
+                          border: pw.Border.all(
+                            color: PdfColors.grey700,
+                            width: 0.6,
+                          ),
+                          borderRadius: pw.BorderRadius.circular(3),
+                        ),
+                        child: pw.Text(
+                          statusText,
+                          style: pw.TextStyle(
+                            fontSize: fSmall,
+                            fontWeight: pw.FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
 
-                // DIVIDER
-                pw.Container(height: 1, color: PdfColors.grey700),
-
-                // 3. BUYER (BILL TO) & TRANSPORT / PAYMENT PARTICULARS
-                _buildBuyerAndPaymentMeta(
-                  isA5: isA5,
-                  buyerName: buyerName,
-                  buyerAddress: buyerAddress,
-                  buyerPhone: buyerPhone,
-                  buyerGstin: buyerGstin,
-                  entry: entry,
+                // 2. DATE & CHALLAN / GST BILL NO.
+                twoColRow(
+                  kvLine(
+                    'Date of Challan:',
+                    Formatters.date(entry.date),
+                    boldVal: true,
+                  ),
+                  kvLine(
+                    entry.gstBillNo.trim().isNotEmpty
+                        ? 'Challan / GST Bill No.:'
+                        : 'Challan No.:',
+                    entry.gstBillNo.trim().isNotEmpty
+                        ? '#${entry.challanNo} (${entry.gstBillNo})'
+                        : '#${entry.challanNo}',
+                    boldVal: true,
+                  ),
                 ),
 
-                // DIVIDER
-                pw.Container(height: 1, color: PdfColors.grey700),
-
-                // 4. ITEMS & TAX CALCULATION TABLE
-                _buildInvoiceItemsTable(
-                  isA5: isA5,
-                  challanNo: entry.challanNo,
-                  taxableValue: taxableValue,
-                  hasGst: hasGst,
-                  effectiveGstRate: effectiveGstRate,
-                  cgstRate: cgstRate,
-                  sgstRate: sgstRate,
-                  cgstAmount: cgstAmount,
-                  sgstAmount: sgstAmount,
-                  gstAmount: gstAmount,
-                  totalInvoiceAmount: totalInvoiceAmount,
+                // 3. SUPPLIER | PURCHASER
+                twoColRow(
+                  pw.Row(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      if (logoImage != null) ...[
+                        pw.Container(
+                          width: isA5 ? 26 : 36,
+                          height: isA5 ? 26 : 36,
+                          child: pw.Image(logoImage, fit: pw.BoxFit.contain),
+                        ),
+                        pw.SizedBox(width: 6),
+                      ],
+                      pw.Expanded(
+                        child: pw.Column(
+                          crossAxisAlignment: pw.CrossAxisAlignment.start,
+                          children: [
+                            kvLine("Supplier's GSTIN:", cGstin),
+                            kvLine("Supplier's Name:", cName, boldVal: true),
+                            kvLine('Address:', cAddress),
+                            kvLine('Telephone No.:', cPhone),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      kvLine("Purchaser's GSTIN:", buyerGstin),
+                      kvLine("Purchaser's Name:", 'M/s $buyerName', boldVal: true),
+                      kvLine('Address:', buyerAddress),
+                      kvLine('Telephone No.:', buyerPhone),
+                    ],
+                  ),
                 ),
 
-                // DIVIDER
-                pw.Container(height: 1, color: PdfColors.grey700),
-
-                // 5. AMOUNT IN WORDS & SETTLEMENT SUMMARY
-                _buildAmountInWordsAndSettlement(
-                  isA5: isA5,
-                  amountInWords: amountInWords,
-                  totalInvoiceAmount: totalInvoiceAmount,
-                  paidAmount: paidAmount,
-                  remainingDue: remainingDue,
-                  entry: entry,
+                // 4. DUE DATE & MODE OF PAYMENT
+                twoColRow(
+                  kvLine(
+                    'Due Date:',
+                    entry.paymentDueDate != null
+                        ? '${Formatters.date(entry.paymentDueDate!)} (${entry.paymentDueCountdownText})'
+                        : (entry.isFullyPaid ? 'Settled' : 'Not Set'),
+                    boldVal: true,
+                  ),
+                  kvLine(
+                    'Mode of Payment:',
+                    entry.paymentOption == PaymentOption.cash
+                        ? 'Cash ($statusText)'
+                        : 'Cheque${entry.chequeDetails != null ? ' - ${entry.chequeDetails!.bankName} (#${entry.chequeDetails!.chequeNo})' : ''}',
+                    boldVal: true,
+                  ),
                 ),
 
-                // DIVIDER
-                pw.Container(height: 1, color: PdfColors.grey700),
+                // 5. NOTES (IF ANY)
+                if (entry.notes.trim().isNotEmpty)
+                  pw.Container(
+                    padding: pad,
+                    decoration: pw.BoxDecoration(
+                      border: pw.Border(bottom: borderSide),
+                    ),
+                    child: kvLine('Additional Info / Notes:', entry.notes),
+                  ),
 
-                // 6. LOWER GRID: BANK DETAILS, QR CODE, TERMS & SIGNATURES
+                // 6. 9-COLUMN PARTICULARS TABLE (ALL DATA)
+                pw.Table(
+                  border: pw.TableBorder(
+                    horizontalInside: softBorderSide,
+                    verticalInside: softBorderSide,
+                  ),
+                  columnWidths: isA5
+                      ? const {
+                          0: pw.FixedColumnWidth(32),
+                          1: pw.FixedColumnWidth(36),
+                          2: pw.FlexColumnWidth(2.6),
+                          3: pw.FixedColumnWidth(24),
+                          4: pw.FixedColumnWidth(36),
+                          5: pw.FixedColumnWidth(44),
+                          6: pw.FixedColumnWidth(38),
+                          7: pw.FixedColumnWidth(38),
+                          8: pw.FixedColumnWidth(50),
+                        }
+                      : const {
+                          0: pw.FixedColumnWidth(44),
+                          1: pw.FixedColumnWidth(52),
+                          2: pw.FlexColumnWidth(2.8),
+                          3: pw.FixedColumnWidth(34),
+                          4: pw.FixedColumnWidth(50),
+                          5: pw.FixedColumnWidth(64),
+                          6: pw.FixedColumnWidth(54),
+                          7: pw.FixedColumnWidth(54),
+                          8: pw.FixedColumnWidth(68),
+                        },
+                  children: [
+                    pw.TableRow(
+                      decoration: const pw.BoxDecoration(color: PdfColors.grey200),
+                      children: [
+                        _pdfCell('Ch. #', fSmall, bold: true, isA5: isA5),
+                        _pdfCell('Design', fSmall, bold: true, isA5: isA5),
+                        _pdfCell('Description / Size', fSmall, bold: true, isA5: isA5),
+                        _pdfCell('Qty', fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
+                        _pdfCell('Rate', fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
+                        _pdfCell('Challan', fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
+                        _pdfCell('Disc.', fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
+                        _pdfCell('GST', fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
+                        _pdfCell('Final Amt', fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
+                      ],
+                    ),
+                    pw.TableRow(
+                      children: [
+                        _pdfCell('#${entry.challanNo}', fSmall, bold: true, isA5: isA5),
+                        _pdfCell(designDisplay, fSmall, bold: true, isA5: isA5),
+                        _pdfCell(descDisplay, fSmall, isA5: isA5),
+                        _pdfCell(qtyDisplay, fSmall, align: pw.TextAlign.right, isA5: isA5),
+                        _pdfCell(rateDisplay, fSmall, align: pw.TextAlign.right, isA5: isA5),
+                        _pdfCell(Formatters.currencyPdf(entry.challanAmount), fSmall, align: pw.TextAlign.right, isA5: isA5),
+                        _pdfCell(entry.discountAmount > 0 ? '-${Formatters.currencyPdf(entry.discountAmount)}' : 'Rs. 0', fSmall, align: pw.TextAlign.right, isA5: isA5),
+                        _pdfCell(gstAmount > 0 ? '+${Formatters.currencyPdf(gstAmount)}' : 'Rs. 0', fSmall, align: pw.TextAlign.right, isA5: isA5),
+                        _pdfCell(Formatters.currencyPdf(totalInvoiceAmount), fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
+                      ],
+                    ),
+                  ],
+                ),
+
+                // 7. COMPLETE CALCULATION ROWS
+                calcRow(
+                  'Challan Amount (Gross):',
+                  Formatters.currencyPdf(entry.challanAmount),
+                ),
+                calcRow(
+                  'Less: Discount ($discPctStr):',
+                  entry.discountAmount > 0
+                      ? '-${Formatters.currencyPdf(entry.discountAmount)}'
+                      : 'Rs. 0',
+                ),
+                calcRow(
+                  'After Discount (Taxable Value):',
+                  Formatters.currencyPdf(taxableValue),
+                ),
+                calcRow(
+                  entry.gstBillNo.trim().isNotEmpty
+                      ? 'Add: GST ($gstPctStr - ${entry.gstBillNo}):'
+                      : 'Add: GST ($gstPctStr):',
+                  gstAmount > 0
+                      ? '+${Formatters.currencyPdf(gstAmount)}'
+                      : 'Rs. 0',
+                ),
+                calcRow(
+                  'Final Bill Amount:',
+                  Formatters.currencyPdf(totalInvoiceAmount),
+                  bold: true,
+                  bg: PdfColors.grey200,
+                ),
+                if (entry.paymentOption == PaymentOption.cash) ...[
+                  calcRow(
+                    'Cash Received / Paid:',
+                    Formatters.currencyPdf(paidAmount),
+                  ),
+                  calcRow(
+                    'Remaining Balance Due:',
+                    Formatters.currencyPdf(remainingDue),
+                    bold: true,
+                  ),
+                ] else if (entry.chequeDetails != null)
+                  calcRow(
+                    'Cheque Amount (${entry.chequeDetails!.status.label}):',
+                    Formatters.currencyPdf(entry.chequeDetails!.chequeAmount),
+                    bold: true,
+                  ),
+
+                // 8. TOTAL AMOUNT IN WORDS
+                pw.Container(
+                  padding: pad,
+                  decoration: pw.BoxDecoration(
+                    border: pw.Border(
+                      top: borderSide,
+                      bottom: borderSide,
+                    ),
+                  ),
+                  child: kvLine(
+                    'Total Amount in Words:',
+                    amountInWords,
+                    boldVal: true,
+                  ),
+                ),
+
+                // 9. FOOTER: BANK DETAILS, QR & SIGNATURE
                 _buildInvoiceFooterGrid(
                   isA5: isA5,
                   companyName: cName,
@@ -329,6 +661,29 @@ class ExportService {
     );
 
     return await pdf.save();
+  }
+
+  static pw.Widget _pdfCell(
+    String text,
+    double fontSize, {
+    bool bold = false,
+    pw.TextAlign align = pw.TextAlign.left,
+    required bool isA5,
+  }) {
+    return pw.Padding(
+      padding: pw.EdgeInsets.symmetric(
+        horizontal: isA5 ? 3 : 5,
+        vertical: isA5 ? 3 : 4.5,
+      ),
+      child: pw.Text(
+        text,
+        textAlign: align,
+        style: pw.TextStyle(
+          fontSize: fontSize,
+          fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+        ),
+      ),
+    );
   }
 
   /// Print or preview single tax invoice using native OS print dialog
@@ -417,561 +772,6 @@ class ExportService {
   }
 
   // --- SUB-WIDGETS FOR SINGLE-PAGE TAX INVOICE ---
-
-  static pw.Widget _buildInvoiceHeaderBanner(bool isA5) {
-    return pw.Container(
-      padding: pw.EdgeInsets.symmetric(
-        horizontal: isA5 ? 6 : 10,
-        vertical: isA5 ? 3 : 5,
-      ),
-      decoration: const pw.BoxDecoration(color: PdfColors.teal900),
-      child: pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        children: [
-          pw.Text(
-            'COMMERCIAL TAX INVOICE',
-            style: pw.TextStyle(
-              fontSize: isA5 ? 9.0 : 12.0,
-              fontWeight: pw.FontWeight.bold,
-              color: PdfColors.white,
-            ),
-          ),
-          pw.Container(
-            padding: pw.EdgeInsets.symmetric(
-              horizontal: isA5 ? 4 : 6,
-              vertical: isA5 ? 1 : 2,
-            ),
-            decoration: pw.BoxDecoration(
-              border: pw.Border.all(color: PdfColors.white, width: 0.5),
-              borderRadius: pw.BorderRadius.circular(2),
-            ),
-            child: pw.Text(
-              'ORIGINAL FOR RECIPIENT',
-              style: pw.TextStyle(
-                fontSize: isA5 ? 6.0 : 7.5,
-                fontWeight: pw.FontWeight.bold,
-                color: PdfColors.white,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  static pw.Widget _buildSupplierAndInvoiceMeta({
-    required bool isA5,
-    pw.MemoryImage? logoImage,
-    required String companyName,
-    required String companyTagline,
-    required String companyAddress,
-    required String companyGstin,
-    required String companyPhone,
-    required String companyEmail,
-    required String invoiceNumber,
-    required String challanNo,
-    required DateTime date,
-  }) {
-    final pad = isA5 ? 4.0 : 6.0;
-    final labelSize = isA5 ? 6.5 : 8.0;
-    final titleSize = isA5 ? 10.0 : 13.0;
-
-    return pw.Row(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        // Left: Seller Details
-        pw.Expanded(
-          flex: 3,
-          child: pw.Padding(
-            padding: pw.EdgeInsets.all(pad),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Row(
-                  crossAxisAlignment: pw.CrossAxisAlignment.center,
-                  children: [
-                    if (logoImage != null) ...[
-                      pw.Container(
-                        width: isA5 ? 26 : 36,
-                        height: isA5 ? 26 : 36,
-                        child: pw.Image(logoImage),
-                      ),
-                      pw.SizedBox(width: isA5 ? 5 : 8),
-                    ],
-                    pw.Expanded(
-                      child: pw.Column(
-                        crossAxisAlignment: pw.CrossAxisAlignment.start,
-                        children: [
-                          pw.Text(
-                            companyName,
-                            style: pw.TextStyle(
-                              fontSize: titleSize,
-                              fontWeight: pw.FontWeight.bold,
-                              color: PdfColors.teal900,
-                            ),
-                          ),
-                          pw.Text(
-                            companyTagline,
-                            style: pw.TextStyle(
-                              fontSize: labelSize,
-                              color: PdfColors.grey700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                pw.SizedBox(height: isA5 ? 2 : 4),
-                pw.Text(
-                  companyAddress,
-                  style: pw.TextStyle(
-                      fontSize: labelSize, color: PdfColors.grey800),
-                ),
-                pw.SizedBox(height: 1),
-                pw.Row(
-                  children: [
-                    pw.Text('GSTIN: ',
-                        style: pw.TextStyle(
-                            fontSize: labelSize,
-                            fontWeight: pw.FontWeight.bold)),
-                    pw.Text(companyGstin,
-                        style: pw.TextStyle(
-                            fontSize: labelSize,
-                            fontWeight: pw.FontWeight.bold,
-                            color: PdfColors.teal900)),
-                    pw.SizedBox(width: 8),
-                    pw.Text('State Code: 24 (Gujarat)',
-                        style: pw.TextStyle(fontSize: labelSize)),
-                  ],
-                ),
-                pw.Text(
-                  'Phone: $companyPhone | Email: $companyEmail',
-                  style: pw.TextStyle(
-                      fontSize: labelSize, color: PdfColors.grey700),
-                ),
-              ],
-            ),
-          ),
-        ),
-        // Vertical Divider
-        pw.Container(width: 1, color: PdfColors.grey700),
-        // Right: Invoice Metadata
-        pw.Expanded(
-          flex: 2,
-          child: pw.Padding(
-            padding: pw.EdgeInsets.all(pad),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                _buildMetaRow('Invoice No.:', invoiceNumber, isA5,
-                    isBoldVal: true),
-                _buildMetaRow('Invoice Date:', Formatters.date(date), isA5),
-                _buildMetaRow('Challan No.:', challanNo, isA5, isBoldVal: true),
-                _buildMetaRow('Challan Date:', Formatters.date(date), isA5),
-                _buildMetaRow('Place of Supply:', 'Gujarat (24)', isA5),
-                _buildMetaRow('Reverse Charge:', 'No', isA5),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  static pw.Widget _buildBuyerAndPaymentMeta({
-    required bool isA5,
-    required String buyerName,
-    required String buyerAddress,
-    required String buyerPhone,
-    required String buyerGstin,
-    required ChallanEntry entry,
-  }) {
-    final pad = isA5 ? 4.0 : 6.0;
-    final labelSize = isA5 ? 6.5 : 8.0;
-    final headerSize = isA5 ? 7.5 : 9.0;
-    final titleSize = isA5 ? 8.5 : 10.5;
-
-    return pw.Row(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        // Left: Buyer (Bill To)
-        pw.Expanded(
-          flex: 3,
-          child: pw.Padding(
-            padding: pw.EdgeInsets.all(pad),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Text(
-                  'BILLED TO / BUYER DETAILS:',
-                  style: pw.TextStyle(
-                    fontSize: headerSize,
-                    fontWeight: pw.FontWeight.bold,
-                    color: PdfColors.teal900,
-                  ),
-                ),
-                pw.SizedBox(height: isA5 ? 2 : 3),
-                pw.Text(
-                  buyerName,
-                  style: pw.TextStyle(
-                    fontSize: titleSize,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
-                ),
-                pw.Text(
-                  buyerAddress,
-                  style: pw.TextStyle(
-                      fontSize: labelSize, color: PdfColors.grey800),
-                ),
-                pw.Text(
-                  'Contact: $buyerPhone',
-                  style: pw.TextStyle(
-                      fontSize: labelSize, color: PdfColors.grey800),
-                ),
-                pw.Row(
-                  children: [
-                    pw.Text('Buyer GSTIN: ',
-                        style: pw.TextStyle(
-                            fontSize: labelSize,
-                            fontWeight: pw.FontWeight.bold)),
-                    pw.Text(buyerGstin,
-                        style: pw.TextStyle(
-                            fontSize: labelSize,
-                            fontWeight: pw.FontWeight.bold,
-                            color: PdfColors.teal900)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        // Vertical Divider
-        pw.Container(width: 1, color: PdfColors.grey700),
-        // Right: Dispatch / Payment
-        pw.Expanded(
-          flex: 2,
-          child: pw.Padding(
-            padding: pw.EdgeInsets.all(pad),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Text(
-                  'PAYMENT & DISPATCH PARTICULARS:',
-                  style: pw.TextStyle(
-                    fontSize: headerSize,
-                    fontWeight: pw.FontWeight.bold,
-                    color: PdfColors.teal900,
-                  ),
-                ),
-                pw.SizedBox(height: isA5 ? 2 : 3),
-                _buildMetaRow(
-                    'Payment Mode:', entry.paymentOption.label, isA5,
-                    isBoldVal: true),
-                _buildMetaRow('Payment Status:', entry.statusDisplay, isA5),
-                if (entry.paymentOption == PaymentOption.cheque &&
-                    entry.chequeDetails != null) ...[
-                  _buildMetaRow(
-                      'Cheque #:', entry.chequeDetails!.chequeNo, isA5),
-                  _buildMetaRow(
-                      'Bank:', entry.chequeDetails!.bankName, isA5),
-                ],
-                _buildMetaRow(
-                    'Remarks:',
-                    entry.notes.isNotEmpty
-                        ? entry.notes
-                        : 'Goods Delivered via Challan',
-                    isA5),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  static pw.Widget _buildInvoiceItemsTable({
-    required bool isA5,
-    required String challanNo,
-    required double taxableValue,
-    required bool hasGst,
-    required double effectiveGstRate,
-    required double cgstRate,
-    required double sgstRate,
-    required double cgstAmount,
-    required double sgstAmount,
-    required double gstAmount,
-    required double totalInvoiceAmount,
-  }) {
-    final headerPad = isA5
-        ? const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 3)
-        : const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 5);
-    final cellPad = isA5
-        ? const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 3)
-        : const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4);
-
-    final hSize = isA5 ? 6.5 : 8.0;
-    final dSize = isA5 ? 6.5 : 8.0;
-
-    return pw.Table(
-      border: pw.TableBorder.all(
-          color: PdfColors.grey700, width: isA5 ? 0.5 : 0.75),
-      columnWidths: isA5
-          ? const {
-              0: pw.FixedColumnWidth(16),
-              1: pw.FlexColumnWidth(3.0),
-              2: pw.FixedColumnWidth(32),
-              3: pw.FixedColumnWidth(26),
-              4: pw.FixedColumnWidth(48),
-              5: pw.FixedColumnWidth(48),
-              6: pw.FixedColumnWidth(48),
-              7: pw.FixedColumnWidth(52),
-            }
-          : const {
-              0: pw.FixedColumnWidth(22),
-              1: pw.FlexColumnWidth(3.5),
-              2: pw.FixedColumnWidth(42),
-              3: pw.FixedColumnWidth(34),
-              4: pw.FixedColumnWidth(68),
-              5: pw.FixedColumnWidth(68),
-              6: pw.FixedColumnWidth(68),
-              7: pw.FixedColumnWidth(74),
-            },
-      children: [
-        // HEADER ROW
-        pw.TableRow(
-          decoration: const pw.BoxDecoration(color: PdfColors.grey200),
-          children: [
-            pw.Padding(
-                padding: headerPad,
-                child: pw.Text('Sr.',
-                    style: pw.TextStyle(
-                        fontSize: hSize, fontWeight: pw.FontWeight.bold),
-                    textAlign: pw.TextAlign.center)),
-            pw.Padding(
-                padding: headerPad,
-                child: pw.Text('Description of Goods / Fabrics',
-                    style: pw.TextStyle(
-                        fontSize: hSize, fontWeight: pw.FontWeight.bold))),
-            pw.Padding(
-                padding: headerPad,
-                child: pw.Text('HSN/SAC',
-                    style: pw.TextStyle(
-                        fontSize: hSize, fontWeight: pw.FontWeight.bold),
-                    textAlign: pw.TextAlign.center)),
-            pw.Padding(
-                padding: headerPad,
-                child: pw.Text('Qty',
-                    style: pw.TextStyle(
-                        fontSize: hSize, fontWeight: pw.FontWeight.bold),
-                    textAlign: pw.TextAlign.center)),
-            pw.Padding(
-                padding: headerPad,
-                child: pw.Text('Taxable (Rs.)',
-                    style: pw.TextStyle(
-                        fontSize: hSize, fontWeight: pw.FontWeight.bold),
-                    textAlign: pw.TextAlign.right)),
-            pw.Padding(
-                padding: headerPad,
-                child: pw.Text('CGST',
-                    style: pw.TextStyle(
-                        fontSize: hSize, fontWeight: pw.FontWeight.bold),
-                    textAlign: pw.TextAlign.right)),
-            pw.Padding(
-                padding: headerPad,
-                child: pw.Text('SGST',
-                    style: pw.TextStyle(
-                        fontSize: hSize, fontWeight: pw.FontWeight.bold),
-                    textAlign: pw.TextAlign.right)),
-            pw.Padding(
-                padding: headerPad,
-                child: pw.Text('Total (Rs.)',
-                    style: pw.TextStyle(
-                        fontSize: hSize, fontWeight: pw.FontWeight.bold),
-                    textAlign: pw.TextAlign.right)),
-          ],
-        ),
-        // ITEM ROW
-        pw.TableRow(
-          children: [
-            pw.Padding(
-                padding: cellPad,
-                child: pw.Text('1',
-                    style: pw.TextStyle(fontSize: dSize),
-                    textAlign: pw.TextAlign.center)),
-            pw.Padding(
-              padding: cellPad,
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Text('COMMERCIAL TEXTILE FABRICS',
-                      style: pw.TextStyle(
-                          fontSize: dSize, fontWeight: pw.FontWeight.bold)),
-                  pw.Text('Dispatched as per Delivery Challan #$challanNo',
-                      style: pw.TextStyle(
-                          fontSize: isA5 ? 5.5 : 7.0,
-                          color: PdfColors.grey700)),
-                ],
-              ),
-            ),
-            pw.Padding(
-                padding: cellPad,
-                child: pw.Text('5407',
-                    style: pw.TextStyle(fontSize: dSize),
-                    textAlign: pw.TextAlign.center)),
-            pw.Padding(
-                padding: cellPad,
-                child: pw.Text('1 LOT',
-                    style: pw.TextStyle(fontSize: dSize),
-                    textAlign: pw.TextAlign.center)),
-            pw.Padding(
-                padding: cellPad,
-                child: pw.Text(Formatters.currencyPdf(taxableValue),
-                    style: pw.TextStyle(fontSize: dSize),
-                    textAlign: pw.TextAlign.right)),
-            pw.Padding(
-              padding: cellPad,
-              child: pw.Text(
-                hasGst
-                    ? '${cgstRate.toStringAsFixed(1)}%\n${Formatters.currencyPdf(cgstAmount)}'
-                    : '0.0%',
-                style: pw.TextStyle(fontSize: dSize),
-                textAlign: pw.TextAlign.right,
-              ),
-            ),
-            pw.Padding(
-              padding: cellPad,
-              child: pw.Text(
-                hasGst
-                    ? '${sgstRate.toStringAsFixed(1)}%\n${Formatters.currencyPdf(sgstAmount)}'
-                    : '0.0%',
-                style: pw.TextStyle(fontSize: dSize),
-                textAlign: pw.TextAlign.right,
-              ),
-            ),
-            pw.Padding(
-              padding: cellPad,
-              child: pw.Text(
-                Formatters.currencyPdf(totalInvoiceAmount),
-                style: pw.TextStyle(
-                    fontSize: dSize, fontWeight: pw.FontWeight.bold),
-                textAlign: pw.TextAlign.right,
-              ),
-            ),
-          ],
-        ),
-        // TOTAL SUMMARY ROW
-        pw.TableRow(
-          decoration: const pw.BoxDecoration(color: PdfColors.grey100),
-          children: [
-            pw.Padding(
-                padding: cellPad,
-                child: pw.Text('', style: pw.TextStyle(fontSize: dSize))),
-            pw.Padding(
-                padding: cellPad,
-                child: pw.Text('TOTAL AMOUNT',
-                    style: pw.TextStyle(
-                        fontSize: dSize, fontWeight: pw.FontWeight.bold))),
-            pw.Padding(
-                padding: cellPad,
-                child: pw.Text('', style: pw.TextStyle(fontSize: dSize))),
-            pw.Padding(
-                padding: cellPad,
-                child: pw.Text('', style: pw.TextStyle(fontSize: dSize))),
-            pw.Padding(
-                padding: cellPad,
-                child: pw.Text(Formatters.currencyPdf(taxableValue),
-                    style: pw.TextStyle(
-                        fontSize: dSize, fontWeight: pw.FontWeight.bold),
-                    textAlign: pw.TextAlign.right)),
-            pw.Padding(
-                padding: cellPad,
-                child: pw.Text(Formatters.currencyPdf(cgstAmount),
-                    style: pw.TextStyle(
-                        fontSize: dSize, fontWeight: pw.FontWeight.bold),
-                    textAlign: pw.TextAlign.right)),
-            pw.Padding(
-                padding: cellPad,
-                child: pw.Text(Formatters.currencyPdf(sgstAmount),
-                    style: pw.TextStyle(
-                        fontSize: dSize, fontWeight: pw.FontWeight.bold),
-                    textAlign: pw.TextAlign.right)),
-            pw.Padding(
-                padding: cellPad,
-                child: pw.Text(Formatters.currencyPdf(totalInvoiceAmount),
-                    style: pw.TextStyle(
-                        fontSize: dSize,
-                        fontWeight: pw.FontWeight.bold,
-                        color: PdfColors.teal900),
-                    textAlign: pw.TextAlign.right)),
-          ],
-        ),
-      ],
-    );
-  }
-
-  static pw.Widget _buildAmountInWordsAndSettlement({
-    required bool isA5,
-    required String amountInWords,
-    required double totalInvoiceAmount,
-    required double paidAmount,
-    required double remainingDue,
-    required ChallanEntry entry,
-  }) {
-    final pad = isA5 ? 3.0 : 5.0;
-    final fontSize = isA5 ? 6.5 : 8.0;
-
-    return pw.Padding(
-      padding: pw.EdgeInsets.all(pad),
-      child: pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          pw.Row(
-            children: [
-              pw.Text(
-                'Amount in Words: ',
-                style: pw.TextStyle(
-                    fontSize: fontSize, fontWeight: pw.FontWeight.bold),
-              ),
-              pw.Expanded(
-                child: pw.Text(
-                  amountInWords,
-                  style: pw.TextStyle(
-                      fontSize: fontSize, fontStyle: pw.FontStyle.italic),
-                ),
-              ),
-            ],
-          ),
-          pw.SizedBox(height: isA5 ? 2 : 4),
-          pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            children: [
-              pw.Text(
-                'Gross Invoice: ${Formatters.currencyPdf(totalInvoiceAmount)}',
-                style: pw.TextStyle(
-                    fontSize: fontSize, fontWeight: pw.FontWeight.bold),
-              ),
-              pw.Text(
-                'Amount Received: ${Formatters.currencyPdf(paidAmount)}',
-                style: pw.TextStyle(
-                    fontSize: fontSize,
-                    color: PdfColors.green800,
-                    fontWeight: pw.FontWeight.bold),
-              ),
-              pw.Text(
-                'Balance Due: ${Formatters.currencyPdf(remainingDue)}',
-                style: pw.TextStyle(
-                  fontSize: fontSize,
-                  fontWeight: pw.FontWeight.bold,
-                  color: remainingDue > 0 ? PdfColors.red800 : PdfColors.teal800,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 
   static pw.Widget _buildInvoiceFooterGrid({
     required bool isA5,
@@ -1093,35 +893,6 @@ class ExportService {
           ),
         ),
       ],
-    );
-  }
-
-  static pw.Widget _buildMetaRow(String label, String value, bool isA5,
-      {bool isBoldVal = false}) {
-    final fontSize = isA5 ? 6.5 : 8.0;
-    return pw.Padding(
-      padding: pw.EdgeInsets.symmetric(vertical: isA5 ? 0.75 : 1.25),
-      child: pw.Row(
-        children: [
-          pw.SizedBox(
-            width: isA5 ? 55 : 75,
-            child: pw.Text(
-              label,
-              style: pw.TextStyle(fontSize: fontSize, color: PdfColors.grey700),
-            ),
-          ),
-          pw.Expanded(
-            child: pw.Text(
-              value,
-              style: pw.TextStyle(
-                fontSize: fontSize,
-                fontWeight:
-                    isBoldVal ? pw.FontWeight.bold : pw.FontWeight.normal,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
