@@ -2462,12 +2462,18 @@ class ChallanProvider extends ChangeNotifier {
         await _storage.saveChallanDescriptions(_challanDescriptions);
       }
       if (analysis.challanSizes.isNotEmpty) {
-        for (final s in analysis.challanSizes) {
-          if (!_challanSizes.any((x) => x.toLowerCase() == s.toLowerCase())) {
-            _challanSizes.add(s);
+        const legacySizes = ['S', 'M', 'L', 'XL', 'XXL', '3XL', 'FREE SIZE', '3.5', '4.0'];
+        final isUntouchedLegacy = analysis.challanSizes.length == legacySizes.length &&
+            List.generate(legacySizes.length, (i) => analysis.challanSizes[i] == legacySizes[i])
+                .every((m) => m);
+        if (!isUntouchedLegacy) {
+          for (final s in analysis.challanSizes) {
+            if (!_challanSizes.any((x) => x.toLowerCase() == s.toLowerCase())) {
+              _challanSizes.add(s);
+            }
           }
+          await _storage.saveChallanSizes(_challanSizes);
         }
-        await _storage.saveChallanSizes(_challanSizes);
       }
       if (analysis.cashBookEntries.isNotEmpty) {
         for (final entry in analysis.cashBookEntries) {

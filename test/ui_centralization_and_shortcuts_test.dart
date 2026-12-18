@@ -7,7 +7,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:om_khatabook/constants/app_strings.dart';
 import 'package:om_khatabook/main.dart';
 import 'package:om_khatabook/models/audit_log_entry.dart';
+import 'package:om_khatabook/models/cash_book_entry.dart';
 import 'package:om_khatabook/models/challan_entry.dart';
+import 'package:om_khatabook/models/income_expense_entry.dart';
+import 'package:om_khatabook/models/ledger_category_item.dart';
 import 'package:om_khatabook/providers/auth_provider.dart';
 import 'package:om_khatabook/providers/challan_provider.dart';
 import 'package:om_khatabook/services/export_service.dart';
@@ -910,6 +913,112 @@ void main() {
       );
       expect(ChallanProvider.isSameChallanContent(restored, restored), isTrue);
       expect(ChallanProvider.isSameChallanContent(restored, modifiedCopy), isFalse);
+    });
+
+    test('Full Backup & Restore preserves all 10 data modules across Replace and Merge', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      final p1 = ChallanProvider(storage);
+      await p1.initialize();
+
+      // 1. Party, 2. Bank, 3. Description, 4. Size, 5. Category, 6. P&L, 7. Cashbook, 8. Multi-item Challan
+      final party = await p1.addParty(name: 'FULL BACKUP PARTY', phone: '9876543210');
+      await p1.addBankAccount(bankName: 'AXIS BANK', accountName: 'OM MAVTAR', accountNumber: '11223344');
+      await p1.addChallanDescription('KURTI');
+      await p1.addChallanSize('44');
+      await p1.addLedgerCategoryItem(
+        LedgerCategoryItem(
+          id: 'cat_pack',
+          name: 'PACKING',
+          type: EntryType.expense,
+          category: 'Packing',
+          createdAt: DateTime(2026, 12, 18),
+        ),
+      );
+      await p1.addIncomeExpenseEntry(
+        IncomeExpenseEntry(
+          id: 'ie_pack',
+          date: DateTime(2026, 12, 18),
+          type: EntryType.expense,
+          particular: 'Box Packing',
+          category: 'PACKING',
+          amount: 750,
+          notes: 'Box packing',
+          createdAt: DateTime(2026, 12, 18),
+        ),
+      );
+      await p1.addCashBookEntry(
+        CashBookEntry(
+          id: 'cb_1',
+          type: CashBookType.cashIn,
+          date: DateTime(2026, 12, 18),
+          description: 'OPENING',
+          amount: 12000,
+          notes: 'Cash in',
+          createdAt: DateTime(2026, 12, 18),
+        ),
+      );
+      await p1.setCashBookAlertLimit(45000);
+      await p1.addChallan(
+        date: DateTime(2026, 12, 18),
+        challanNo: '995',
+        partyId: party.id,
+        partyName: party.name,
+        designNo: 'D-995',
+        description: 'KURTI (44)',
+        qty: 20,
+        rate: 500,
+        challanAmount: 10000,
+        discountPercent: 10,
+        discountAmount: 1000,
+        gstBillNo: 'OM-995',
+        gstAmount: 450,
+        finalAmount: 9450,
+        items: const [
+          ChallanLineItem(designNo: 'D-995', description: 'KURTI (44)', qty: 10, rate: 500, amount: 5000),
+          ChallanLineItem(designNo: 'D-995', description: 'TOP (24 TO 36)', qty: 10, rate: 500, amount: 5000),
+        ],
+      );
+
+      final exported = await storage.exportBackupJson();
+
+      // Fresh instance -> Replace Restore
+      SharedPreferences.setMockInitialValues({});
+      final storage2 = StorageService();
+      await storage2.init();
+      final p2 = ChallanProvider(storage2);
+      await p2.initialize();
+
+      final res = await p2.importBackupWithStrategy(
+        jsonString: exported,
+        mode: BackupImportMode.replace,
+      );
+      expect(res.success, isTrue);
+      expect(p2.parties.any((p) => p.name == 'FULL BACKUP PARTY'), isTrue);
+      expect(p2.bankAccounts.any((b) => b.bankName == 'AXIS BANK'), isTrue);
+      expect(p2.challanDescriptions, contains('KURTI'));
+      expect(p2.challanSizes, contains('44'));
+      expect(p2.ledgerCategoryItems.any((c) => c.name == 'PACKING'), isTrue);
+      expect(p2.incomeExpenseEntries.any((e) => e.amount == 750 && e.category == 'PACKING'), isTrue);
+      expect(p2.cashBookEntries.any((e) => e.amount == 12000 && e.isCashIn), isTrue);
+      expect(p2.cashBookAlertLimit, 45000);
+
+      final c2 = p2.challans.firstWhere((c) => c.challanNo == '995');
+      expect(c2.items.length, 2);
+      expect(c2.challanAmount, 10000);
+      expect(c2.discountAmount, 1000);
+      expect(c2.gstAmount, 450);
+      expect(c2.finalAmount, 9450);
+
+      // Merge Restore on same data -> 0 duplicate challans added
+      final mergeRes = await p2.importBackupWithStrategy(
+        jsonString: exported,
+        mode: BackupImportMode.merge,
+      );
+      expect(mergeRes.success, isTrue);
+      expect(mergeRes.challansAdded, 0);
+      expect(p2.challans.where((c) => c.challanNo == '995').length, 1);
     });
   });
 }
