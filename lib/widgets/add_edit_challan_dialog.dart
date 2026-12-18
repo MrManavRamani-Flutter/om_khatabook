@@ -1919,25 +1919,57 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                   ordered(
                     13,
                     SizedBox(
-                      width: 125,
-                      child: TextFormField(
-                        controller: _gstBillNoController,
-                        textInputAction: TextInputAction.next,
-                        onFieldSubmitted: (_) =>
-                            FocusScope.of(context).nextFocus(),
-                        style: const TextStyle(fontSize: 12),
-                        inputFormatters: const [
-                          DynamicCaseTextInputFormatter(TextCasingStyle.uppercase),
-                        ],
-                        decoration: const InputDecoration(
-                          labelText: 'GST Bill No.',
-                          hintText: 'JK-01',
-                          isDense: true,
-                          labelStyle: lbl,
-                          floatingLabelStyle: flt,
-                          contentPadding: pad,
+                      width: 135,
+                      child: Autocomplete<String>(
+                        initialValue: TextEditingValue(
+                          text: _gstBillNoController.text,
                         ),
-                        onChanged: (_) => setState(() {}),
+                        optionsBuilder: (TextEditingValue textVal) {
+                          final q = textVal.text.trim().toUpperCase();
+                          if (q.isEmpty) return _gstPrefixes;
+                          return _gstPrefixes
+                              .where((p) => p.startsWith(q) || q.startsWith(p));
+                        },
+                        onSelected: _selectPrefix,
+                        fieldViewBuilder: (
+                          ctx,
+                          ctrl,
+                          node,
+                          onEditingComplete,
+                        ) {
+                          _gstBillTextController = ctrl;
+                          _gstAutocompleteFocusNode = node;
+                          _gstOnEditingComplete = onEditingComplete;
+                          return TextFormField(
+                            controller: ctrl,
+                            focusNode: node,
+                            textInputAction: TextInputAction.next,
+                            onFieldSubmitted: (_) {
+                              onEditingComplete();
+                              FocusScope.of(context).nextFocus();
+                            },
+                            style: const TextStyle(fontSize: 12),
+                            inputFormatters: const [
+                              DynamicCaseTextInputFormatter(
+                                TextCasingStyle.uppercase,
+                              ),
+                            ],
+                            decoration: const InputDecoration(
+                              labelText: 'GST Bill No.',
+                              hintText: 'JK-01',
+                              isDense: true,
+                              labelStyle: lbl,
+                              floatingLabelStyle: flt,
+                              contentPadding: pad,
+                            ),
+                            onChanged: (val) {
+                              if (_gstBillNoController.text != val) {
+                                _gstBillNoController.text = val;
+                                setState(() {});
+                              }
+                            },
+                          );
+                        },
                       ),
                     ),
                   ),
@@ -2266,6 +2298,13 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                         floatingLabelStyle: flt,
                         contentPadding: pad,
                       ),
+                      validator: (v) {
+                        if (_paymentOption != PaymentOption.cheque) return null;
+                        if (v == null || v.trim().isEmpty) return null;
+                        final n = double.tryParse(v.trim());
+                        if (n == null || n < 0) return 'Invalid';
+                        return null;
+                      },
                     ),
                   ),
                 ),

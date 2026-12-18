@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../models/challan_entry.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/formatters.dart';
@@ -503,6 +504,7 @@ class PaymentDueDateSection extends StatelessWidget {
           child: TextFormField(
             controller: customDaysController,
             keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             textInputAction: TextInputAction.next,
             onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
             style: TextStyle(
@@ -510,7 +512,7 @@ class PaymentDueDateSection extends StatelessWidget {
               fontWeight: FontWeight.bold,
             ),
             decoration: InputDecoration(
-              labelText: 'Due Days',
+              labelText: 'Due Days *',
               hintText: '60',
               isDense: true,
               labelStyle: compact ? const TextStyle(fontSize: 12) : null,
@@ -520,6 +522,13 @@ class PaymentDueDateSection extends StatelessWidget {
                   ? const EdgeInsets.symmetric(horizontal: 9, vertical: 10)
                   : null,
             ),
+            validator: (val) {
+              final trimmed = (val ?? '').trim();
+              if (trimmed.isEmpty) return 'Req';
+              final n = int.tryParse(trimmed);
+              if (n == null || n < 0) return 'Invalid';
+              return null;
+            },
             onChanged: (val) {
               final trimmed = val.trim();
               if (trimmed.isEmpty) {

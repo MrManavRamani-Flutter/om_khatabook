@@ -168,8 +168,11 @@ class _DescriptionMultiSizeDialogState
     extends State<DescriptionMultiSizeDialog> {
   late String _selectedDesc;
   final Set<String> _selectedSizes = {};
+  final List<String> _customSizes = [];
+  final TextEditingController _customSizeController = TextEditingController();
   late String _accumulatedText;
   String? _rangeAnchor;
+  bool _preferPlusList = false;
 
   @override
   void initState() {
@@ -177,12 +180,84 @@ class _DescriptionMultiSizeDialogState
     _selectedDesc =
         widget.descriptions.isNotEmpty ? widget.descriptions.first : '';
     _accumulatedText = widget.initialText.trim();
+    _tryPreselectSingleGroup(_accumulatedText);
+  }
+
+  @override
+  void dispose() {
+    _customSizeController.dispose();
+    super.dispose();
+  }
+
+  void _tryPreselectSingleGroup(String text) {
+    if (text.isEmpty || text.contains(',')) return;
+    final rangeMatch = RegExp(r'^(.+?)\s*\((.+?)\s+TO\s+(.+?)\)$', caseSensitive: false)
+        .firstMatch(text);
+    if (rangeMatch != null) {
+      final desc = rangeMatch.group(1)!.trim();
+      final from = rangeMatch.group(2)!.trim();
+      final to = rangeMatch.group(3)!.trim();
+      final i1 = widget.sizes.indexOf(from);
+      final i2 = widget.sizes.indexOf(to);
+      if (widget.descriptions.contains(desc) && i1 != -1 && i2 != -1) {
+        _selectedDesc = desc;
+        final low = i1 < i2 ? i1 : i2;
+        final high = i1 > i2 ? i1 : i2;
+        for (int i = low; i <= high; i++) {
+          _selectedSizes.add(widget.sizes[i]);
+        }
+        _accumulatedText = '';
+        return;
+      }
+    }
+    final plusMatch = RegExp(r'^(.+?)\s*\((.+?)\)$').firstMatch(text);
+    if (plusMatch != null) {
+      final desc = plusMatch.group(1)!.trim();
+      final parts = plusMatch.group(2)!.split(RegExp(r'\s*[+,]\s*')).where((s) => s.isNotEmpty).toList();
+      if (widget.descriptions.contains(desc) && parts.isNotEmpty) {
+        _selectedDesc = desc;
+        for (final p in parts) {
+          if (!widget.sizes.contains(p) && !_customSizes.contains(p)) {
+            _customSizes.add(p);
+          }
+          _selectedSizes.add(p);
+        }
+        _accumulatedText = '';
+        return;
+      }
+    }
+    final singleMatch = RegExp(r'^(.+?)\s*-\s*(.+?)$').firstMatch(text);
+    if (singleMatch != null) {
+      final desc = singleMatch.group(1)!.trim();
+      final sz = singleMatch.group(2)!.trim();
+      if (widget.descriptions.contains(desc) && sz.isNotEmpty) {
+        _selectedDesc = desc;
+        if (!widget.sizes.contains(sz) && !_customSizes.contains(sz)) {
+          _customSizes.add(sz);
+        }
+        _selectedSizes.add(sz);
+        _accumulatedText = '';
+      }
+    }
+  }
+
+  void _addCustomSize() {
+    final val = _customSizeController.text.trim().toUpperCase();
+    if (val.isEmpty) return;
+    setState(() {
+      if (!widget.sizes.contains(val) && !_customSizes.contains(val)) {
+        _customSizes.add(val);
+      }
+      _selectedSizes.add(val);
+      _customSizeController.clear();
+    });
   }
 
   String get _currentGroupPreview => formatDescriptionWithSizes(
         _selectedDesc,
         _selectedSizes.toList(),
-        widget.sizes,
+        [...widget.sizes, ..._customSizes],
+        preferPlusList: _preferPlusList,
       );
 
   void _toggleSize(String size) {
@@ -347,7 +422,7 @@ class _DescriptionMultiSizeDialogState
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
-                    children: widget.sizes.map((s) {
+                    children: [...widget.sizes, ..._customSizes].map((s) {
                       final isSel = _selectedSizes.contains(s);
                       return FilterChip(
                         label: Text(
@@ -366,6 +441,48 @@ class _DescriptionMultiSizeDialogState
                         onSelected: (_) => _toggleSize(s),
                       );
                     }).toList(),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 140,
+                        child: TextField(
+                          controller: _customSizeController,
+                          style: const TextStyle(fontSize: 12),
+                          decoration: const InputDecoration(
+                            hintText: 'Custom size (e.g. 23)',
+                            hintStyle: TextStyle(fontSize: 11.5),
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 8,
+                            ),
+                          ),
+                          onSubmitted: (_) => _addCustomSize(),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      OutlinedButton.icon(
+                        onPressed: _addCustomSize,
+                        icon: const Icon(Icons.add, size: 14),
+                        label: const Text('Add Size', style: TextStyle(fontSize: 11.5)),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          minimumSize: const Size(0, 32),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                      ),
+                      const Spacer(),
+                      FilterChip(
+                        label: Text(
+                          _preferPlusList ? 'Format: Always (+)' : 'Format: Auto (TO / +)',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                        ),
+                        selected: _preferPlusList,
+                        onSelected: (v) => setState(() => _preferPlusList = v),
+                      ),
+                    ],
                   ),
                   if (widget.sizes.length >= 2) ...[
                     const SizedBox(height: 10),

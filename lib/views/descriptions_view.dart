@@ -127,7 +127,30 @@ class _DescriptionsViewState extends State<DescriptionsView> {
                 AppSecondaryButton(
                   icon: Icons.restart_alt,
                   label: 'Reset Defaults',
-                  onPressed: () => provider.resetDefaultDescriptionsAndSizes(),
+                  onPressed: () async {
+                    final confirm = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Reset Descriptions & Sizes?'),
+                        content: const Text(
+                          'This will restore the default Descriptions and Farma Sizes (18–42). Previously saved challans will not be affected.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(false),
+                            child: const Text(AppStrings.cancel),
+                          ),
+                          AppPrimaryButton(
+                            label: 'Reset',
+                            onPressed: () => Navigator.of(ctx).pop(true),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirm == true) {
+                      await provider.resetDefaultDescriptionsAndSizes();
+                    }
+                  },
                 ),
               ],
             ),

@@ -336,8 +336,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('DELIVERY CHALLAN / COMMERCIAL BILL'), findsOneWidget);
-      expect(find.text('AMOUNT CHARGEABLE (IN WORDS)'), findsOneWidget);
+      expect(find.text('FINAL BILL AMOUNT'), findsOneWidget);
+      expect(find.text('BILL PARTICULARS'), findsOneWidget);
       expect(find.text('TOP / KALLI'), findsOneWidget);
       expect(find.text('120'), findsAtLeastNWidgets(1));
       expect(find.text('M/s BT BEADS'), findsOneWidget);
@@ -392,7 +392,7 @@ void main() {
       }
 
       // Verify Payment Due Days defaults to 60 and auto-calculates Due Date
-      expect(find.widgetWithText(TextFormField, 'Due Days'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'Due Days *'), findsOneWidget);
       expect(find.textContaining('(60d)'), findsOneWidget);
 
       // Focus Date field and press Enter -> moves to Challan No. -> Enter -> moves to Party
