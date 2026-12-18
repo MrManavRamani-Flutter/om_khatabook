@@ -12,6 +12,7 @@ import 'add_edit_party_dialog.dart';
 import 'challan_form/challan_gst_section.dart';
 import 'challan_form/challan_party_autocomplete.dart';
 import 'challan_form/challan_payment_section.dart';
+import 'challan_form/description_multi_size_dialog.dart';
 import 'common/app_ui.dart';
 import 'password_confirmation_dialog.dart';
 
@@ -1245,7 +1246,39 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
             prefixIcon: useExcelRow
                 ? null
                 : const Icon(Icons.straighten_outlined, size: 17),
-            hintText: casingStyle.apply('TOP - 32'),
+            suffixIconConstraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+            suffixIcon: ExcludeFocus(
+              child: IconButton(
+                icon: Icon(
+                  Icons.checklist_rtl,
+                  size: useExcelRow ? 15 : 17,
+                  color: AppColors.primary,
+                ),
+                tooltip: 'Select Description & Multi Sizes (e.g. TOP (24 TO 36))',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                onPressed: () async {
+                  final p = context.read<ChallanProvider>();
+                  final picked = await DescriptionMultiSizeDialog.show(
+                    context,
+                    descriptions: p.challanDescriptions,
+                    sizes: p.challanSizes,
+                    initialText: _descriptionController.text,
+                  );
+                  if (picked != null && mounted) {
+                    final formatted = casingStyle.apply(picked);
+                    _descriptionController.text = formatted;
+                    controller.value = TextEditingValue(
+                      text: formatted,
+                      selection: TextSelection.collapsed(
+                        offset: formatted.length,
+                      ),
+                    );
+                  }
+                },
+              ),
+            ),
+            hintText: casingStyle.apply('TOP (24 TO 36)'),
           ),
         );
       },

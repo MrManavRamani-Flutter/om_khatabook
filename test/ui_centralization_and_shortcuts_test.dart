@@ -16,6 +16,7 @@ import 'package:om_khatabook/utils/app_shortcuts.dart';
 import 'package:om_khatabook/views/audit_log_view.dart';
 import 'package:om_khatabook/views/descriptions_view.dart';
 import 'package:om_khatabook/widgets/add_edit_challan_dialog.dart';
+import 'package:om_khatabook/widgets/challan_form/description_multi_size_dialog.dart';
 import 'package:om_khatabook/widgets/common/app_ui.dart';
 import 'package:om_khatabook/widgets/view_challan_dialog.dart';
 
@@ -435,6 +436,51 @@ void main() {
       expect(find.text('GOWN'), findsOneWidget);
       expect(find.text('44'), findsOneWidget);
       expect(find.text('GOWN - 44'), findsOneWidget);
+    });
+
+    test('formatDescriptionWithSizes formats contiguous ranges & editing presets never mutates previous challans', () async {
+      final masterSizes = StorageService.defaultChallanSizes;
+      expect(
+        formatDescriptionWithSizes('TOP', ['24', '26', '28', '30', '32', '34', '36'], masterSizes),
+        'TOP (24 TO 36)',
+      );
+      expect(
+        formatDescriptionWithSizes('KALLI', ['20', '22', '24', '26', '28', '30', '32', '34', '36', '38', '40'], masterSizes),
+        'KALLI (20 TO 40)',
+      );
+      expect(
+        formatDescriptionWithSizes('TOP', ['20', '24', '32'], masterSizes),
+        'TOP (20, 24, 32)',
+      );
+      expect(
+        formatDescriptionWithSizes('TOP', ['32'], masterSizes),
+        'TOP - 32',
+      );
+
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+
+      final saved = await provider.addChallan(
+        date: DateTime(2026, 12, 18),
+        challanNo: '501',
+        partyId: provider.parties.first.id,
+        partyName: provider.parties.first.name,
+        description: 'TOP (24 TO 36), KALLI (20 TO 40)',
+        challanAmount: 10000,
+        finalAmount: 10000,
+      );
+
+      // Modify & delete master Descriptions and Sizes
+      await provider.updateChallanDescription(0, 'KURTI');
+      await provider.deleteChallanSize(0);
+      await provider.resetDefaultDescriptionsAndSizes();
+
+      // Previous saved Challan must remain completely unchanged
+      final existing = provider.challans.firstWhere((c) => c.id == saved.id);
+      expect(existing.description, 'TOP (24 TO 36), KALLI (20 TO 40)');
     });
   });
 }
