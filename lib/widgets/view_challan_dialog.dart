@@ -579,9 +579,10 @@ class ViewChallanDialog extends StatelessWidget {
     required Color ink,
     required Color mutedInk,
   }) {
-    final hasDesign = entry.designNo.trim().isNotEmpty;
-    final hasDesc = entry.description.trim().isNotEmpty;
-    final hasQtyRate = entry.qty > 0 || entry.rate > 0;
+    final designDisplay =
+        entry.designNo.trim().isNotEmpty ? entry.designNo : '-';
+    final descDisplay =
+        entry.description.trim().isNotEmpty ? entry.description : '-';
     final qtyDisplay = entry.qty > 0
         ? (entry.qty % 1 == 0
             ? entry.qty.toStringAsFixed(0)
@@ -590,65 +591,23 @@ class ViewChallanDialog extends StatelessWidget {
     final rateDisplay =
         entry.rate > 0 ? Formatters.currency(entry.rate) : '-';
 
-    // Build dynamic columns cleanly
-    final columns = <int, TableColumnWidth>{};
-    final headers = <Widget>[];
-    final rowCells = <Widget>[];
+    final discPct = entry.discountPercent > 0
+        ? entry.discountPercent
+        : (entry.discountAmount > 0 && entry.challanAmount > 0
+            ? (entry.discountAmount / entry.challanAmount) * 100.0
+            : 0.0);
+    final discPctStr = discPct > 0
+        ? '${discPct.toStringAsFixed(discPct % 1 == 0 ? 0 : 1)}%'
+        : '0%';
 
-    int colIdx = 0;
-    void addCol(TableColumnWidth width, Widget header, Widget cell) {
-      columns[colIdx++] = width;
-      headers.add(header);
-      rowCells.add(cell);
-    }
-
-    addCol(
-      const FixedColumnWidth(110),
-      _cellHeader('Reference / Ch. #', color: AppColors.primary),
-      _cellBody('#${entry.challanNo}', bold: true, color: ink),
-    );
-    if (hasDesign) {
-      addCol(
-        const FixedColumnWidth(120),
-        _cellHeader('Design No.', color: AppColors.primary),
-        _cellBody(entry.designNo, bold: true, color: AppColors.infoBlue),
-      );
-    }
-    if (hasDesc) {
-      addCol(
-        const FlexColumnWidth(3),
-        _cellHeader('Description of Goods', color: AppColors.primary),
-        _cellBody(entry.description, bold: true, color: ink),
-      );
-    } else if (!hasDesign) {
-      addCol(
-        const FlexColumnWidth(3),
-        _cellHeader('Particulars', color: AppColors.primary),
-        _cellBody('Challan Goods Supply', color: mutedInk),
-      );
-    }
-    if (hasQtyRate) {
-      addCol(
-        const FixedColumnWidth(80),
-        _cellHeader('Quantity', align: TextAlign.right, color: AppColors.primary),
-        _cellBody(qtyDisplay, align: TextAlign.right, bold: true, color: ink),
-      );
-      addCol(
-        const FixedColumnWidth(110),
-        _cellHeader('Unit Price', align: TextAlign.right, color: AppColors.primary),
-        _cellBody(rateDisplay, align: TextAlign.right, color: ink),
-      );
-    }
-    addCol(
-      const FixedColumnWidth(145),
-      _cellHeader('Amount (₹)', align: TextAlign.right, color: AppColors.primary),
-      _cellBody(
-        Formatters.currency(entry.challanAmount),
-        align: TextAlign.right,
-        bold: true,
-        color: ink,
-      ),
-    );
+    final afterDisc = (entry.challanAmount - entry.discountAmount)
+        .clamp(0.0, double.infinity);
+    final gstPct = (entry.gstAmount > 0 && afterDisc > 0)
+        ? (entry.gstAmount / afterDisc) * 100.0
+        : 0.0;
+    final gstPctStr = gstPct > 0
+        ? '${gstPct.toStringAsFixed(gstPct % 1 == 0 ? 0 : 1)}%'
+        : '0%';
 
     return Container(
       decoration: BoxDecoration(
@@ -657,51 +616,142 @@ class ViewChallanDialog extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Table(
-            border: TableBorder(
-              horizontalInside: BorderSide(color: softBorder),
-              verticalInside: BorderSide(color: softBorder),
-            ),
-            columnWidths: columns,
-            children: [
-              TableRow(
-                decoration: BoxDecoration(color: headerBg),
-                children: headers,
-              ),
-              TableRow(children: rowCells),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final tableW =
+                  constraints.maxWidth >= 920 ? constraints.maxWidth : 920.0;
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SizedBox(
+                  width: tableW,
+                  child: Table(
+                    border: TableBorder(
+                      horizontalInside: BorderSide(color: softBorder),
+                      verticalInside: BorderSide(color: softBorder),
+                    ),
+                    columnWidths: const {
+                      0: FixedColumnWidth(88), // Ch. #
+                      1: FixedColumnWidth(96), // Design No.
+                      2: FlexColumnWidth(3), // Description / Size
+                      3: FixedColumnWidth(68), // Qty
+                      4: FixedColumnWidth(96), // Rate
+                      5: FixedColumnWidth(112), // Challan Amt
+                      6: FixedColumnWidth(104), // Discount
+                      7: FixedColumnWidth(104), // GST
+                      8: FixedColumnWidth(135), // Final Amt
+                    },
+                    children: [
+                      TableRow(
+                        decoration: BoxDecoration(color: headerBg),
+                        children: [
+                          _cellHeader('Ch. #', color: AppColors.primary),
+                          _cellHeader('Design No.', color: AppColors.primary),
+                          _cellHeader('Description / Size', color: AppColors.primary),
+                          _cellHeader('Qty', align: TextAlign.right, color: AppColors.primary),
+                          _cellHeader('Rate (₹)', align: TextAlign.right, color: AppColors.primary),
+                          _cellHeader('Challan Amt', align: TextAlign.right, color: AppColors.primary),
+                          _cellHeader('Discount', align: TextAlign.right, color: AppColors.primary),
+                          _cellHeader('GST', align: TextAlign.right, color: AppColors.primary),
+                          _cellHeader('Final Amt (₹)', align: TextAlign.right, color: AppColors.primary),
+                        ],
+                      ),
+                      TableRow(
+                        children: [
+                          _cellBody('#${entry.challanNo}', bold: true, color: ink),
+                          _cellBody(
+                            designDisplay,
+                            bold: entry.designNo.trim().isNotEmpty,
+                            color: entry.designNo.trim().isNotEmpty
+                                ? AppColors.infoBlue
+                                : mutedInk,
+                          ),
+                          _cellBody(
+                            descDisplay,
+                            bold: entry.description.trim().isNotEmpty,
+                            color: entry.description.trim().isNotEmpty
+                                ? ink
+                                : mutedInk,
+                          ),
+                          _cellBody(qtyDisplay, align: TextAlign.right, bold: entry.qty > 0, color: entry.qty > 0 ? ink : mutedInk),
+                          _cellBody(rateDisplay, align: TextAlign.right, color: entry.rate > 0 ? ink : mutedInk),
+                          _cellBody(
+                            Formatters.currency(entry.challanAmount),
+                            align: TextAlign.right,
+                            bold: true,
+                            color: ink,
+                          ),
+                          _cellBody(
+                            entry.discountAmount > 0
+                                ? '-${Formatters.currency(entry.discountAmount)}'
+                                : '₹ 0',
+                            align: TextAlign.right,
+                            color: entry.discountAmount > 0
+                                ? AppColors.amberAccent
+                                : mutedInk,
+                          ),
+                          _cellBody(
+                            entry.gstAmount > 0
+                                ? '+${Formatters.currency(entry.gstAmount)}'
+                                : '₹ 0',
+                            align: TextAlign.right,
+                            color: entry.gstAmount > 0
+                                ? AppColors.primary
+                                : mutedInk,
+                          ),
+                          _cellBody(
+                            Formatters.currency(entry.finalAmount),
+                            align: TextAlign.right,
+                            bold: true,
+                            color: AppColors.primary,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
 
-          // INTEGRATED SUMMARY ROWS (LIKE SPECIMEN)
+          // COMPLETE CALCULATION BREAKDOWN ROWS (ALL FIELDS ALWAYS SHOWN)
           _summaryRow(
-            'Total Value of Supply (Challan Amt):',
+            'Challan Amount (Gross):',
             Formatters.currency(entry.challanAmount),
             borderCol: softBorder,
             ink: ink,
             mutedInk: mutedInk,
           ),
-          if (entry.discountAmount > 0)
-            _summaryRow(
-              entry.discountPercent > 0
-                  ? 'Less: Discount (${entry.discountPercent.toStringAsFixed(entry.discountPercent % 1 == 0 ? 0 : 1)}%):'
-                  : 'Less: Discount:',
-              '-${Formatters.currency(entry.discountAmount)}',
-              borderCol: softBorder,
-              ink: ink,
-              mutedInk: mutedInk,
-              valueColor: AppColors.amberAccent,
-            ),
-          if (entry.gstAmount > 0)
-            _summaryRow(
-              entry.gstBillNo.isNotEmpty
-                  ? 'Add: GST (${entry.gstBillNo}):'
-                  : 'Add: GST Amount:',
-              '+${Formatters.currency(entry.gstAmount)}',
-              borderCol: softBorder,
-              ink: ink,
-              mutedInk: mutedInk,
-              valueColor: AppColors.primary,
-            ),
+          _summaryRow(
+            'Less: Discount ($discPctStr):',
+            entry.discountAmount > 0
+                ? '-${Formatters.currency(entry.discountAmount)}'
+                : '₹ 0',
+            borderCol: softBorder,
+            ink: ink,
+            mutedInk: mutedInk,
+            valueColor: entry.discountAmount > 0
+                ? AppColors.amberAccent
+                : mutedInk,
+          ),
+          _summaryRow(
+            'After Discount (Taxable Value):',
+            Formatters.currency(afterDisc),
+            borderCol: softBorder,
+            ink: ink,
+            mutedInk: mutedInk,
+          ),
+          _summaryRow(
+            entry.gstBillNo.trim().isNotEmpty
+                ? 'Add: GST ($gstPctStr • ${entry.gstBillNo}):'
+                : 'Add: GST ($gstPctStr):',
+            entry.gstAmount > 0
+                ? '+${Formatters.currency(entry.gstAmount)}'
+                : '₹ 0',
+            borderCol: softBorder,
+            ink: ink,
+            mutedInk: mutedInk,
+            valueColor: entry.gstAmount > 0 ? AppColors.primary : mutedInk,
+          ),
           _summaryRow(
             'Final Bill Amount:',
             Formatters.currency(entry.finalAmount),
@@ -736,7 +786,16 @@ class ViewChallanDialog extends StatelessWidget {
                   ? AppColors.warningText
                   : AppColors.successText,
             ),
-          ],
+          ] else if (entry.chequeDetails != null)
+            _summaryRow(
+              'Cheque Amount (${entry.chequeDetails!.status.label}):',
+              Formatters.currency(entry.chequeDetails!.chequeAmount),
+              borderCol: softBorder,
+              ink: ink,
+              mutedInk: mutedInk,
+              bold: true,
+              isLast: true,
+            ),
         ],
       ),
     );
