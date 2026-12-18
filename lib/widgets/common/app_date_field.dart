@@ -172,29 +172,31 @@ class _AppDateInputFieldState extends State<AppDateInputField> {
         hintText: 'DD/MM/YYYY',
         isDense: widget.isDense,
         prefixIcon: const Icon(Icons.calendar_today, size: 17),
-        suffixIcon: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (widget.allowClear && _controller.text.isNotEmpty)
+        suffixIcon: ExcludeFocus(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.allowClear && _controller.text.isNotEmpty)
+                IconButton(
+                  icon: const Icon(Icons.clear, size: 16),
+                  tooltip: 'Clear Date',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                  onPressed: () {
+                    _internalUpdate = true;
+                    _controller.clear();
+                    widget.onDateChanged(null);
+                  },
+                ),
               IconButton(
-                icon: const Icon(Icons.clear, size: 16),
-                tooltip: 'Clear Date',
+                icon: const Icon(Icons.date_range, size: 18),
+                tooltip: 'Pick from Calendar',
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                onPressed: () {
-                  _internalUpdate = true;
-                  _controller.clear();
-                  widget.onDateChanged(null);
-                },
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                onPressed: _openCalendar,
               ),
-            IconButton(
-              icon: const Icon(Icons.date_range, size: 18),
-              tooltip: 'Pick from Calendar',
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-              onPressed: _openCalendar,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
       onChanged: (val) {

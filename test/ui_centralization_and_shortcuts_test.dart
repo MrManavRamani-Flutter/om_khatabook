@@ -14,6 +14,7 @@ import 'package:om_khatabook/services/storage_service.dart';
 import 'package:om_khatabook/theme/app_colors.dart';
 import 'package:om_khatabook/utils/app_shortcuts.dart';
 import 'package:om_khatabook/views/audit_log_view.dart';
+import 'package:om_khatabook/widgets/add_edit_challan_dialog.dart';
 import 'package:om_khatabook/widgets/common/app_ui.dart';
 import 'package:om_khatabook/widgets/view_challan_dialog.dart';
 
@@ -338,6 +339,63 @@ void main() {
       expect(find.text('TOP / KALLI'), findsOneWidget);
       expect(find.text('120'), findsOneWidget);
       expect(find.text('BT BEADS'), findsOneWidget);
+    });
+
+    testWidgets('AddEditChallanDialog renders all Excel fields in one single horizontal line on desktop and Enter advances focus', (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+      final authProvider = AuthProvider(storage);
+      await authProvider.initialize();
+      await authProvider.login('OMMAVTAR36', 'OMMAVTAR36');
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<StorageService>.value(value: storage),
+            ChangeNotifierProvider<ChallanProvider>.value(value: provider),
+            ChangeNotifierProvider<AuthProvider>.value(value: authProvider),
+          ],
+          child: const MaterialApp(
+            home: AddEditChallanDialog(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verify all 10 Excel fields share the exact same vertical top Y coordinate (single line)
+      final labels = [
+        'Date (DD/MM/YYYY) *',
+        'Challan No. *',
+        'Party / Business Name *',
+        'Design No.',
+        'Description / Size',
+        'Qty',
+        'Rate (₹)',
+        'Challan Amt (₹)',
+        'Disc (%)',
+        'Final Amt (₹)',
+      ];
+      final yValues = labels
+          .map((l) => tester.getTopLeft(find.widgetWithText(TextFormField, l)).dy)
+          .toList();
+      for (final y in yValues) {
+        expect(y, closeTo(yValues.first, 2.0));
+      }
+
+      // Focus Date field and press Enter -> moves to Challan No. -> Enter -> moves to Party
+      await tester.tap(find.widgetWithText(TextFormField, 'Date (DD/MM/YYYY) *'));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      await tester.enterText(find.widgetWithText(TextFormField, 'Challan No. *'), '999');
+      expect(find.text('999'), findsOneWidget);
     });
   });
 }

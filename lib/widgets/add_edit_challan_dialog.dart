@@ -960,7 +960,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
           ),
           body: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1380),
+              constraints: const BoxConstraints(maxWidth: 1680),
               child: Padding(
                 padding: EdgeInsets.all(isMobile ? 12 : 20),
                 child: Form(
@@ -1379,11 +1379,16 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     );
 
     if (useExcelRow) {
+      Widget ordered(double order, Widget child) => FocusTraversalOrder(
+            order: NumericFocusOrder(order),
+            child: child,
+          );
+
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'EXCEL ROW ENTRY (Date • Ch.No • Party • Design • Description/Size • Qty • Rate • Disc • Amount • GST • Due Date • Payment)',
+            'EXCEL SINGLE-LINE ENTRY (Press Enter or Tab to move to next field • ⌘/Ctrl+S Save • ⌘/Ctrl+Shift+S Save & Next)',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.bold,
@@ -1392,39 +1397,52 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
             ),
           ),
           const SizedBox(height: 10),
-          // EXCEL ROW 1: DATE | CH. NO | PARTY | DESIGN NO | DESCRIPTION / SIZE
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(flex: 3, child: dateField),
-              const SizedBox(width: 10),
-              Expanded(flex: 2, child: challanNoField),
-              const SizedBox(width: 10),
-              Expanded(flex: 5, child: partyAutocomplete),
-              const SizedBox(width: 10),
-              Expanded(flex: 2, child: designNoField),
-              const SizedBox(width: 10),
-              Expanded(flex: 3, child: descriptionField),
-            ],
-          ),
-          const SizedBox(height: 12),
-          // EXCEL ROW 2: QTY | RATE | CHALLAN AMT | DISC % | FINAL AMT
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(flex: 2, child: qtyField),
-              const SizedBox(width: 10),
-              Expanded(flex: 2, child: rateField),
-              const SizedBox(width: 10),
-              Expanded(flex: 3, child: challanAmtField),
-              const SizedBox(width: 10),
-              Expanded(flex: 2, child: discountField),
-              const SizedBox(width: 10),
-              Expanded(flex: 3, child: finalAmtField),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const minRowWidth = 1280.0;
+              final rowWidth = constraints.maxWidth >= minRowWidth
+                  ? constraints.maxWidth
+                  : minRowWidth;
+
+              final singleLineRow = SizedBox(
+                width: rowWidth,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 14, child: ordered(1, dateField)),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 9, child: ordered(2, challanNoField)),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 22, child: ordered(3, partyAutocomplete)),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 10, child: ordered(4, designNoField)),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 14, child: ordered(5, descriptionField)),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 8, child: ordered(6, qtyField)),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 9, child: ordered(7, rateField)),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 12, child: ordered(8, challanAmtField)),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 9, child: ordered(9, discountField)),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 12, child: ordered(10, finalAmtField)),
+                  ],
+                ),
+              );
+
+              if (constraints.maxWidth < minRowWidth) {
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: singleLineRow,
+                );
+              }
+              return singleLineRow;
+            },
           ),
           const SizedBox(height: 14),
-          // ROW 3: GST 5% + NOTES (LEFT) | PAYMENT OPTION & DUE DATE (RIGHT)
+          // ROW 2: GST 5% + NOTES (LEFT) | PAYMENT OPTION & DUE DATE (RIGHT)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1433,14 +1451,14 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    gstSection,
+                    ordered(11, gstSection),
                     const SizedBox(height: 14),
-                    notesField,
+                    ordered(12, notesField),
                   ],
                 ),
               ),
               const SizedBox(width: 18),
-              Expanded(flex: 5, child: paymentSection),
+              Expanded(flex: 5, child: ordered(13, paymentSection)),
             ],
           ),
         ],

@@ -198,62 +198,76 @@ class ChallanPartyAutocompleteField extends StatelessWidget {
                     color: isLocked ? AppColors.successText : null,
                   ),
                   suffixIcon: isLocked
-                      ? Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              margin: const EdgeInsets.only(right: 4),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.successText
-                                    .withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: AppColors.successText
-                                      .withValues(alpha: 0.4),
+                      ? ExcludeFocus(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                margin: const EdgeInsets.only(right: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
                                 ),
-                              ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.check_circle,
-                                    size: 13,
-                                    color: AppColors.successText,
+                                decoration: BoxDecoration(
+                                  color: AppColors.successText
+                                      .withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: AppColors.successText
+                                        .withValues(alpha: 0.4),
                                   ),
-                                  SizedBox(width: 4),
-                                  Text(
-                                    'Locked',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.check_circle,
+                                      size: 12,
                                       color: AppColors.successText,
                                     ),
-                                  ),
-                                ],
+                                    SizedBox(width: 3),
+                                    Text(
+                                      'Locked',
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.successText,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.close, size: 18),
-                              tooltip: 'Change / Unselect Party',
-                              onPressed: () {
-                                controller.clear();
-                                onUnlock();
-                              },
-                            ),
-                          ],
+                              IconButton(
+                                icon: const Icon(Icons.close, size: 17),
+                                tooltip: 'Change / Unselect Party',
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 28,
+                                  minHeight: 28,
+                                ),
+                                onPressed: () {
+                                  controller.clear();
+                                  onUnlock();
+                                },
+                              ),
+                            ],
+                          ),
                         )
                       : (controller.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear, size: 18),
-                              tooltip: 'Clear Query',
-                              onPressed: () {
-                                controller.clear();
-                                onClearQuery();
-                              },
+                          ? ExcludeFocus(
+                              child: IconButton(
+                                icon: const Icon(Icons.clear, size: 17),
+                                tooltip: 'Clear Query',
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 28,
+                                  minHeight: 28,
+                                ),
+                                onPressed: () {
+                                  controller.clear();
+                                  onClearQuery();
+                                },
+                              ),
                             )
                           : null),
                   hintText: casingStyle.apply('Type to search or select party...'),
@@ -279,11 +293,15 @@ class ChallanPartyAutocompleteField extends StatelessWidget {
             },
           ),
         ),
-        const SizedBox(width: 10),
-        IconButton.filledTonal(
-          tooltip: 'Pre-add New Party',
-          icon: const Icon(Icons.person_add, size: 20),
-          onPressed: onQuickAddParty,
+        const SizedBox(width: 6),
+        ExcludeFocus(
+          child: IconButton.filledTonal(
+            tooltip: 'Pre-add New Party',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 40),
+            icon: const Icon(Icons.person_add, size: 18),
+            onPressed: onQuickAddParty,
+          ),
         ),
       ],
     );
