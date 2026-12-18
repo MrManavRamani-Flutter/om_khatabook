@@ -316,32 +316,12 @@ class _ProfitLossEntryDialogState extends State<ProfitLossEntryDialog> {
         ),
       );
 
-  Widget _buildDateField(Color accentColor) => InkWell(
-        onTap: () async {
-          final picked = await showDatePicker(
-            context: context,
-            initialDate: _selectedDate,
-            firstDate: DateTime(2020),
-            lastDate: DateTime(2035),
-          );
-          if (picked != null && mounted) {
-            setState(() => _selectedDate = picked);
-          }
+  Widget _buildDateField(Color accentColor) => AppDateInputField(
+        labelText: 'Date (DD/MM/YYYY)',
+        selectedDate: _selectedDate,
+        onDateChanged: (d) {
+          if (d != null) setState(() => _selectedDate = d);
         },
-        borderRadius: BorderRadius.circular(10),
-        focusColor: accentColor.withValues(alpha: 0.14),
-        child: InputDecorator(
-          decoration: InputDecoration(
-            labelText: 'Date',
-            isDense: true,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-          child: Text(
-            _dateFormat.format(_selectedDate),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
       );
 
   Widget _buildPaymentModeField() => DropdownButtonFormField<String>(

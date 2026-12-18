@@ -140,28 +140,12 @@ class _CashBookEntryDialogState extends State<CashBookEntryDialog> {
     }
   }
 
-  Widget _buildDateField() => InkWell(
-        onTap: () async {
-          final picked = await showDatePicker(
-            context: context,
-            initialDate: _selectedDate,
-            firstDate: DateTime(2020),
-            lastDate: DateTime(2035),
-          );
-          if (picked != null && mounted) {
-            setState(() => _selectedDate = picked);
-          }
+  Widget _buildDateField() => AppDateInputField(
+        labelText: 'Date (DD/MM/YYYY) *',
+        selectedDate: _selectedDate,
+        onDateChanged: (d) {
+          if (d != null) setState(() => _selectedDate = d);
         },
-        borderRadius: BorderRadius.circular(10),
-        child: InputDecorator(
-          decoration: InputDecoration(
-            labelText: 'Date *',
-            isDense: true,
-            prefixIcon: const Icon(Icons.calendar_today, size: 17),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-          child: Text(Formatters.date(_selectedDate)),
-        ),
       );
 
   Widget _buildDescField(bool isIn) => TextFormField(

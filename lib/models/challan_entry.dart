@@ -176,6 +176,9 @@ class ChallanEntry {
   final String partyId;
   final String partyName;
   final String designNo; // Optional design number (e.g. D-101, 550, etc.)
+  final String description; // Optional item description / size (e.g. Top, Kalli, Sleev, Size)
+  final double qty; // Optional quantity
+  final double rate; // Optional rate per unit
   final double challanAmount;
   final double discountAmount; // Discount given on challan (Challan Amt - Discount = Final Amt)
   final double discountPercent; // Exact discount % entered by user (0 if none)
@@ -203,6 +206,9 @@ class ChallanEntry {
     required this.partyId,
     required this.partyName,
     this.designNo = '',
+    this.description = '',
+    this.qty = 0.0,
+    this.rate = 0.0,
     required this.challanAmount,
     this.discountAmount = 0.0,
     this.discountPercent = 0.0,
@@ -321,6 +327,9 @@ class ChallanEntry {
       'partyId': partyId,
       'partyName': partyName,
       'designNo': designNo,
+      'description': description,
+      'qty': qty,
+      'rate': rate,
       'challanAmount': challanAmount,
       'discountAmount': discountAmount,
       'discountPercent': discountPercent,
@@ -377,6 +386,9 @@ class ChallanEntry {
     final rawPartyName = (json['partyName'] ?? json['party'] ?? json['party_name'] ?? json['customerName'] ?? json['clientName'] ?? '').toString().trim();
     final rawPartyId = (json['partyId'] ?? json['party_id'] ?? json['customerId'] ?? '').toString().trim();
     final rawDesignNo = (json['designNo'] ?? json['design_no'] ?? json['designNumber'] ?? json['design'] ?? '').toString().trim();
+    final rawItemDescription = (json['itemDescription'] ?? (json['notes'] != null ? json['description'] : null) ?? json['size'] ?? '').toString().trim();
+    final parsedQty = _parseAmount(json['qty'] ?? json['quantity']);
+    final parsedRate = _parseAmount(json['rate'] ?? json['unitPrice'] ?? json['price']);
     final rawGstBillNo = (json['gstBillNo'] ?? json['gst_bill_no'] ?? json['billNo'] ?? json['invoiceNo'] ?? json['taxInvoiceNo'] ?? '').toString().trim();
 
     final parsedChallanAmt = _parseAmount(json['challanAmount'] ?? json['challan_amount'] ?? json['billAmount'] ?? json['subTotal']);
@@ -451,6 +463,9 @@ class ChallanEntry {
       partyId: rawPartyId,
       partyName: rawPartyName,
       designNo: rawDesignNo,
+      description: rawItemDescription,
+      qty: parsedQty,
+      rate: parsedRate,
       challanAmount: parsedChallanAmt,
       discountAmount: parsedDiscountAmt,
       discountPercent: json['discountPercent'] != null || json['discount_percent'] != null
@@ -484,6 +499,9 @@ class ChallanEntry {
     String? partyId,
     String? partyName,
     String? designNo,
+    String? description,
+    double? qty,
+    double? rate,
     double? challanAmount,
     double? discountAmount,
     double? discountPercent,
@@ -512,6 +530,9 @@ class ChallanEntry {
       partyId: partyId ?? this.partyId,
       partyName: partyName ?? this.partyName,
       designNo: designNo ?? this.designNo,
+      description: description ?? this.description,
+      qty: qty ?? this.qty,
+      rate: rate ?? this.rate,
       challanAmount: challanAmount ?? this.challanAmount,
       discountAmount: discountAmount ?? this.discountAmount,
       discountPercent: discountPercent ?? this.discountPercent,

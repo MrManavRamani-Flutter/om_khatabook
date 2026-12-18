@@ -33,6 +33,9 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   late DateTime _selectedDate;
   final _challanNoController = TextEditingController();
   final _designNoController = TextEditingController();
+  final _descriptionController = TextEditingController();
+  final _qtyController = TextEditingController();
+  final _rateController = TextEditingController();
   final _partySearchController = TextEditingController();
   final _challanAmountController = TextEditingController();
   final _discountController = TextEditingController();
@@ -102,6 +105,13 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     _paymentDueDate = e.paymentDueDate;
     _challanNoController.text = e.challanNo;
     _designNoController.text = e.designNo;
+    _descriptionController.text = e.description;
+    if (e.qty > 0) {
+      _qtyController.text = _formatCleanAmount(e.qty);
+    }
+    if (e.rate > 0) {
+      _rateController.text = _formatCleanAmount(e.rate);
+    }
     _partySearchController.text = e.partyName;
 
     final allParties = context.read<ChallanProvider>().parties;
@@ -196,6 +206,9 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   void dispose() {
     _challanNoController.dispose();
     _designNoController.dispose();
+    _descriptionController.dispose();
+    _qtyController.dispose();
+    _rateController.dispose();
     _partySearchController.dispose();
     _challanAmountController.dispose();
     _discountController.dispose();
@@ -389,30 +402,6 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     });
   }
 
-  Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2035),
-    );
-    if (picked != null && mounted) {
-      setState(() => _selectedDate = picked);
-    }
-  }
-
-  Future<void> _pickChequeDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _chequeDate,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2035),
-    );
-    if (picked != null && mounted) {
-      setState(() => _chequeDate = picked);
-    }
-  }
-
   void _applyPartyDefaultDiscount(Party party) {
     if (widget.entryToEdit != null) return;
     if (party.defaultDiscountPercent > 0) {
@@ -481,6 +470,19 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       _saveEntry();
     } else {
       FocusScope.of(context).nextFocus();
+    }
+  }
+
+  void _onQtyOrRateChanged() {
+    final qty = double.tryParse(_qtyController.text.trim()) ?? 0.0;
+    final rate = double.tryParse(_rateController.text.trim()) ?? 0.0;
+    if (qty > 0 && rate > 0) {
+      final computedAmt = _roundHalfUp(qty * rate);
+      final formatted = computedAmt > 0 ? _formatCleanAmount(computedAmt) : '';
+      if (_challanAmountController.text != formatted) {
+        _challanAmountController.text = formatted;
+      }
+      _onChallanAmountChanged(formatted);
     }
   }
 
@@ -623,6 +625,9 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         _challanNoController.clear();
       }
       _designNoController.clear();
+      _descriptionController.clear();
+      _qtyController.clear();
+      _rateController.clear();
       _selectedParty = null;
       _partySearchController.clear();
       _partyTextEditingController?.clear();
@@ -759,6 +764,10 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     }
 
     final formattedDesignNo = _designNoController.text.trim().toUpperCase();
+    final formattedDescription =
+        provider.formatCasedText(_descriptionController.text.trim());
+    final qtyVal = double.tryParse(_qtyController.text.trim()) ?? 0.0;
+    final rateVal = double.tryParse(_rateController.text.trim()) ?? 0.0;
     final formattedNotes =
         provider.formatCasedText(_notesController.text.trim());
     final formattedBankName =
@@ -835,6 +844,9 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         partyId: partyId.isNotEmpty ? partyId : widget.entryToEdit!.partyId,
         partyName: formattedPartyName,
         designNo: formattedDesignNo,
+        description: formattedDescription,
+        qty: qtyVal,
+        rate: rateVal,
         challanAmount: challanAmt,
         discountAmount: discountAmt,
         discountPercent: discountPct,
@@ -861,6 +873,9 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         partyId: partyId,
         partyName: formattedPartyName,
         designNo: formattedDesignNo,
+        description: formattedDescription,
+        qty: qtyVal,
+        rate: rateVal,
         challanAmount: challanAmt,
         discountAmount: discountAmt,
         discountPercent: discountPct,
@@ -1025,23 +1040,13 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     required List<Party> parties,
     required TextCasingStyle casingStyle,
   }) {
-    final dateField = InkWell(
-      onTap: _pickDate,
-      borderRadius: BorderRadius.circular(10),
-      focusColor: AppColors.primary.withValues(alpha: 0.14),
-      child: InputDecorator(
-        decoration: const InputDecoration(
-          labelText: 'Date *',
-          isDense: true,
-          prefixIcon: Icon(Icons.calendar_today, size: 17),
-        ),
-        child: Text(
-          Formatters.date(_selectedDate),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ),
+    final dateField = AppDateInputField(
+      labelText: 'Date (DD/MM/YYYY) *',
+      selectedDate: _selectedDate,
+      onDateChanged: (d) {
+        if (d != null) setState(() => _selectedDate = d);
+      },
+      onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
     );
 
     final challanNoField = TextFormField(
@@ -1077,6 +1082,68 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         prefixIcon: Icon(Icons.style_outlined, size: 17),
         hintText: 'D-101 / 550',
       ),
+    );
+
+    final descriptionField = TextFormField(
+      controller: _descriptionController,
+      textInputAction: TextInputAction.next,
+      onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+      inputFormatters: [DynamicCaseTextInputFormatter(casingStyle)],
+      textCapitalization: casingStyle == TextCasingStyle.uppercase
+          ? TextCapitalization.characters
+          : (casingStyle == TextCasingStyle.titleCase
+              ? TextCapitalization.words
+              : TextCapitalization.none),
+      decoration: InputDecoration(
+        labelText: 'Description / Size',
+        isDense: true,
+        prefixIcon: const Icon(Icons.straighten_outlined, size: 17),
+        hintText: casingStyle.apply('Top / Kalli / Sleev / Size'),
+      ),
+    );
+
+    final qtyField = TextFormField(
+      controller: _qtyController,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textInputAction: TextInputAction.next,
+      onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+      decoration: const InputDecoration(
+        labelText: 'Qty',
+        isDense: true,
+        prefixIcon: Icon(Icons.numbers, size: 16),
+        hintText: '0',
+      ),
+      validator: (v) {
+        if (v == null || v.trim().isEmpty) return null;
+        final n = double.tryParse(v.trim());
+        if (n == null || n < 0) return 'Invalid';
+        return null;
+      },
+      onChanged: (_) => _onQtyOrRateChanged(),
+    );
+
+    final rateField = TextFormField(
+      controller: _rateController,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textInputAction: TextInputAction.next,
+      onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+      decoration: const InputDecoration(
+        labelText: 'Rate (₹)',
+        isDense: true,
+        prefixIcon: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          child: Text('₹', style: TextStyle(fontWeight: FontWeight.bold)),
+        ),
+        prefixIconConstraints: BoxConstraints(minWidth: 0, minHeight: 0),
+        hintText: '0.00',
+      ),
+      validator: (v) {
+        if (v == null || v.trim().isEmpty) return null;
+        final n = double.tryParse(v.trim());
+        if (n == null || n < 0) return 'Invalid';
+        return null;
+      },
+      onChanged: (_) => _onQtyOrRateChanged(),
     );
 
     final challanAmtField = TextFormField(
@@ -1304,12 +1371,10 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
             });
           },
           onPaidAmountChanged: () => setState(() {}),
-          onPickChequeDate: _pickChequeDate,
+          onChequeDateChanged: (d) => setState(() => _chequeDate = d),
           onChequeStatusChanged: (s) => setState(() => _chequeStatus = s),
           onPaymentDueDateChanged: (d) => setState(() => _paymentDueDate = d),
         ),
-        const SizedBox(height: 14),
-        notesField,
       ],
     );
 
@@ -1318,7 +1383,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'EXCEL ROW ENTRY (Press Tab or Enter to move to next field • ⌘/Ctrl+S Save • ⌘/Ctrl+Shift+S Save & Next)',
+            'EXCEL ROW ENTRY (Date • Ch.No • Party • Design • Description/Size • Qty • Rate • Disc • Amount • GST • Due Date • Payment)',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.bold,
@@ -1327,14 +1392,29 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
             ),
           ),
           const SizedBox(height: 10),
+          // EXCEL ROW 1: DATE | CH. NO | PARTY | DESIGN NO | DESCRIPTION / SIZE
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(flex: 3, child: dateField),
               const SizedBox(width: 10),
-              Expanded(flex: 3, child: challanNoField),
+              Expanded(flex: 2, child: challanNoField),
               const SizedBox(width: 10),
-              Expanded(flex: 3, child: designNoField),
+              Expanded(flex: 5, child: partyAutocomplete),
+              const SizedBox(width: 10),
+              Expanded(flex: 2, child: designNoField),
+              const SizedBox(width: 10),
+              Expanded(flex: 3, child: descriptionField),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // EXCEL ROW 2: QTY | RATE | CHALLAN AMT | DISC % | FINAL AMT
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 2, child: qtyField),
+              const SizedBox(width: 10),
+              Expanded(flex: 2, child: rateField),
               const SizedBox(width: 10),
               Expanded(flex: 3, child: challanAmtField),
               const SizedBox(width: 10),
@@ -1344,6 +1424,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
             ],
           ),
           const SizedBox(height: 14),
+          // ROW 3: GST 5% + NOTES (LEFT) | PAYMENT OPTION & DUE DATE (RIGHT)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1352,9 +1433,9 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    partyAutocomplete,
-                    const SizedBox(height: 14),
                     gstSection,
+                    const SizedBox(height: 14),
+                    notesField,
                   ],
                 ),
               ),
@@ -1372,45 +1453,69 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         if (isMobile) ...[
           Row(
             children: [
-              Expanded(flex: 4, child: dateField),
+              Expanded(flex: 5, child: dateField),
               const SizedBox(width: 10),
-              Expanded(flex: 5, child: challanNoField),
+              Expanded(flex: 4, child: challanNoField),
             ],
           ),
           const SizedBox(height: 12),
-          designNoField,
-        ] else
+          Row(
+            children: [
+              Expanded(flex: 4, child: designNoField),
+              const SizedBox(width: 10),
+              Expanded(flex: 5, child: descriptionField),
+            ],
+          ),
+        ] else ...[
           Row(
             children: [
               Expanded(flex: 4, child: dateField),
               const SizedBox(width: 12),
-              Expanded(flex: 4, child: challanNoField),
+              Expanded(flex: 3, child: challanNoField),
               const SizedBox(width: 12),
-              Expanded(flex: 4, child: designNoField),
+              Expanded(flex: 3, child: designNoField),
+              const SizedBox(width: 12),
+              Expanded(flex: 4, child: descriptionField),
             ],
           ),
+        ],
         const SizedBox(height: 14),
         partyAutocomplete,
         const SizedBox(height: 14),
         if (isMobile) ...[
+          Row(
+            children: [
+              Expanded(child: qtyField),
+              const SizedBox(width: 10),
+              Expanded(child: rateField),
+            ],
+          ),
+          const SizedBox(height: 12),
           challanAmtField,
           const SizedBox(height: 12),
           discountField,
           const SizedBox(height: 12),
           finalAmtField,
-        ] else
+        ] else ...[
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(flex: 4, child: challanAmtField),
-              const SizedBox(width: 12),
-              Expanded(flex: 3, child: discountField),
-              const SizedBox(width: 12),
-              Expanded(flex: 4, child: finalAmtField),
+              Expanded(flex: 2, child: qtyField),
+              const SizedBox(width: 10),
+              Expanded(flex: 2, child: rateField),
+              const SizedBox(width: 10),
+              Expanded(flex: 3, child: challanAmtField),
+              const SizedBox(width: 10),
+              Expanded(flex: 2, child: discountField),
+              const SizedBox(width: 10),
+              Expanded(flex: 3, child: finalAmtField),
             ],
           ),
+        ],
         const SizedBox(height: 14),
         gstSection,
+        const SizedBox(height: 14),
+        notesField,
         const SizedBox(height: 16),
         paymentSection,
       ],

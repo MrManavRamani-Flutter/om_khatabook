@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../models/challan_entry.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/formatters.dart';
+import '../common/app_ui.dart';
 
 enum CashPaymentMode {
   fullyPaid('Fully Paid'),
@@ -32,7 +33,7 @@ class ChallanPaymentSection extends StatelessWidget {
   final ValueChanged<PaymentOption> onPaymentOptionChanged;
   final ValueChanged<CashPaymentMode> onCashPaymentModeChanged;
   final VoidCallback onPaidAmountChanged;
-  final VoidCallback onPickChequeDate;
+  final ValueChanged<DateTime> onChequeDateChanged;
   final ValueChanged<ChequeStatus> onChequeStatusChanged;
   final ValueChanged<DateTime?> onPaymentDueDateChanged;
 
@@ -55,7 +56,7 @@ class ChallanPaymentSection extends StatelessWidget {
     required this.onPaymentOptionChanged,
     required this.onCashPaymentModeChanged,
     required this.onPaidAmountChanged,
-    required this.onPickChequeDate,
+    required this.onChequeDateChanged,
     required this.onChequeStatusChanged,
     required this.onPaymentDueDateChanged,
   });
@@ -352,18 +353,12 @@ class ChallanPaymentSection extends StatelessWidget {
             children: [
               Expanded(
                 flex: 4,
-                child: InkWell(
-                  onTap: onPickChequeDate,
-                  child: InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: 'Cheque Date *',
-                      prefixIcon: Icon(Icons.date_range, size: 18),
-                    ),
-                    child: Text(
-                      Formatters.date(chequeDate),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ),
+                child: AppDateInputField(
+                  labelText: 'Cheque Date *',
+                  selectedDate: chequeDate,
+                  onDateChanged: (d) {
+                    if (d != null) onChequeDateChanged(d);
+                  },
                 ),
               ),
               const SizedBox(width: 12),
@@ -592,53 +587,13 @@ class PaymentDueDateSection extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: InkWell(
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: paymentDueDate ??
-                          selectedDate.add(const Duration(days: 30)),
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime(2035),
-                    );
-                    if (picked != null) {
-                      onPaymentDueDateChanged(picked);
-                    }
-                  },
-                  borderRadius: BorderRadius.circular(8),
-                  child: InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: 'Due Date',
-                      prefixIcon: Icon(Icons.calendar_today, size: 16),
-                      isDense: true,
-                    ),
-                    child: Text(
-                      paymentDueDate != null
-                          ? Formatters.date(paymentDueDate!)
-                          : 'Select payment due date...',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: paymentDueDate != null
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                        color: paymentDueDate != null ? null : AppColors.grey,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              if (paymentDueDate != null) ...[
-                const SizedBox(width: 6),
-                IconButton(
-                  tooltip: 'Clear Due Date',
-                  icon: const Icon(Icons.clear, size: 18),
-                  onPressed: () => onPaymentDueDateChanged(null),
-                ),
-              ],
-            ],
+          AppDateInputField(
+            labelText: 'Due Date (DD/MM/YYYY)',
+            selectedDate: paymentDueDate,
+            requiredField: false,
+            allowClear: true,
+            initialPickerDate: selectedDate.add(const Duration(days: 30)),
+            onDateChanged: onPaymentDueDateChanged,
           ),
           const SizedBox(height: 6),
           Wrap(

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:om_khatabook/constants/app_strings.dart';
 import 'package:om_khatabook/main.dart';
 import 'package:om_khatabook/models/audit_log_entry.dart';
+import 'package:om_khatabook/models/challan_entry.dart';
 import 'package:om_khatabook/providers/auth_provider.dart';
 import 'package:om_khatabook/providers/challan_provider.dart';
 import 'package:om_khatabook/services/storage_service.dart';
@@ -14,6 +15,7 @@ import 'package:om_khatabook/theme/app_colors.dart';
 import 'package:om_khatabook/utils/app_shortcuts.dart';
 import 'package:om_khatabook/views/audit_log_view.dart';
 import 'package:om_khatabook/widgets/common/app_ui.dart';
+import 'package:om_khatabook/widgets/view_challan_dialog.dart';
 
 void main() {
   group('AuditLogView Last 2 Days Default Filter Tests', () {
@@ -224,6 +226,118 @@ void main() {
       expect(buttonTaps, 1);
       expect(cardTaps, 2);
       expect(searched, 'MANAV');
+    });
+  });
+
+  group('Direct DD/MM/YYYY Auto-Slash Date & Full-Screen Bill View Tests', () {
+    test('DateSlashTextInputFormatter auto-inserts slashes and parses DD/MM/YYYY strictly', () {
+      const fmt = DateSlashTextInputFormatter();
+
+      final step1 = fmt.formatEditUpdate(
+        const TextEditingValue(text: '1'),
+        const TextEditingValue(text: '18'),
+      );
+      expect(step1.text, '18/');
+
+      final step2 = fmt.formatEditUpdate(
+        step1,
+        const TextEditingValue(text: '18/12'),
+      );
+      expect(step2.text, '18/12/');
+
+      final step3 = fmt.formatEditUpdate(
+        step2,
+        const TextEditingValue(text: '18/12/2026'),
+      );
+      expect(step3.text, '18/12/2026');
+
+      final backspaced = fmt.formatEditUpdate(
+        step1,
+        const TextEditingValue(text: '18'),
+      );
+      expect(backspaced.text, '1');
+
+      expect(parseDateDmy('18/12/2026'), DateTime(2026, 12, 18));
+      expect(parseDateDmy('31/02/2026'), isNull);
+    });
+
+    testWidgets('AppDateInputField parses typed DD/MM/YYYY directly', (tester) async {
+      DateTime? pickedDate = DateTime(2026, 12, 18);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AppDateInputField(
+              labelText: 'Date (DD/MM/YYYY)',
+              selectedDate: pickedDate,
+              onDateChanged: (d) => pickedDate = d,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('18/12/2026'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField), '05112026');
+      await tester.pump();
+      expect(pickedDate, DateTime(2026, 11, 5));
+    });
+
+    testWidgets('ViewChallanDialog renders full-screen Bill format with Description, Qty, Rate & JSON parity', (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+      final authProvider = AuthProvider(storage);
+      await authProvider.initialize();
+      await authProvider.login('OMMAVTAR36', 'OMMAVTAR36');
+
+      final entry = ChallanEntry(
+        id: 'bill_test_1',
+        date: DateTime(2026, 12, 5),
+        challanNo: '349',
+        partyId: 'p1',
+        partyName: 'BT BEADS',
+        designNo: '10179',
+        description: 'TOP / KALLI',
+        qty: 120,
+        rate: 460,
+        challanAmount: 55200,
+        finalAmount: 55200,
+        paidAmount: 0,
+        paymentOption: PaymentOption.cash,
+        isCashPaid: false,
+        createdAt: DateTime(2026, 12, 6),
+      );
+
+      final restored = ChallanEntry.fromJson(entry.toJson());
+      expect(restored.description, 'TOP / KALLI');
+      expect(restored.qty, 120);
+      expect(restored.rate, 460);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<StorageService>.value(value: storage),
+            ChangeNotifierProvider<ChallanProvider>.value(value: provider),
+            ChangeNotifierProvider<AuthProvider>.value(value: authProvider),
+          ],
+          child: MaterialApp(
+            home: ViewChallanDialog(entry: restored),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('DELIVERY CHALLAN / BILL'), findsOneWidget);
+      expect(find.text('CHALLAN PARTICULARS & BILL BREAKDOWN'), findsOneWidget);
+      expect(find.text('TOP / KALLI'), findsOneWidget);
+      expect(find.text('120'), findsOneWidget);
+      expect(find.text('BT BEADS'), findsOneWidget);
     });
   });
 }
