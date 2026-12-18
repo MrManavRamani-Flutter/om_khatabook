@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../models/challan_entry.dart';
 import '../../theme/app_colors.dart';
 
-/// GST Bill checkbox, company bill prefix selector (`JK`, `OMC`, `MK`, `KK`),
+/// GST Bill checkbox, company bill prefix selector (`JK`, `OM`, `MK`, `KK`),
 /// GST rate selector (`5%..28%`), and manual/auto GST amount inputs.
 class ChallanGstSection extends StatelessWidget {
   final bool hasGst;
@@ -24,7 +24,7 @@ class ChallanGstSection extends StatelessWidget {
     VoidCallback onEditingComplete,
   ) onGstFieldBinding;
 
-  static const _prefixes = ['JK', 'OMC', 'MK', 'KK'];
+  static const _prefixes = ['JK', 'OM', 'MK', 'KK'];
   static const _rates = ['5', '12', '18', '28'];
 
   const ChallanGstSection({
@@ -282,7 +282,7 @@ class ChallanGstSection extends StatelessWidget {
                       decoration: const InputDecoration(
                         labelText: 'GST Bill No.',
                         prefixIcon: Icon(Icons.receipt_long, size: 18),
-                        hintText: 'e.g. JK-101, OMC-045, MK-99, KK-12',
+                        hintText: 'e.g. JK-101, OM-045, MK-99, KK-12',
                       ),
                     );
                   },

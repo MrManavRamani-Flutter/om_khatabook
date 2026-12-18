@@ -77,7 +77,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   final _chequeAmountController = TextEditingController();
   ChequeStatus _chequeStatus = ChequeStatus.pending;
 
-  static const _gstPrefixes = ['JK', 'OMC', 'MK', 'KK'];
+  static const _gstPrefixes = ['JK', 'OM', 'MK', 'KK'];
 
   String? get _activePrefix {
     final current = _gstBillNoController.text.trim().toUpperCase();

@@ -105,10 +105,10 @@ void main() {
       expect(calculatedGst, 5760.0);
     });
 
-    test('GST 4 Fixed prefixes are JK, OMC, MK, KK', () {
-      const fixedPrefixes = ['JK', 'OMC', 'MK', 'KK'];
+    test('GST 4 Fixed prefixes are JK, OM, MK, KK', () {
+      const fixedPrefixes = ['JK', 'OM', 'MK', 'KK'];
       expect(fixedPrefixes.contains('JK'), isTrue);
-      expect(fixedPrefixes.contains('OMC'), isTrue);
+      expect(fixedPrefixes.contains('OM'), isTrue);
       expect(fixedPrefixes.contains('MK'), isTrue);
       expect(fixedPrefixes.contains('KK'), isTrue);
       expect(fixedPrefixes.length, 4);
