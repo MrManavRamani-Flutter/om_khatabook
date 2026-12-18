@@ -337,11 +337,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('FINAL BILL AMOUNT'), findsOneWidget);
-      expect(find.text('BILL PARTICULARS'), findsOneWidget);
+      expect(find.text('DELIVERY CHALLAN / BILL'), findsOneWidget);
+      expect(find.text('Final Bill Amount:'), findsOneWidget);
       expect(find.text('TOP / KALLI'), findsOneWidget);
-      expect(find.text('120'), findsAtLeastNWidgets(1));
-      expect(find.text('M/s BT BEADS'), findsOneWidget);
+      expect(find.text('120'), findsOneWidget);
+      expect(find.textContaining('M/s BT BEADS', findRichText: true), findsOneWidget);
     });
 
     testWidgets('AddEditChallanDialog renders all Excel fields in one single horizontal line on desktop and Enter advances focus', (tester) async {
