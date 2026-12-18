@@ -126,28 +126,23 @@ class ViewChallanDialog extends StatelessWidget {
             ],
           ),
           body: SingleChildScrollView(
-            padding: EdgeInsets.all(isMobile ? 10 : 18),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 960),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildUnifiedBillDocument(
-                      context: context,
-                      provider: provider,
-                      party: party,
-                      isCash: isCash,
-                      isDark: isDark,
-                      isMobile: isMobile,
-                    ),
-                    if (auth.canViewAuditLogs && challanLogs.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      _buildModificationHistory(context, challanLogs),
-                    ],
-                  ],
+            padding: EdgeInsets.all(isMobile ? 10 : 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildUnifiedBillDocument(
+                  context: context,
+                  provider: provider,
+                  party: party,
+                  isCash: isCash,
+                  isDark: isDark,
+                  isMobile: isMobile,
                 ),
-              ),
+                if (auth.canViewAuditLogs && challanLogs.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  _buildModificationHistory(context, challanLogs),
+                ],
+              ],
             ),
           ),
           bottomNavigationBar: _buildBottomActionBar(context, auth, isMobile),
