@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../models/audit_log_entry.dart';
+import '../models/bank_account.dart';
 import '../models/cash_book_entry.dart';
 import '../models/challan_entry.dart';
 import '../models/income_expense_entry.dart';
@@ -197,6 +198,7 @@ class ChallanProvider extends ChangeNotifier {
   List<LedgerCategoryItem> _ledgerCategoryItems = [];
   List<String> _challanDescriptions = [];
   List<String> _challanSizes = [];
+  List<BankAccount> _bankAccounts = [];
   List<CashBookEntry> _cashBookEntries = [];
   double _cashBookAlertLimit = 0.0;
 
@@ -451,6 +453,7 @@ class ChallanProvider extends ChangeNotifier {
     _ledgerCategoryItems = await _storage.loadLedgerCategoryItems();
     _challanDescriptions = await _storage.loadChallanDescriptions();
     _challanSizes = await _storage.loadChallanSizes();
+    _bankAccounts = await _storage.loadBankAccounts();
     _cashBookEntries = await _storage.loadCashBookEntries();
     _cashBookEntries.sort((a, b) => b.date.compareTo(a.date));
     _cashBookAlertLimit = _storage.cashBookAlertLimit;
@@ -1144,6 +1147,53 @@ class ChallanProvider extends ChangeNotifier {
     _challanSizes = List<String>.from(StorageService.defaultChallanSizes);
     await _storage.saveChallanDescriptions(_challanDescriptions);
     await _storage.saveChallanSizes(_challanSizes);
+    notifyListeners();
+  }
+
+  // --- BANK ACCOUNTS (CHEQUE DEPOSIT MASTER) ---
+  List<BankAccount> get bankAccounts => List.unmodifiable(_bankAccounts);
+
+  Future<void> addBankAccount({
+    required String bankName,
+    required String accountName,
+    required String accountNumber,
+    String ifscCode = '',
+  }) async {
+    final cleanBank = formatCasedText(bankName.trim());
+    final cleanAccName = formatCasedText(accountName.trim());
+    final cleanAccNo = accountNumber.trim().toUpperCase();
+    final cleanIfsc = ifscCode.trim().toUpperCase();
+    if (cleanBank.isEmpty) return;
+
+    final account = BankAccount(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      bankName: cleanBank,
+      accountName: cleanAccName,
+      accountNumber: cleanAccNo,
+      ifscCode: cleanIfsc,
+      createdAt: DateTime.now(),
+    );
+    _bankAccounts.insert(0, account);
+    await _storage.saveBankAccounts(_bankAccounts);
+    notifyListeners();
+  }
+
+  Future<void> updateBankAccount(BankAccount updated) async {
+    final idx = _bankAccounts.indexWhere((b) => b.id == updated.id);
+    if (idx == -1) return;
+    _bankAccounts[idx] = updated.copyWith(
+      bankName: formatCasedText(updated.bankName.trim()),
+      accountName: formatCasedText(updated.accountName.trim()),
+      accountNumber: updated.accountNumber.trim().toUpperCase(),
+      ifscCode: updated.ifscCode.trim().toUpperCase(),
+    );
+    await _storage.saveBankAccounts(_bankAccounts);
+    notifyListeners();
+  }
+
+  Future<void> deleteBankAccount(String id) async {
+    _bankAccounts.removeWhere((b) => b.id == id);
+    await _storage.saveBankAccounts(_bankAccounts);
     notifyListeners();
   }
 

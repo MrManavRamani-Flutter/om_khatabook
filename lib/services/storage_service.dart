@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../models/app_user.dart';
 import '../models/audit_log_entry.dart';
+import '../models/bank_account.dart';
 import '../models/cash_book_entry.dart';
 import '../models/challan_entry.dart';
 import '../models/income_expense_entry.dart';
@@ -47,6 +48,7 @@ class StorageService {
   static const String _keyLedgerCategoryItems = 'om_ledger_category_items_v1';
   static const String _keyChallanDescriptions = 'om_challan_descriptions_v1';
   static const String _keyChallanSizes = 'om_challan_sizes_v1';
+  static const String _keyBankAccounts = 'om_bank_accounts_v1';
   static const String _keyCashBookEntries = 'om_cash_book_entries_v1';
   static const String _keyCashBookAlertLimit = 'om_cash_book_alert_limit_v1';
   static const String _keyUiScale = 'om_ui_scale_v1';
@@ -818,6 +820,28 @@ class StorageService {
     await _prefs.setString(_keyChallanSizes, jsonEncode(items));
   }
 
+  Future<List<BankAccount>> loadBankAccounts() async {
+    final str = _prefs.getString(_keyBankAccounts);
+    if (str == null || str.isEmpty) return [];
+    try {
+      final List decoded = jsonDecode(str) as List;
+      return decoded
+          .whereType<Map>()
+          .map((m) => BankAccount.fromJson(Map<String, dynamic>.from(m)))
+          .where((b) => b.bankName.trim().isNotEmpty)
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> saveBankAccounts(List<BankAccount> accounts) async {
+    await _prefs.setString(
+      _keyBankAccounts,
+      jsonEncode(accounts.map((a) => a.toJson()).toList()),
+    );
+  }
+
   // --- BACKUP & RESTORE ---
   Future<String> exportBackupJson() async {
     final partiesStr = _prefs.getString(_keyParties) ?? '[]';
@@ -830,6 +854,7 @@ class StorageService {
     final categoryItemsStr = _prefs.getString(_keyLedgerCategoryItems) ?? '[]';
     final challanDescStr = _prefs.getString(_keyChallanDescriptions) ?? '[]';
     final challanSizesStr = _prefs.getString(_keyChallanSizes) ?? '[]';
+    final bankAccountsStr = _prefs.getString(_keyBankAccounts) ?? '[]';
     final cashBookStr = _prefs.getString(_keyCashBookEntries) ?? '[]';
 
     dynamic safeDecode(String? raw, dynamic fallback) {
@@ -856,6 +881,7 @@ class StorageService {
       'ledgerCategoryItems': safeDecode(categoryItemsStr, []),
       'challanDescriptions': safeDecode(challanDescStr, []),
       'challanSizes': safeDecode(challanSizesStr, []),
+      'bankAccounts': safeDecode(bankAccountsStr, []),
       'cashBookEntries': safeDecode(cashBookStr, []),
       'cashBookAlertLimit': cashBookAlertLimit,
       'branding': {
@@ -1057,6 +1083,12 @@ class StorageService {
         await _prefs.setString(
           _keyChallanSizes,
           jsonEncode(data['challanSizes']),
+        );
+      }
+      if (data['bankAccounts'] is List) {
+        await _prefs.setString(
+          _keyBankAccounts,
+          jsonEncode(data['bankAccounts']),
         );
       }
       if (data.containsKey('cashBookEntries')) {

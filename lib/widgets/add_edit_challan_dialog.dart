@@ -2251,29 +2251,15 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                   flex: 4,
                   child: ordered(
                     23,
-                    TextFormField(
+                    BankAccountAutocompleteField(
+                      bankAccounts:
+                          context.watch<ChallanProvider>().bankAccounts,
                       controller: _bankNameController,
-                      textInputAction: TextInputAction.next,
+                      casingStyle: casingStyle,
+                      compact: true,
+                      requiredField: _paymentOption == PaymentOption.cheque,
                       onFieldSubmitted: (_) =>
                           FocusScope.of(context).nextFocus(),
-                      style: const TextStyle(fontSize: 12),
-                      inputFormatters: [
-                        DynamicCaseTextInputFormatter(casingStyle),
-                      ],
-                      decoration: const InputDecoration(
-                        labelText: 'Bank Name *',
-                        isDense: true,
-                        labelStyle: lbl,
-                        floatingLabelStyle: flt,
-                        contentPadding: pad,
-                      ),
-                      validator: (v) {
-                        if (_paymentOption == PaymentOption.cheque &&
-                            (v == null || v.trim().isEmpty)) {
-                          return 'Required';
-                        }
-                        return null;
-                      },
                     ),
                   ),
                 ),

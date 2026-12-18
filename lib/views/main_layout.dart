@@ -17,6 +17,7 @@ import '../widgets/cash_book/cash_book_entry_dialog.dart';
 import '../widgets/export_report_dialog.dart';
 import '../widgets/profit_loss/profit_loss_entry_dialog.dart';
 import '../widgets/shortcuts_cheat_sheet_dialog.dart';
+import 'banks_view.dart';
 import 'cash_book_view.dart';
 import 'challan_list_view.dart';
 import 'descriptions_view.dart';
@@ -244,6 +245,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
         ),
       7 => const CashBookView(),
       8 => const DescriptionsView(),
+      9 => const BanksView(),
       _ => const ChallanListView(),
     };
 
@@ -534,6 +536,15 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                 activeIcon: Icons.straighten,
                 label: AppStrings.navDescriptions,
                 badge: '${provider.challanDescriptions.length + provider.challanSizes.length}',
+                isCollapsed: isCollapsed,
+                isDrawer: isDrawer,
+              ),
+              _buildNavItem(
+                index: 9,
+                icon: Icons.account_balance_outlined,
+                activeIcon: Icons.account_balance,
+                label: AppStrings.navBanks,
+                badge: '${provider.bankAccounts.length}',
                 isCollapsed: isCollapsed,
                 isDrawer: isDrawer,
               ),

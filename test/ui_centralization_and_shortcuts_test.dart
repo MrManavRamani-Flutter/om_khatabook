@@ -14,6 +14,7 @@ import 'package:om_khatabook/services/storage_service.dart';
 import 'package:om_khatabook/theme/app_colors.dart';
 import 'package:om_khatabook/utils/app_shortcuts.dart';
 import 'package:om_khatabook/views/audit_log_view.dart';
+import 'package:om_khatabook/views/banks_view.dart';
 import 'package:om_khatabook/views/descriptions_view.dart';
 import 'package:om_khatabook/widgets/add_edit_challan_dialog.dart';
 import 'package:om_khatabook/widgets/challan_form/description_multi_size_dialog.dart';
@@ -498,6 +499,67 @@ void main() {
       // Previous saved Challan must remain completely unchanged
       final existing = provider.challans.firstWhere((c) => c.id == saved.id);
       expect(existing.description, 'TOP (24 TO 36), KALLI (20 TO 40)');
+    });
+
+    testWidgets('BanksView manages BankAccounts, searches, and Cheque bank snapshots stay immutable', (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+
+      await provider.addBankAccount(
+        bankName: 'HDFC BANK',
+        accountName: 'OM MAVTAR GROUP',
+        accountNumber: '502000123456',
+        ifscCode: 'HDFC0001234',
+      );
+      expect(provider.bankAccounts.length, 1);
+      final bank = provider.bankAccounts.first;
+      expect(bank.displayLabel, 'HDFC BANK • OM MAVTAR GROUP (A/c 502000123456)');
+
+      final chequeChallan = await provider.addChallan(
+        date: DateTime(2026, 12, 18),
+        challanNo: '601',
+        partyId: provider.parties.first.id,
+        partyName: provider.parties.first.name,
+        challanAmount: 25000,
+        finalAmount: 25000,
+        paymentOption: PaymentOption.cheque,
+        chequeDetails: ChequeDetails(
+          chequeDate: DateTime(2026, 12, 25),
+          chequeNo: '998877',
+          bankName: bank.displayLabel,
+          chequeAmount: 25000,
+          status: ChequeStatus.pending,
+        ),
+      );
+
+      // Search by account number finds the cheque challan
+      provider.setSearchQuery('123456');
+      expect(provider.filteredChallans.any((c) => c.id == chequeChallan.id), isTrue);
+      provider.setSearchQuery('');
+
+      // Deleting master bank does not affect saved challan
+      await provider.deleteBankAccount(bank.id);
+      expect(provider.bankAccounts, isEmpty);
+      expect(
+        provider.challans.firstWhere((c) => c.id == chequeChallan.id).chequeDetails?.bankName,
+        'HDFC BANK • OM MAVTAR GROUP (A/c 502000123456)',
+      );
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<ChallanProvider>.value(
+          value: provider,
+          child: const MaterialApp(home: BanksView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Bank Accounts'), findsOneWidget);
     });
   });
 }
