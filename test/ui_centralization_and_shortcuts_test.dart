@@ -14,6 +14,7 @@ import 'package:om_khatabook/services/storage_service.dart';
 import 'package:om_khatabook/theme/app_colors.dart';
 import 'package:om_khatabook/utils/app_shortcuts.dart';
 import 'package:om_khatabook/views/audit_log_view.dart';
+import 'package:om_khatabook/views/descriptions_view.dart';
 import 'package:om_khatabook/widgets/add_edit_challan_dialog.dart';
 import 'package:om_khatabook/widgets/common/app_ui.dart';
 import 'package:om_khatabook/widgets/view_challan_dialog.dart';
@@ -396,6 +397,37 @@ void main() {
       await tester.pump();
       await tester.enterText(find.widgetWithText(TextFormField, 'Challan No. *'), '999');
       expect(find.text('999'), findsOneWidget);
+    });
+
+    testWidgets('DescriptionsView manages Descriptions & Sizes and Challan search combines them', (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+
+      await provider.addChallanDescription('GOWN');
+      await provider.addChallanSize('4XL');
+      expect(provider.combinedDescriptionSizeOptions, contains('GOWN - 4XL'));
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<ChallanProvider>.value(
+          value: provider,
+          child: const MaterialApp(
+            home: DescriptionsView(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Descriptions & Sizes'), findsOneWidget);
+      expect(find.text('GOWN'), findsOneWidget);
+      expect(find.text('4XL'), findsOneWidget);
+      expect(find.text('GOWN - 4XL'), findsOneWidget);
     });
   });
 }

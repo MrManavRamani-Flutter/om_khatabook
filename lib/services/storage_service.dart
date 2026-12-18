@@ -45,6 +45,8 @@ class StorageService {
   static const String _keyCustomRoles = 'om_custom_roles_v2';
   static const String _keyIncomeExpenseEntries = 'om_income_expense_entries_v1';
   static const String _keyLedgerCategoryItems = 'om_ledger_category_items_v1';
+  static const String _keyChallanDescriptions = 'om_challan_descriptions_v1';
+  static const String _keyChallanSizes = 'om_challan_sizes_v1';
   static const String _keyCashBookEntries = 'om_cash_book_entries_v1';
   static const String _keyCashBookAlertLimit = 'om_cash_book_alert_limit_v1';
   static const String _keyUiScale = 'om_ui_scale_v1';
@@ -712,6 +714,66 @@ class StorageService {
     await _prefs.setString(_keyLedgerCategoryItems, jsonEncode(list));
   }
 
+  // --- CHALLAN DESCRIPTIONS & SIZES MASTER LISTS ---
+  static const List<String> defaultChallanDescriptions = [
+    'TOP',
+    'KALLI',
+    'SLEEV',
+    'ALLOVER',
+    'DUPATTA',
+    'PALAZZO',
+    'SAREE',
+    'SUIT',
+  ];
+
+  static const List<String> defaultChallanSizes = [
+    'S',
+    'M',
+    'L',
+    'XL',
+    'XXL',
+    '3XL',
+    'FREE SIZE',
+    '3.5',
+    '4.0',
+  ];
+
+  Future<List<String>> loadChallanDescriptions() async {
+    final str = _prefs.getString(_keyChallanDescriptions);
+    if (str == null || str.isEmpty) {
+      await saveChallanDescriptions(defaultChallanDescriptions);
+      return List<String>.from(defaultChallanDescriptions);
+    }
+    try {
+      final List decoded = jsonDecode(str) as List;
+      return decoded.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
+    } catch (_) {
+      return List<String>.from(defaultChallanDescriptions);
+    }
+  }
+
+  Future<void> saveChallanDescriptions(List<String> items) async {
+    await _prefs.setString(_keyChallanDescriptions, jsonEncode(items));
+  }
+
+  Future<List<String>> loadChallanSizes() async {
+    final str = _prefs.getString(_keyChallanSizes);
+    if (str == null || str.isEmpty) {
+      await saveChallanSizes(defaultChallanSizes);
+      return List<String>.from(defaultChallanSizes);
+    }
+    try {
+      final List decoded = jsonDecode(str) as List;
+      return decoded.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
+    } catch (_) {
+      return List<String>.from(defaultChallanSizes);
+    }
+  }
+
+  Future<void> saveChallanSizes(List<String> items) async {
+    await _prefs.setString(_keyChallanSizes, jsonEncode(items));
+  }
+
   // --- BACKUP & RESTORE ---
   Future<String> exportBackupJson() async {
     final partiesStr = _prefs.getString(_keyParties) ?? '[]';
@@ -722,6 +784,8 @@ class StorageService {
     final customRolesStr = _prefs.getString(_keyCustomRoles) ?? '[]';
     final entriesStr = _prefs.getString(_keyIncomeExpenseEntries) ?? '[]';
     final categoryItemsStr = _prefs.getString(_keyLedgerCategoryItems) ?? '[]';
+    final challanDescStr = _prefs.getString(_keyChallanDescriptions) ?? '[]';
+    final challanSizesStr = _prefs.getString(_keyChallanSizes) ?? '[]';
     final cashBookStr = _prefs.getString(_keyCashBookEntries) ?? '[]';
 
     dynamic safeDecode(String? raw, dynamic fallback) {
@@ -746,6 +810,8 @@ class StorageService {
       'customRoles': safeDecode(customRolesStr, []),
       'incomeExpenseEntries': safeDecode(entriesStr, []),
       'ledgerCategoryItems': safeDecode(categoryItemsStr, []),
+      'challanDescriptions': safeDecode(challanDescStr, []),
+      'challanSizes': safeDecode(challanSizesStr, []),
       'cashBookEntries': safeDecode(cashBookStr, []),
       'cashBookAlertLimit': cashBookAlertLimit,
       'branding': {
@@ -937,6 +1003,18 @@ class StorageService {
           await saveLedgerCategoryItems(LedgerCategoryItem.defaultItems());
         }
       }
+      if (data['challanDescriptions'] is List) {
+        await _prefs.setString(
+          _keyChallanDescriptions,
+          jsonEncode(data['challanDescriptions']),
+        );
+      }
+      if (data['challanSizes'] is List) {
+        await _prefs.setString(
+          _keyChallanSizes,
+          jsonEncode(data['challanSizes']),
+        );
+      }
       if (data.containsKey('cashBookEntries')) {
         await _prefs.setString(_keyCashBookEntries, jsonEncode(data['cashBookEntries']));
       }
@@ -990,5 +1068,7 @@ class StorageService {
     await _prefs.remove(_keyCustomRoles);
     await _prefs.remove(_keyIncomeExpenseEntries);
     await _prefs.remove(_keyLedgerCategoryItems);
+    await _prefs.remove(_keyChallanDescriptions);
+    await _prefs.remove(_keyChallanSizes);
   }
 }

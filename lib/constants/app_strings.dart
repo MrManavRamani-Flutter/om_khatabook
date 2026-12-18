@@ -17,6 +17,7 @@ class AppStrings {
   static const String navChallans = 'Challans';
   static const String navParties = 'Parties';
   static const String navCategories = 'Categories';
+  static const String navDescriptions = 'Descriptions';
   static const String navProfitLoss = 'P&L';
   static const String navReports = 'Reports';
   static const String navCashbook = 'Cashbook';

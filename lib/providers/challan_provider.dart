@@ -195,6 +195,8 @@ class ChallanProvider extends ChangeNotifier {
   List<AuditLogEntry> _auditLogs = [];
   List<IncomeExpenseEntry> _incomeExpenseEntries = [];
   List<LedgerCategoryItem> _ledgerCategoryItems = [];
+  List<String> _challanDescriptions = [];
+  List<String> _challanSizes = [];
   List<CashBookEntry> _cashBookEntries = [];
   double _cashBookAlertLimit = 0.0;
 
@@ -447,6 +449,8 @@ class ChallanProvider extends ChangeNotifier {
     _auditLogs = await _storage.loadAuditLogs();
     _incomeExpenseEntries = await _storage.loadIncomeExpenseEntries();
     _ledgerCategoryItems = await _storage.loadLedgerCategoryItems();
+    _challanDescriptions = await _storage.loadChallanDescriptions();
+    _challanSizes = await _storage.loadChallanSizes();
     _cashBookEntries = await _storage.loadCashBookEntries();
     _cashBookEntries.sort((a, b) => b.date.compareTo(a.date));
     _cashBookAlertLimit = _storage.cashBookAlertLimit;
@@ -1056,6 +1060,90 @@ class ChallanProvider extends ChangeNotifier {
   Future<void> resetDefaultLedgerCategoryItems() async {
     _ledgerCategoryItems = LedgerCategoryItem.defaultItems();
     await _storage.saveLedgerCategoryItems(_ledgerCategoryItems);
+    notifyListeners();
+  }
+
+  // --- CHALLAN DESCRIPTIONS & SIZES ---
+  List<String> get challanDescriptions => List.unmodifiable(_challanDescriptions);
+  List<String> get challanSizes => List.unmodifiable(_challanSizes);
+
+  /// Combined searchable presets: every `Desc - Size`, plus standalone `Desc` and `Size`.
+  List<String> get combinedDescriptionSizeOptions {
+    final results = <String>[];
+    final seen = <String>{};
+    for (final desc in _challanDescriptions) {
+      for (final size in _challanSizes) {
+        final combo = '$desc - $size';
+        if (seen.add(combo.toUpperCase())) results.add(combo);
+      }
+      if (seen.add(desc.toUpperCase())) results.add(desc);
+    }
+    for (final size in _challanSizes) {
+      if (seen.add(size.toUpperCase())) results.add(size);
+    }
+    return results;
+  }
+
+  Future<void> addChallanDescription(String value) async {
+    final clean = formatCasedText(value.trim());
+    if (clean.isEmpty) return;
+    if (_challanDescriptions.any((d) => d.toLowerCase() == clean.toLowerCase())) {
+      return;
+    }
+    _challanDescriptions.insert(0, clean);
+    await _storage.saveChallanDescriptions(_challanDescriptions);
+    notifyListeners();
+  }
+
+  Future<void> updateChallanDescription(int index, String newValue) async {
+    if (index < 0 || index >= _challanDescriptions.length) return;
+    final clean = formatCasedText(newValue.trim());
+    if (clean.isEmpty) return;
+    _challanDescriptions[index] = clean;
+    await _storage.saveChallanDescriptions(_challanDescriptions);
+    notifyListeners();
+  }
+
+  Future<void> deleteChallanDescription(int index) async {
+    if (index < 0 || index >= _challanDescriptions.length) return;
+    _challanDescriptions.removeAt(index);
+    await _storage.saveChallanDescriptions(_challanDescriptions);
+    notifyListeners();
+  }
+
+  Future<void> addChallanSize(String value) async {
+    final clean = formatCasedText(value.trim());
+    if (clean.isEmpty) return;
+    if (_challanSizes.any((s) => s.toLowerCase() == clean.toLowerCase())) {
+      return;
+    }
+    _challanSizes.insert(0, clean);
+    await _storage.saveChallanSizes(_challanSizes);
+    notifyListeners();
+  }
+
+  Future<void> updateChallanSize(int index, String newValue) async {
+    if (index < 0 || index >= _challanSizes.length) return;
+    final clean = formatCasedText(newValue.trim());
+    if (clean.isEmpty) return;
+    _challanSizes[index] = clean;
+    await _storage.saveChallanSizes(_challanSizes);
+    notifyListeners();
+  }
+
+  Future<void> deleteChallanSize(int index) async {
+    if (index < 0 || index >= _challanSizes.length) return;
+    _challanSizes.removeAt(index);
+    await _storage.saveChallanSizes(_challanSizes);
+    notifyListeners();
+  }
+
+  Future<void> resetDefaultDescriptionsAndSizes() async {
+    _challanDescriptions =
+        List<String>.from(StorageService.defaultChallanDescriptions);
+    _challanSizes = List<String>.from(StorageService.defaultChallanSizes);
+    await _storage.saveChallanDescriptions(_challanDescriptions);
+    await _storage.saveChallanSizes(_challanSizes);
     notifyListeners();
   }
 

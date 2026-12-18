@@ -52,10 +52,13 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
 
   TextEditingController? _partyTextEditingController;
   TextEditingController? _gstBillTextController;
+  TextEditingController? _descTextController;
   FocusNode? _partyAutocompleteFocusNode;
   FocusNode? _gstAutocompleteFocusNode;
+  FocusNode? _descAutocompleteFocusNode;
   VoidCallback? _partyOnEditingComplete;
   VoidCallback? _gstOnEditingComplete;
+  VoidCallback? _descOnEditingComplete;
 
   String? _selectedGstPrefix;
   bool _hasGst = false;
@@ -466,6 +469,13 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       FocusScope.of(context).nextFocus();
       return;
     }
+    if (_descAutocompleteFocusNode?.hasFocus == true) {
+      _descOnEditingComplete?.call();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) FocusScope.of(context).nextFocus();
+      });
+      return;
+    }
     if (_saveButtonFocusNode.hasFocus) {
       _saveEntry();
     } else {
@@ -626,6 +636,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       }
       _designNoController.clear();
       _descriptionController.clear();
+      _descTextController?.clear();
       _qtyController.clear();
       _rateController.clear();
       _selectedParty = null;
@@ -1084,22 +1095,136 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       ),
     );
 
-    final descriptionField = TextFormField(
-      controller: _descriptionController,
-      textInputAction: TextInputAction.next,
-      onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
-      inputFormatters: [DynamicCaseTextInputFormatter(casingStyle)],
-      textCapitalization: casingStyle == TextCasingStyle.uppercase
-          ? TextCapitalization.characters
-          : (casingStyle == TextCasingStyle.titleCase
-              ? TextCapitalization.words
-              : TextCapitalization.none),
-      decoration: InputDecoration(
-        labelText: 'Description / Size',
-        isDense: true,
-        prefixIcon: const Icon(Icons.straighten_outlined, size: 17),
-        hintText: casingStyle.apply('Top / Kalli / Sleev / Size'),
-      ),
+    final descOptions =
+        context.read<ChallanProvider>().combinedDescriptionSizeOptions;
+    final descriptionField = Autocomplete<String>(
+      initialValue: TextEditingValue(text: _descriptionController.text),
+      optionsBuilder: (TextEditingValue textVal) {
+        final raw = textVal.text.trim().toLowerCase();
+        if (raw.isEmpty) return descOptions.take(25);
+        final tokens =
+            raw.split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
+        return descOptions
+            .where((opt) {
+              final lower = opt.toLowerCase();
+              return tokens.every((t) => lower.contains(t));
+            })
+            .take(30);
+      },
+      onSelected: (String selection) {
+        final formatted = casingStyle.apply(selection);
+        _descriptionController.text = formatted;
+        if (_descTextController != null) {
+          _descTextController!.value = TextEditingValue(
+            text: formatted,
+            selection: TextSelection.collapsed(offset: formatted.length),
+          );
+        }
+      },
+      optionsViewBuilder: (context, onOptionSelected, options) {
+        final list = options.toList(growable: false);
+        return Align(
+          alignment: Alignment.topLeft,
+          child: Material(
+            elevation: 6,
+            borderRadius: BorderRadius.circular(10),
+            color: Theme.of(context).cardColor,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 240, maxWidth: 320),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: List.generate(list.length, (index) {
+                    final opt = list[index];
+                    return Builder(
+                      builder: (optContext) {
+                        final isHighlighted =
+                            AutocompleteHighlightedOption.of(optContext) ==
+                                index;
+                        return HighlightedScrollOption(
+                          isHighlighted: isHighlighted,
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isHighlighted
+                                  ? AppColors.primary.withValues(alpha: 0.14)
+                                  : AppColors.transparent,
+                              borderRadius: BorderRadius.circular(8),
+                              border: isHighlighted
+                                  ? Border.all(
+                                      color: AppColors.primary,
+                                      width: 1.2,
+                                    )
+                                  : null,
+                            ),
+                            child: ListTile(
+                              dense: true,
+                              leading: Icon(
+                                opt.contains(' - ')
+                                    ? Icons.auto_awesome
+                                    : Icons.short_text_rounded,
+                                size: 16,
+                                color: isHighlighted
+                                    ? AppColors.primary
+                                    : AppColors.grey,
+                              ),
+                              title: Text(
+                                opt,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12.5,
+                                  color: isHighlighted ? AppColors.primary : null,
+                                ),
+                              ),
+                              onTap: () => onOptionSelected(opt),
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  }),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      fieldViewBuilder: (context, controller, focusNode, onEditingComplete) {
+        _descTextController = controller;
+        _descAutocompleteFocusNode = focusNode;
+        _descOnEditingComplete = onEditingComplete;
+        if (_descriptionController.text.isNotEmpty && controller.text.isEmpty) {
+          controller.text = _descriptionController.text;
+        }
+        return TextFormField(
+          controller: controller,
+          focusNode: focusNode,
+          textInputAction: TextInputAction.next,
+          onFieldSubmitted: (_) {
+            onEditingComplete();
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) FocusScope.of(context).nextFocus();
+            });
+          },
+          onChanged: (val) => _descriptionController.text = val,
+          inputFormatters: [DynamicCaseTextInputFormatter(casingStyle)],
+          textCapitalization: casingStyle == TextCasingStyle.uppercase
+              ? TextCapitalization.characters
+              : (casingStyle == TextCasingStyle.titleCase
+                  ? TextCapitalization.words
+                  : TextCapitalization.none),
+          decoration: InputDecoration(
+            labelText: 'Description / Size',
+            isDense: true,
+            prefixIcon: const Icon(Icons.straighten_outlined, size: 17),
+            hintText: casingStyle.apply('Search Desc + Size (e.g. TOP L)'),
+          ),
+        );
+      },
     );
 
     final qtyField = TextFormField(
