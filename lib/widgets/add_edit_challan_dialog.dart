@@ -1905,10 +1905,10 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ROW 1: UNIFORM CHALLAN HEADER & TOTALS
+          // ROW 1: UNIFORM CHALLAN HEADER & TOTALS (Date, Ch. No, Party, Challan ₹, Disc %, GST, Final ₹)
           LayoutBuilder(
             builder: (context, constraints) {
-              const minRowWidth = 960.0;
+              final minRowWidth = _hasGst ? 1320.0 : 1020.0;
               final rowWidth = constraints.maxWidth >= minRowWidth
                   ? constraints.maxWidth
                   : minRowWidth;
@@ -1922,13 +1922,19 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                     const SizedBox(width: 8),
                     Expanded(flex: 9, child: ordered(2, challanNoField)),
                     const SizedBox(width: 8),
-                    Expanded(flex: 26, child: ordered(3, partyAutocomplete)),
+                    Expanded(flex: _hasGst ? 22 : 26, child: ordered(3, partyAutocomplete)),
                     const SizedBox(width: 8),
-                    Expanded(flex: 12, child: ordered(8, challanAmtField)),
+                    Expanded(flex: 11, child: ordered(8, challanAmtField)),
                     const SizedBox(width: 8),
-                    Expanded(flex: 9, child: ordered(9, discountField)),
+                    Expanded(flex: 8, child: ordered(9, discountField)),
                     const SizedBox(width: 8),
-                    Expanded(flex: 12, child: ordered(10, finalAmtField)),
+                    ..._buildInlineGstAfterDiscount(
+                      context: context,
+                      isDark: isDark,
+                      ordered: ordered,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 11, child: ordered(15, finalAmtField)),
                   ],
                 ),
               );
@@ -1998,13 +2004,11 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         if (isMobile) ...[
           challanAmtField,
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(child: discountField),
-              const SizedBox(width: 10),
-              Expanded(child: finalAmtField),
-            ],
-          ),
+          discountField,
+          const SizedBox(height: 10),
+          gstSection,
+          const SizedBox(height: 10),
+          finalAmtField,
         ] else ...[
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2016,9 +2020,9 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
               Expanded(flex: 3, child: finalAmtField),
             ],
           ),
+          const SizedBox(height: 12),
+          gstSection,
         ],
-        const SizedBox(height: 14),
-        gstSection,
         const SizedBox(height: 14),
         notesField,
         const SizedBox(height: 16),
@@ -2057,202 +2061,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // 1. GST CHECKBOX + INLINE COMPACT FIELDS
-                ordered(
-                  11,
-                  InkWell(
-                    borderRadius: BorderRadius.circular(6),
-                    onTap: () => _toggleGst(!_hasGst),
-                    child: Container(
-                      height: 36,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      decoration: BoxDecoration(
-                        color: _hasGst
-                            ? AppColors.primary.withValues(alpha: 0.12)
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(
-                          color: _hasGst
-                              ? AppColors.primary.withValues(alpha: 0.5)
-                              : AppColors.dividerLine(context, alpha: 0.3),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: Checkbox(
-                              value: _hasGst,
-                              activeColor: AppColors.primary,
-                              onChanged: (v) => _toggleGst(v ?? false),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          const Text(
-                            'GST',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                if (_hasGst) ...[
-                  const SizedBox(width: 8),
-                  ordered(
-                    12,
-                    SizedBox(
-                      width: 82,
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _activePrefix,
-                        isDense: true,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: isDark ? AppColors.white : AppColors.lightText,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Prefix',
-                          isDense: true,
-                          labelStyle: lbl,
-                          floatingLabelStyle: flt,
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 8,
-                          ),
-                        ),
-                        items: _gstPrefixes
-                            .map(
-                              (p) => DropdownMenuItem(
-                                value: p,
-                                child: Text(p, style: const TextStyle(fontSize: 12)),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (p) {
-                          if (p != null) _selectPrefix(p);
-                        },
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  ordered(
-                    13,
-                    SizedBox(
-                      width: 135,
-                      child: Autocomplete<String>(
-                        initialValue: TextEditingValue(
-                          text: _gstBillNoController.text,
-                        ),
-                        optionsBuilder: (TextEditingValue textVal) {
-                          final q = textVal.text.trim().toUpperCase();
-                          if (q.isEmpty) return _gstPrefixes;
-                          return _gstPrefixes
-                              .where((p) => p.startsWith(q) || q.startsWith(p));
-                        },
-                        onSelected: _selectPrefix,
-                        fieldViewBuilder: (
-                          ctx,
-                          ctrl,
-                          node,
-                          onEditingComplete,
-                        ) {
-                          _gstBillTextController = ctrl;
-                          _gstAutocompleteFocusNode = node;
-                          _gstOnEditingComplete = onEditingComplete;
-                          return TextFormField(
-                            controller: ctrl,
-                            focusNode: node,
-                            textInputAction: TextInputAction.next,
-                            onFieldSubmitted: (_) {
-                              onEditingComplete();
-                              FocusScope.of(context).nextFocus();
-                            },
-                            style: const TextStyle(fontSize: 12),
-                            inputFormatters: const [
-                              DynamicCaseTextInputFormatter(
-                                TextCasingStyle.uppercase,
-                              ),
-                            ],
-                            decoration: const InputDecoration(
-                              labelText: 'GST Bill No.',
-                              hintText: 'JK-01',
-                              isDense: true,
-                              labelStyle: lbl,
-                              floatingLabelStyle: flt,
-                              contentPadding: pad,
-                            ),
-                            onChanged: (val) {
-                              if (_gstBillNoController.text != val) {
-                                _gstBillNoController.text = val;
-                                setState(() {});
-                              }
-                            },
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  ordered(
-                    14,
-                    SizedBox(
-                      width: 68,
-                      child: TextFormField(
-                        controller: _gstPercentageController,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        textInputAction: TextInputAction.next,
-                        onFieldSubmitted: (_) =>
-                            FocusScope.of(context).nextFocus(),
-                        style: const TextStyle(fontSize: 12),
-                        decoration: const InputDecoration(
-                          labelText: 'GST %',
-                          hintText: '5',
-                          isDense: true,
-                          labelStyle: lbl,
-                          floatingLabelStyle: flt,
-                          contentPadding: pad,
-                        ),
-                        onChanged: (_) => setState(() => _recalculateGst()),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  ordered(
-                    15,
-                    SizedBox(
-                      width: 96,
-                      child: TextFormField(
-                        controller: _gstAmountController,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        textInputAction: TextInputAction.next,
-                        onFieldSubmitted: (_) =>
-                            FocusScope.of(context).nextFocus(),
-                        style: const TextStyle(fontSize: 12),
-                        decoration: const InputDecoration(
-                          labelText: 'GST ₹',
-                          hintText: '0',
-                          isDense: true,
-                          labelStyle: lbl,
-                          floatingLabelStyle: flt,
-                          contentPadding: pad,
-                        ),
-                        onChanged: _onManualGstAmountChanged,
-                      ),
-                    ),
-                  ),
-                ],
-
-                const SizedBox(width: 10),
-                // 2. PAYMENT OPTION (CASH / CHEQUE)
+                // PAYMENT OPTION (CASH / CHEQUE)
                 ordered(
                   16,
                   SegmentedButton<PaymentOption>(
@@ -2563,6 +2372,190 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         ],
       ),
     );
+  }
+
+  List<Widget> _buildInlineGstAfterDiscount({
+    required BuildContext context,
+    required bool isDark,
+    required Widget Function(double order, Widget child) ordered,
+  }) {
+    const pad = EdgeInsets.symmetric(horizontal: 9, vertical: 10);
+    const lbl = TextStyle(fontSize: 12);
+    const flt = TextStyle(fontSize: 11);
+
+    return [
+      ordered(
+        10,
+        InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => _toggleGst(!_hasGst),
+          child: Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(
+              color: _hasGst
+                  ? AppColors.primary.withValues(alpha: 0.12)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: _hasGst
+                    ? AppColors.primary.withValues(alpha: 0.5)
+                    : AppColors.dividerLine(context, alpha: 0.35),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: Checkbox(
+                    value: _hasGst,
+                    activeColor: AppColors.primary,
+                    onChanged: (v) => _toggleGst(v ?? false),
+                  ),
+                ),
+                const SizedBox(width: 5),
+                const Text(
+                  'GST',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      if (_hasGst) ...[
+        const SizedBox(width: 6),
+        ordered(
+          11,
+          SizedBox(
+            width: 78,
+            child: DropdownButtonFormField<String>(
+              initialValue: _activePrefix,
+              isDense: true,
+              style: TextStyle(
+                fontSize: 12,
+                color: isDark ? AppColors.white : AppColors.lightText,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Prefix',
+                isDense: true,
+                labelStyle: lbl,
+                floatingLabelStyle: flt,
+                contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              ),
+              items: _gstPrefixes
+                  .map(
+                    (p) => DropdownMenuItem(
+                      value: p,
+                      child: Text(p, style: const TextStyle(fontSize: 12)),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (p) {
+                if (p != null) _selectPrefix(p);
+              },
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        ordered(
+          12,
+          SizedBox(
+            width: 118,
+            child: Autocomplete<String>(
+              initialValue: TextEditingValue(text: _gstBillNoController.text),
+              optionsBuilder: (TextEditingValue textVal) {
+                final q = textVal.text.trim().toUpperCase();
+                if (q.isEmpty) return _gstPrefixes;
+                return _gstPrefixes
+                    .where((p) => p.startsWith(q) || q.startsWith(p));
+              },
+              onSelected: _selectPrefix,
+              fieldViewBuilder: (ctx, ctrl, node, onEditingComplete) {
+                _gstBillTextController = ctrl;
+                _gstAutocompleteFocusNode = node;
+                _gstOnEditingComplete = onEditingComplete;
+                return TextFormField(
+                  controller: ctrl,
+                  focusNode: node,
+                  textInputAction: TextInputAction.next,
+                  onFieldSubmitted: (_) {
+                    onEditingComplete();
+                    FocusScope.of(context).nextFocus();
+                  },
+                  style: const TextStyle(fontSize: 12.5),
+                  inputFormatters: const [
+                    DynamicCaseTextInputFormatter(TextCasingStyle.uppercase),
+                  ],
+                  decoration: const InputDecoration(
+                    labelText: 'GST Bill No.',
+                    hintText: 'JK-01',
+                    isDense: true,
+                    labelStyle: lbl,
+                    floatingLabelStyle: flt,
+                    contentPadding: pad,
+                  ),
+                  onChanged: (val) {
+                    if (_gstBillNoController.text != val) {
+                      _gstBillNoController.text = val;
+                      setState(() {});
+                    }
+                  },
+                );
+              },
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        ordered(
+          13,
+          SizedBox(
+            width: 64,
+            child: TextFormField(
+              controller: _gstPercentageController,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              textInputAction: TextInputAction.next,
+              onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+              style: const TextStyle(fontSize: 12.5),
+              decoration: const InputDecoration(
+                labelText: 'GST %',
+                hintText: '5',
+                isDense: true,
+                labelStyle: lbl,
+                floatingLabelStyle: flt,
+                contentPadding: pad,
+              ),
+              onChanged: (_) => setState(() => _recalculateGst()),
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        ordered(
+          14,
+          SizedBox(
+            width: 88,
+            child: TextFormField(
+              controller: _gstAmountController,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              textInputAction: TextInputAction.next,
+              onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+              style: const TextStyle(fontSize: 12.5),
+              decoration: const InputDecoration(
+                labelText: 'GST ₹',
+                hintText: '0',
+                isDense: true,
+                labelStyle: lbl,
+                floatingLabelStyle: flt,
+                contentPadding: pad,
+              ),
+              onChanged: _onManualGstAmountChanged,
+            ),
+          ),
+        ),
+      ],
+    ];
   }
 
   Widget _shortcutHintChip(String keys, String label) {
