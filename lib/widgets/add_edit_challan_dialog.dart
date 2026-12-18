@@ -64,6 +64,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   VoidCallback? _descOnEditingComplete;
 
   String? _selectedGstPrefix;
+  String _lastSyncedPrimaryDesign = '';
   bool _hasGst = false;
   double? _manualPreGstFinalAmt;
   String? _lastSyncedFinalAmount;
@@ -562,7 +563,12 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
           }
         }
       }
-      _extraItems.add(_ExtraLineItemControllers());
+      _extraItems.add(
+        _ExtraLineItemControllers(
+          designNo: _designNoController.text.trim(),
+        ),
+      );
+      _lastSyncedPrimaryDesign = _designNoController.text.trim().toUpperCase();
     });
     _recalculateMultiItemTotal();
   }
@@ -793,6 +799,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         _challanNoController.clear();
       }
       _designNoController.clear();
+      _lastSyncedPrimaryDesign = '';
       _descriptionController.clear();
       _descTextController?.clear();
       _qtyController.clear();
@@ -1377,6 +1384,16 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
             useExcelRow ? null : const Icon(Icons.style_outlined, size: 17),
         hintText: 'D-101',
       ),
+      onChanged: (val) {
+        final upper = val.trim().toUpperCase();
+        for (final extra in _extraItems) {
+          final cur = extra.designNoController.text.trim().toUpperCase();
+          if (cur.isEmpty || cur == _lastSyncedPrimaryDesign) {
+            extra.designNoController.text = val.toUpperCase();
+          }
+        }
+        _lastSyncedPrimaryDesign = upper;
+      },
     );
 
     final descProvider = context.read<ChallanProvider>();
@@ -2449,43 +2466,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         ordered(
           11,
           SizedBox(
-            width: 58,
-            child: DropdownButtonFormField<String>(
-              initialValue: _activePrefix,
-              isDense: true,
-              icon: const SizedBox.shrink(),
-              iconSize: 0,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: isDark ? AppColors.white : AppColors.lightText,
-              ),
-              decoration: const InputDecoration(
-                labelText: 'Prefix',
-                isDense: true,
-                labelStyle: lbl,
-                floatingLabelStyle: flt,
-                contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-              ),
-              items: _gstPrefixes
-                  .map(
-                    (p) => DropdownMenuItem(
-                      value: p,
-                      child: Text(p, style: const TextStyle(fontSize: 12)),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (p) {
-                if (p != null) _selectPrefix(p);
-              },
-            ),
-          ),
-        ),
-        const SizedBox(width: 6),
-        ordered(
-          12,
-          SizedBox(
-            width: 118,
+            width: 122,
             child: Autocomplete<String>(
               initialValue: TextEditingValue(text: _gstBillNoController.text),
               optionsBuilder: (TextEditingValue textVal) {
