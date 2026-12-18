@@ -7,6 +7,7 @@ import '../providers/challan_provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
 import '../widgets/common/app_ui.dart';
+import '../widgets/password_confirmation_dialog.dart';
 import '../widgets/view_challan_dialog.dart';
 
 /// Matches all non-deleted Cheque [challans] belonging to a given [account].
@@ -74,16 +75,45 @@ class _BanksViewState extends State<BanksView> {
       return;
     }
 
-    await provider.addBankAccount(
+    final added = await provider.addBankAccount(
       bankName: bank,
       accountName: accName,
       accountNumber: accNo,
       ifscCode: ifsc,
     );
+    if (!added) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('This Bank Account already exists.'),
+            backgroundColor: AppColors.warningText,
+          ),
+        );
+      }
+      return;
+    }
     _bankNameController.clear();
     _accountNameController.clear();
     _accountNumberController.clear();
     _ifscController.clear();
+  }
+
+  Future<void> _confirmDeleteBank(
+    ChallanProvider provider,
+    BankAccount acc,
+  ) async {
+    final confirmed = await promptPasswordConfirmation(
+      context,
+      title: 'Delete Bank Account',
+      message:
+          'Enter your password/PIN to delete "${acc.displayLabel}". Saved challans will not be affected.',
+      actionLabel: AppStrings.delete,
+      icon: Icons.delete_outline,
+      iconColor: AppColors.warningText,
+    );
+    if (confirmed == true && mounted) {
+      await provider.deleteBankAccount(acc.id);
+    }
   }
 
   Future<void> _showEditDialog(
@@ -627,7 +657,7 @@ class _BanksViewState extends State<BanksView> {
                                               padding: EdgeInsets.zero,
                                               tooltip: AppStrings.delete,
                                               onPressed: () =>
-                                                  provider.deleteBankAccount(acc.id),
+                                                  _confirmDeleteBank(provider, acc),
                                             ),
                                           ),
                                         ],
@@ -851,7 +881,7 @@ class _BankLedgerDialogState extends State<BankLedgerDialog> {
                             Expanded(flex: 2, child: AppTableHeaderCell('CHEQUE NO.')),
                             SizedBox(width: 96, child: AppTableHeaderCell('CHQ DATE')),
                             SizedBox(
-                              width: 96,
+                              width: 145,
                               child: AppTableHeaderCell(
                                 'STATUS',
                                 alignment: Alignment.center,
@@ -942,26 +972,51 @@ class _BankLedgerDialogState extends State<BankLedgerDialog> {
                                         ),
                                       ),
                                       SizedBox(
-                                        width: 96,
-                                        child: Center(
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 8,
-                                              vertical: 2,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: stColor.withValues(alpha: 0.14),
-                                              borderRadius: BorderRadius.circular(5),
-                                            ),
-                                            child: Text(
-                                              chq.status.label,
-                                              style: TextStyle(
-                                                fontSize: 10.5,
-                                                fontWeight: FontWeight.bold,
-                                                color: stColor,
+                                        width: 145,
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 8,
+                                                vertical: 2,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: stColor.withValues(alpha: 0.14),
+                                                borderRadius: BorderRadius.circular(5),
+                                              ),
+                                              child: Text(
+                                                chq.status.label,
+                                                style: TextStyle(
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: stColor,
+                                                ),
                                               ),
                                             ),
-                                          ),
+                                            if (chq.status != ChequeStatus.cleared)
+                                              IconButton(
+                                                icon: const Icon(
+                                                  Icons.check_circle_outline,
+                                                  size: 16,
+                                                  color: AppColors.successText,
+                                                ),
+                                                padding: EdgeInsets.zero,
+                                                constraints: const BoxConstraints(
+                                                  minWidth: 26,
+                                                  minHeight: 26,
+                                                ),
+                                                tooltip: 'Mark Cheque Cleared',
+                                                onPressed: () async {
+                                                  final updated = c.copyWith(
+                                                    chequeDetails: chq.copyWith(
+                                                      status: ChequeStatus.cleared,
+                                                    ),
+                                                  );
+                                                  await provider.updateChallan(updated);
+                                                },
+                                              ),
+                                          ],
                                         ),
                                       ),
                                       Expanded(

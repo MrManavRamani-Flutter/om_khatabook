@@ -49,6 +49,7 @@ class StorageService {
   static const String _keyChallanDescriptions = 'om_challan_descriptions_v1';
   static const String _keyChallanSizes = 'om_challan_sizes_v1';
   static const String _keyBankAccounts = 'om_bank_accounts_v1';
+  static const String _keyLastUsedChallanDate = 'om_last_used_challan_date_v1';
   static const String _keyCashBookEntries = 'om_cash_book_entries_v1';
   static const String _keyCashBookAlertLimit = 'om_cash_book_alert_limit_v1';
   static const String _keyUiScale = 'om_ui_scale_v1';
@@ -840,6 +841,16 @@ class StorageService {
       _keyBankAccounts,
       jsonEncode(accounts.map((a) => a.toJson()).toList()),
     );
+  }
+
+  DateTime? loadLastUsedChallanDate() {
+    final raw = _prefs.getString(_keyLastUsedChallanDate);
+    if (raw == null || raw.isEmpty) return null;
+    return DateTime.tryParse(raw);
+  }
+
+  Future<void> saveLastUsedChallanDate(DateTime date) async {
+    await _prefs.setString(_keyLastUsedChallanDate, date.toIso8601String());
   }
 
   // --- BACKUP & RESTORE ---

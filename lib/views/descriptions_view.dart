@@ -5,6 +5,7 @@ import '../models/challan_entry.dart';
 import '../providers/challan_provider.dart';
 import '../theme/app_colors.dart';
 import '../widgets/common/app_ui.dart';
+import '../widgets/password_confirmation_dialog.dart';
 
 /// Dedicated section to manage Challan Item Descriptions and Sizes.
 /// Both lists are automatically combined (`Description - Size`) inside
@@ -42,6 +43,42 @@ class _DescriptionsViewState extends State<DescriptionsView> {
     if (text.isEmpty) return;
     await provider.addChallanSize(text);
     _newSizeController.clear();
+  }
+
+  Future<void> _confirmDeleteDescription(
+    ChallanProvider provider,
+    int idx,
+    String label,
+  ) async {
+    final confirmed = await promptPasswordConfirmation(
+      context,
+      title: 'Delete Description',
+      message: 'Enter your password/PIN to delete "$label" from presets.',
+      actionLabel: AppStrings.delete,
+      icon: Icons.delete_outline,
+      iconColor: AppColors.warningText,
+    );
+    if (confirmed == true && mounted) {
+      await provider.deleteChallanDescription(idx);
+    }
+  }
+
+  Future<void> _confirmDeleteSize(
+    ChallanProvider provider,
+    int idx,
+    String label,
+  ) async {
+    final confirmed = await promptPasswordConfirmation(
+      context,
+      title: 'Delete Size',
+      message: 'Enter your password/PIN to delete size "$label" from presets.',
+      actionLabel: AppStrings.delete,
+      icon: Icons.delete_outline,
+      iconColor: AppColors.warningText,
+    );
+    if (confirmed == true && mounted) {
+      await provider.deleteChallanSize(idx);
+    }
   }
 
   Future<void> _showRenameDialog({
@@ -184,7 +221,11 @@ class _DescriptionsViewState extends State<DescriptionsView> {
                             initialValue: current,
                             onSave: (v) => provider.updateChallanDescription(idx, v),
                           ),
-                          onDelete: (idx) => provider.deleteChallanDescription(idx),
+                          onDelete: (idx) => _confirmDeleteDescription(
+                            provider,
+                            idx,
+                            descriptions[idx],
+                          ),
                           shrinkWrap: true,
                         ),
                         const SizedBox(height: 14),
@@ -202,7 +243,11 @@ class _DescriptionsViewState extends State<DescriptionsView> {
                             initialValue: current,
                             onSave: (v) => provider.updateChallanSize(idx, v),
                           ),
-                          onDelete: (idx) => provider.deleteChallanSize(idx),
+                          onDelete: (idx) => _confirmDeleteSize(
+                            provider,
+                            idx,
+                            sizes[idx],
+                          ),
                           shrinkWrap: true,
                         ),
                       ],
@@ -226,8 +271,11 @@ class _DescriptionsViewState extends State<DescriptionsView> {
                               onSave: (v) =>
                                   provider.updateChallanDescription(idx, v),
                             ),
-                            onDelete: (idx) =>
-                                provider.deleteChallanDescription(idx),
+                            onDelete: (idx) => _confirmDeleteDescription(
+                              provider,
+                              idx,
+                              descriptions[idx],
+                            ),
                           ),
                         ),
                         const SizedBox(width: 16),
@@ -246,7 +294,11 @@ class _DescriptionsViewState extends State<DescriptionsView> {
                               initialValue: current,
                               onSave: (v) => provider.updateChallanSize(idx, v),
                             ),
-                            onDelete: (idx) => provider.deleteChallanSize(idx),
+                            onDelete: (idx) => _confirmDeleteSize(
+                            provider,
+                            idx,
+                            sizes[idx],
+                          ),
                           ),
                         ),
                       ],

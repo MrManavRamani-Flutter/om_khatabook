@@ -419,13 +419,9 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 child: Column(
                   children: [
-                    Tooltip(
-                      message: '$userName (${AppStrings.customizeLogoTooltip})',
-                      child: AppLogoWidget(
-                        size: 40,
-                        showEditBadge: true,
-                        onTap: () => _navigateToSettings(categoryIndex: 0),
-                      ),
+                    AppLogoWidget(
+                      size: 38,
+                      showEditBadge: false,
                     ),
                     const SizedBox(height: 10),
                     IconButton(
@@ -437,48 +433,37 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                 ),
               )
             : Container(
-                padding: const EdgeInsets.fromLTRB(14, 16, 8, 14),
+                padding: const EdgeInsets.fromLTRB(14, 14, 8, 12),
                 child: Row(
                   children: [
-                    Tooltip(
-                      message: AppStrings.customizeLogoTooltip,
-                      child: AppLogoWidget(
-                        size: 42,
-                        showEditBadge: true,
-                        onTap: () => _navigateToSettings(categoryIndex: 0),
-                      ),
+                    const AppLogoWidget(
+                      size: 40,
+                      showEditBadge: false,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: InkWell(
-                        onTap: () => _navigateToSettings(categoryIndex: 0),
-                        borderRadius: BorderRadius.circular(6),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                provider.companyName,
-                                style: const TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: -0.2,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              Text(
-                                provider.companyTagline,
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.mutedBodyText(context),
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            provider.companyName,
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: -0.2,
+                            ),
+                            overflow: TextOverflow.ellipsis,
                           ),
-                        ),
+                          Text(
+                            provider.companyTagline,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.mutedBodyText(context),
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
                     ),
                     if (!isDrawer)
@@ -589,14 +574,6 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                 isCollapsed: isCollapsed,
                 isDrawer: isDrawer,
               ),
-              _buildNavItem(
-                index: 6,
-                icon: Icons.settings_outlined,
-                activeIcon: Icons.settings,
-                label: AppStrings.navSettings,
-                isCollapsed: isCollapsed,
-                isDrawer: isDrawer,
-              ),
             ],
           ),
         ),
@@ -677,72 +654,160 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
 
         const Divider(height: 1),
 
-        // FOOTER: PROFILE DETAILS
+        // BOTTOM FOOTER: SETTINGS, LOGOUT & APP VERSION
         isCollapsed
             ? Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Tooltip(
-                  message: '$userName (${AppStrings.customizeLogoTooltip})',
-                  child: IconButton(
-                    icon: const Icon(Icons.tune_outlined, size: 20),
-                    tooltip: AppStrings.settingsAndProfile,
-                    onPressed: () => _navigateToSettings(categoryIndex: 0),
-                  ),
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Column(
+                  children: [
+                    IconButton(
+                      icon: Icon(
+                        _selectedIndex == 6
+                            ? Icons.settings
+                            : Icons.settings_outlined,
+                        size: 20,
+                        color: _selectedIndex == 6 ? AppColors.primary : null,
+                      ),
+                      tooltip: AppStrings.navSettings,
+                      onPressed: () => _navigateToSettings(categoryIndex: 0),
+                    ),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.logout_rounded,
+                        size: 19,
+                        color: AppColors.warningText,
+                      ),
+                      tooltip: 'Logout',
+                      onPressed: () => context.read<AuthProvider>().logout(),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      AppStrings.appVersion,
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        color: AppColors.mutedBodyText(context, alpha: 0.7),
+                      ),
+                    ),
+                  ],
                 ),
               )
             : Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                child: InkWell(
-                  onTap: () {
-                    if (isDrawer) Navigator.of(context).pop();
-                    _navigateToSettings(categoryIndex: 0);
-                  },
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: AppColors.dividerLine(context, alpha: 0.05),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: AppColors.dividerLine(context, alpha: 0.12),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.business_outlined, size: 18, color: AppColors.primary),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                provider.companyName,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              Text(
-                                userName,
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  color: AppColors.mutedBodyText(context, alpha: 0.75),
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () {
+                        if (isDrawer) Navigator.of(context).pop();
+                        _navigateToSettings(categoryIndex: 0);
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _selectedIndex == 6
+                              ? AppColors.primary.withValues(alpha: 0.14)
+                              : AppColors.dividerLine(context, alpha: 0.06),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: _selectedIndex == 6
+                                ? AppColors.primary.withValues(alpha: 0.45)
+                                : AppColors.dividerLine(context, alpha: 0.14),
                           ),
                         ),
-                        Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 11,
-                          color: AppColors.mutedBodyText(context, alpha: 0.5),
+                        child: Row(
+                          children: [
+                            Icon(
+                              _selectedIndex == 6
+                                  ? Icons.settings
+                                  : Icons.settings_outlined,
+                              size: 16,
+                              color: _selectedIndex == 6
+                                  ? AppColors.primary
+                                  : null,
+                            ),
+                            const SizedBox(width: 8),
+                            const Expanded(
+                              child: Text(
+                                AppStrings.navSettings,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            Text(
+                              AppStrings.appVersion,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.mutedBodyText(context, alpha: 0.75),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            userName,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: AppColors.mutedBodyText(context, alpha: 0.75),
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(6),
+                          onTap: () {
+                            if (isDrawer) Navigator.of(context).pop();
+                            context.read<AuthProvider>().logout();
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.warningBgLight.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: AppColors.warningBorder.withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.logout_rounded,
+                                  size: 13,
+                                  color: AppColors.warningText,
+                                ),
+                                SizedBox(width: 4),
+                                Text(
+                                  'Logout',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.warningText,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ],
                     ),
-                  ),
+                  ],
                 ),
               ),
       ],

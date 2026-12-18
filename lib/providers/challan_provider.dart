@@ -456,6 +456,7 @@ class ChallanProvider extends ChangeNotifier {
     _challanDescriptions = await _storage.loadChallanDescriptions();
     _challanSizes = await _storage.loadChallanSizes();
     _bankAccounts = await _storage.loadBankAccounts();
+    _lastUsedChallanDate = _storage.loadLastUsedChallanDate();
     _cashBookEntries = await _storage.loadCashBookEntries();
     _cashBookEntries.sort((a, b) => b.date.compareTo(a.date));
     _cashBookAlertLimit = _storage.cashBookAlertLimit;
@@ -1155,7 +1156,7 @@ class ChallanProvider extends ChangeNotifier {
   // --- BANK ACCOUNTS (CHEQUE DEPOSIT MASTER) ---
   List<BankAccount> get bankAccounts => List.unmodifiable(_bankAccounts);
 
-  Future<void> addBankAccount({
+  Future<bool> addBankAccount({
     required String bankName,
     required String accountName,
     required String accountNumber,
@@ -1165,7 +1166,14 @@ class ChallanProvider extends ChangeNotifier {
     final cleanAccName = formatCasedText(accountName.trim());
     final cleanAccNo = accountNumber.trim().toUpperCase();
     final cleanIfsc = ifscCode.trim().toUpperCase();
-    if (cleanBank.isEmpty) return;
+    if (cleanBank.isEmpty) return false;
+
+    final isDuplicate = _bankAccounts.any(
+      (b) =>
+          b.bankName.trim().toLowerCase() == cleanBank.toLowerCase() &&
+          b.accountNumber.trim().toUpperCase() == cleanAccNo,
+    );
+    if (isDuplicate) return false;
 
     final account = BankAccount(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -1178,6 +1186,7 @@ class ChallanProvider extends ChangeNotifier {
     _bankAccounts.insert(0, account);
     await _storage.saveBankAccounts(_bankAccounts);
     notifyListeners();
+    return true;
   }
 
   Future<void> updateBankAccount(BankAccount updated) async {
@@ -1202,6 +1211,7 @@ class ChallanProvider extends ChangeNotifier {
   // --- STICKY CHALLAN DATE & AUTO-NEXT CHALLAN NO ---
   void rememberChallanDate(DateTime date) {
     _lastUsedChallanDate = date;
+    _storage.saveLastUsedChallanDate(date);
   }
 
   DateTime get defaultNextChallanDate {
@@ -1587,6 +1597,7 @@ class ChallanProvider extends ChangeNotifier {
     _challans.insert(0, entry);
     _lastUsedChallanDate = date;
     _lastAddedChallanNo = challanNo.trim();
+    await _storage.saveLastUsedChallanDate(date);
     await _storage.saveChallans(_challans);
 
     await logAction(

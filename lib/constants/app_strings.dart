@@ -24,6 +24,7 @@ class AppStrings {
   static const String navCashbook = 'Cashbook';
   static const String navTrash = 'Trash';
   static const String navSettings = 'Settings';
+  static const String appVersion = 'v2.5.0';
 
   // Mobile Bottom Bar Labels
   static const String mobileTabChallans = 'Challans';
