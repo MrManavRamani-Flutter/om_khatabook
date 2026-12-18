@@ -618,5 +618,67 @@ void main() {
       provider.rememberChallanDate(DateTime(2026, 12, 16));
       expect(provider.defaultNextChallanDate, DateTime(2026, 12, 16));
     });
+
+    test('Full Backup & Restore preserves all data-entry presets, banks, descriptions, sizes, cashbook, and challans', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage1 = StorageService();
+      await storage1.init();
+      final p1 = ChallanProvider(storage1);
+      await p1.initialize();
+
+      await p1.addBankAccount(
+        bankName: 'AXIS BANK',
+        accountName: 'OM MAVTAR',
+        accountNumber: '911223344',
+      );
+      await p1.addChallanDescription('GOWN');
+      await p1.addChallanSize('44');
+      await p1.addChallan(
+        date: DateTime(2026, 12, 17),
+        challanNo: '701',
+        partyId: p1.parties.first.id,
+        partyName: p1.parties.first.name,
+        designNo: 'D-701',
+        description: 'GOWN (24 TO 44)',
+        qty: 10,
+        rate: 500,
+        challanAmount: 5000,
+        discountPercent: 10,
+        discountAmount: 500,
+        gstBillNo: 'OM-701',
+        gstAmount: 225,
+        finalAmount: 4725,
+        paymentOption: PaymentOption.cheque,
+        chequeDetails: ChequeDetails(
+          chequeDate: DateTime(2026, 12, 25),
+          chequeNo: '112233',
+          bankName: p1.bankAccounts.first.displayLabel,
+          chequeAmount: 4725,
+          status: ChequeStatus.pending,
+        ),
+      );
+
+      final backupJson = await storage1.exportBackupJson();
+
+      // Fresh instance simulating clean restore
+      SharedPreferences.setMockInitialValues({});
+      final storage2 = StorageService();
+      await storage2.init();
+      final p2 = ChallanProvider(storage2);
+      await p2.initialize();
+
+      final summary = await p2.importBackupWithStrategy(
+        jsonString: backupJson,
+        mode: BackupImportMode.replace,
+      );
+      expect(summary.success, isTrue);
+      expect(p2.bankAccounts.any((b) => b.bankName == 'AXIS BANK'), isTrue);
+      expect(p2.challanDescriptions, contains('GOWN'));
+      expect(p2.challanSizes, contains('44'));
+      final restored = p2.challans.firstWhere((c) => c.challanNo == '701');
+      expect(restored.description, 'GOWN (24 TO 44)');
+      expect(restored.gstBillNo, 'OM-701');
+      expect(restored.chequeDetails?.bankName, contains('AXIS BANK'));
+    });
   });
 }

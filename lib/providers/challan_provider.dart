@@ -52,6 +52,11 @@ class BackupAnalysisResult {
   final List<Party> parties;
   final List<IncomeExpenseEntry> incomeExpenseEntries;
   final List<LedgerCategoryItem> ledgerCategoryItems;
+  final List<BankAccount> bankAccounts;
+  final List<String> challanDescriptions;
+  final List<String> challanSizes;
+  final List<CashBookEntry> cashBookEntries;
+  final double? cashBookAlertLimit;
   final Map<String, dynamic>? branding;
   final bool isPartialOrLegacy;
   final int totalChallans;
@@ -64,6 +69,11 @@ class BackupAnalysisResult {
     this.parties = const [],
     this.incomeExpenseEntries = const [],
     this.ledgerCategoryItems = const [],
+    this.bankAccounts = const [],
+    this.challanDescriptions = const [],
+    this.challanSizes = const [],
+    this.cashBookEntries = const [],
+    this.cashBookAlertLimit,
     this.branding,
     this.isPartialOrLegacy = false,
     this.totalChallans = 0,
@@ -2039,7 +2049,60 @@ class ChallanProvider extends ChangeNotifier {
         }
       }
 
-      if (parsedChallans.isEmpty && parsedParties.isEmpty && parsedEntries.isEmpty && parsedCategoryItems.isEmpty && brandingMap == null) {
+      final parsedBanks = <BankAccount>[];
+      final parsedDescs = <String>[];
+      final parsedSizes = <String>[];
+      final parsedCashBook = <CashBookEntry>[];
+      double? parsedCashLimit;
+
+      if (decoded is Map) {
+        final rawBanks = decoded['bankAccounts'];
+        if (rawBanks is List) {
+          for (final item in rawBanks) {
+            if (item is Map) {
+              try {
+                final b = BankAccount.fromJson(Map<String, dynamic>.from(item));
+                if (b.bankName.trim().isNotEmpty) parsedBanks.add(b);
+              } catch (_) {}
+            }
+          }
+        }
+        final rawDescs = decoded['challanDescriptions'];
+        if (rawDescs is List) {
+          for (final d in rawDescs) {
+            final s = d.toString().trim();
+            if (s.isNotEmpty) parsedDescs.add(s);
+          }
+        }
+        final rawSizes = decoded['challanSizes'];
+        if (rawSizes is List) {
+          for (final sz in rawSizes) {
+            final s = sz.toString().trim();
+            if (s.isNotEmpty) parsedSizes.add(s);
+          }
+        }
+        final rawCash = decoded['cashBookEntries'];
+        if (rawCash is List) {
+          for (final item in rawCash) {
+            if (item is Map) {
+              try {
+                parsedCashBook.add(CashBookEntry.fromJson(Map<String, dynamic>.from(item)));
+              } catch (_) {}
+            }
+          }
+        }
+        if (decoded['cashBookAlertLimit'] is num) {
+          parsedCashLimit = (decoded['cashBookAlertLimit'] as num).toDouble();
+        }
+      }
+
+      if (parsedChallans.isEmpty &&
+          parsedParties.isEmpty &&
+          parsedEntries.isEmpty &&
+          parsedCategoryItems.isEmpty &&
+          parsedBanks.isEmpty &&
+          parsedCashBook.isEmpty &&
+          brandingMap == null) {
         return BackupAnalysisResult(
           isValid: false,
           errorMessage: 'No challan records or parties could be identified in the provided file.',
@@ -2052,6 +2115,11 @@ class ChallanProvider extends ChangeNotifier {
         parties: parsedParties,
         incomeExpenseEntries: parsedEntries,
         ledgerCategoryItems: parsedCategoryItems,
+        bankAccounts: parsedBanks,
+        challanDescriptions: parsedDescs,
+        challanSizes: parsedSizes,
+        cashBookEntries: parsedCashBook,
+        cashBookAlertLimit: parsedCashLimit,
         branding: brandingMap,
         isPartialOrLegacy: isPartial,
         totalChallans: parsedChallans.length,
@@ -2124,6 +2192,36 @@ class ChallanProvider extends ChangeNotifier {
       } else if (_ledgerCategoryItems.isEmpty) {
         _ledgerCategoryItems = LedgerCategoryItem.defaultItems();
         await _storage.saveLedgerCategoryItems(_ledgerCategoryItems);
+      }
+
+      if (analysis.bankAccounts.isNotEmpty) {
+        _bankAccounts = List.from(analysis.bankAccounts);
+        await _storage.saveBankAccounts(_bankAccounts);
+      }
+      if (analysis.challanDescriptions.isNotEmpty) {
+        _challanDescriptions = List.from(analysis.challanDescriptions);
+        await _storage.saveChallanDescriptions(_challanDescriptions);
+      }
+      if (analysis.challanSizes.isNotEmpty) {
+        _challanSizes = List.from(analysis.challanSizes);
+        await _storage.saveChallanSizes(_challanSizes);
+      }
+      if (analysis.cashBookEntries.isNotEmpty) {
+        _cashBookEntries = List.from(analysis.cashBookEntries);
+        _cashBookEntries.sort((a, b) => b.date.compareTo(a.date));
+        await _storage.saveCashBookEntries(_cashBookEntries);
+      }
+      if (analysis.cashBookAlertLimit != null) {
+        _cashBookAlertLimit = analysis.cashBookAlertLimit!;
+        await _storage.setCashBookAlertLimit(_cashBookAlertLimit);
+      }
+      if (_challans.isNotEmpty) {
+        final latest = _challans.reduce(
+          (a, b) => a.createdAt.isAfter(b.createdAt) ? a : b,
+        );
+        _lastUsedChallanDate = latest.date;
+        _lastAddedChallanNo = latest.challanNo;
+        await _storage.saveLastUsedChallanDate(latest.date);
       }
 
       if (importBranding && analysis.branding != null) {
@@ -2284,6 +2382,44 @@ class ChallanProvider extends ChangeNotifier {
       } else if (_ledgerCategoryItems.isEmpty) {
         _ledgerCategoryItems = LedgerCategoryItem.defaultItems();
         await _storage.saveLedgerCategoryItems(_ledgerCategoryItems);
+      }
+
+      if (analysis.bankAccounts.isNotEmpty) {
+        for (final bank in analysis.bankAccounts) {
+          final exists = _bankAccounts.any(
+            (b) =>
+                b.id == bank.id ||
+                (b.bankName.trim().toLowerCase() == bank.bankName.trim().toLowerCase() &&
+                    b.accountNumber.trim().toUpperCase() == bank.accountNumber.trim().toUpperCase()),
+          );
+          if (!exists) _bankAccounts.add(bank);
+        }
+        await _storage.saveBankAccounts(_bankAccounts);
+      }
+      if (analysis.challanDescriptions.isNotEmpty) {
+        for (final d in analysis.challanDescriptions) {
+          if (!_challanDescriptions.any((x) => x.toLowerCase() == d.toLowerCase())) {
+            _challanDescriptions.add(d);
+          }
+        }
+        await _storage.saveChallanDescriptions(_challanDescriptions);
+      }
+      if (analysis.challanSizes.isNotEmpty) {
+        for (final s in analysis.challanSizes) {
+          if (!_challanSizes.any((x) => x.toLowerCase() == s.toLowerCase())) {
+            _challanSizes.add(s);
+          }
+        }
+        await _storage.saveChallanSizes(_challanSizes);
+      }
+      if (analysis.cashBookEntries.isNotEmpty) {
+        for (final entry in analysis.cashBookEntries) {
+          if (!_cashBookEntries.any((e) => e.id == entry.id)) {
+            _cashBookEntries.add(entry);
+          }
+        }
+        _cashBookEntries.sort((a, b) => b.date.compareTo(a.date));
+        await _storage.saveCashBookEntries(_cashBookEntries);
       }
 
       if (importBranding && analysis.branding != null) {
