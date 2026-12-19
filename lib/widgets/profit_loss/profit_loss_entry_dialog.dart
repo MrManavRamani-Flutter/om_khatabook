@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../constants/app_strings.dart';
+import '../../models/challan_entry.dart';
 import '../../models/income_expense_entry.dart';
 import '../../models/ledger_category_item.dart';
 import '../../providers/challan_provider.dart';
@@ -53,6 +54,8 @@ class _ProfitLossEntryDialogState extends State<ProfitLossEntryDialog> {
   late final TextEditingController _amountController;
   late final TextEditingController _categoryController;
   late final TextEditingController _notesController;
+  bool _isChallanLocked = false;
+  TextEditingController? _particularTextController;
 
   bool get _isEdit => widget.entryToEdit != null;
 
@@ -71,6 +74,8 @@ class _ProfitLossEntryDialogState extends State<ProfitLossEntryDialog> {
       text: e?.category ?? (_type == EntryType.expense ? 'Utility & Bills' : 'Party Sales'),
     );
     _notesController = TextEditingController(text: e?.notes ?? '');
+    _isChallanLocked = e != null &&
+        (e.category == 'Challan Pending' || e.category == 'Challan Income');
   }
 
   @override
@@ -175,9 +180,13 @@ class _ProfitLossEntryDialogState extends State<ProfitLossEntryDialog> {
     if (!mounted) return;
 
     if (addNext) {
-      _particularController.clear();
-      _amountController.clear();
-      _notesController.clear();
+      setState(() {
+        _particularController.clear();
+        _particularTextController?.clear();
+        _amountController.clear();
+        _notesController.clear();
+        _isChallanLocked = false;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Saved "$part" (${Formatters.currency(amt)}). Ready for next entry.'),
@@ -190,25 +199,106 @@ class _ProfitLossEntryDialogState extends State<ProfitLossEntryDialog> {
     }
   }
 
+  List<LedgerCategoryItem> _buildIncomeSuggestions(
+    ChallanProvider provider,
+    List<LedgerCategoryItem> baseItems,
+  ) {
+    final out = <LedgerCategoryItem>[];
+    final partyPending = <String, ({String name, double amount})>{};
+    final partyReceived = <String, ({String name, double amount})>{};
+
+    for (final c in provider.challans) {
+      final pName = c.partyName.trim();
+      final key = pName.toLowerCase();
+      if (c.remainingAmount > 0) {
+        final prev = partyPending[key];
+        partyPending[key] = (
+          name: prev?.name ?? pName,
+          amount: (prev?.amount ?? 0.0) + c.remainingAmount,
+        );
+      }
+      final isRealized = c.paymentOption == PaymentOption.cash ||
+          c.chequeDetails?.status == ChequeStatus.cleared;
+      if (isRealized && c.paidAmount > 0) {
+        final prev = partyReceived[key];
+        partyReceived[key] = (
+          name: prev?.name ?? pName,
+          amount: (prev?.amount ?? 0.0) + c.paidAmount,
+        );
+      }
+    }
+
+    for (final entry in partyPending.values) {
+      out.add(
+        LedgerCategoryItem(
+          id: 'challan_pending_${entry.name}',
+          name: '${entry.name} (Challan Pending)',
+          type: EntryType.income,
+          category: 'Challan Pending',
+          defaultAmount: entry.amount,
+          createdAt: DateTime.now(),
+        ),
+      );
+    }
+    for (final entry in partyReceived.values) {
+      out.add(
+        LedgerCategoryItem(
+          id: 'challan_income_${entry.name}',
+          name: '${entry.name} (Challan Income)',
+          type: EntryType.income,
+          category: 'Challan Income',
+          defaultAmount: entry.amount,
+          createdAt: DateTime.now(),
+        ),
+      );
+    }
+    for (final c in provider.challans.take(50)) {
+      final amt = c.remainingAmount > 0 ? c.remainingAmount : c.finalAmount;
+      if (amt <= 0) continue;
+      final tag = c.remainingAmount > 0 ? 'Pending' : 'Received';
+      out.add(
+        LedgerCategoryItem(
+          id: 'challan_entry_${c.id}',
+          name: 'Challan #${c.challanNo} • ${c.partyName} ($tag)',
+          type: EntryType.income,
+          category: c.remainingAmount > 0 ? 'Challan Pending' : 'Challan Income',
+          defaultAmount: amt,
+          createdAt: c.date,
+        ),
+      );
+    }
+    out.addAll(baseItems);
+    return out;
+  }
+
   Widget _buildParticularField(
     List<LedgerCategoryItem> dynamicCategoryItems,
     Color accentColor,
     bool isExpense,
   ) {
+    final provider = context.read<ChallanProvider>();
+    final suggestions = isExpense
+        ? dynamicCategoryItems
+        : _buildIncomeSuggestions(provider, dynamicCategoryItems);
+
     return Autocomplete<LedgerCategoryItem>(
       initialValue: TextEditingValue(text: _particularController.text),
       displayStringForOption: (item) => item.name,
       optionsBuilder: (textVal) {
         final q = textVal.text.trim().toLowerCase();
-        if (q.isEmpty) return dynamicCategoryItems;
-        return dynamicCategoryItems.where(
+        if (q.isEmpty) return suggestions;
+        return suggestions.where(
           (i) => i.name.toLowerCase().contains(q) || i.category.toLowerCase().contains(q),
         );
       },
       onSelected: (item) {
+        final isChallanItem =
+            item.category == 'Challan Pending' || item.category == 'Challan Income';
         setState(() {
           _particularController.text = item.name;
+          _particularTextController?.text = item.name;
           _categoryController.text = item.category;
+          _isChallanLocked = isChallanItem;
           if (item.defaultAmount > 0) {
             _amountController.text = item.defaultAmount.toStringAsFixed(2);
           }
@@ -237,23 +327,26 @@ class _ProfitLossEntryDialogState extends State<ProfitLossEntryDialog> {
                       borderRadius: BorderRadius.circular(8),
                       border: isHighlighted ? Border.all(color: accentColor, width: 1.2) : null,
                     ),
-                    child: ListTile(
-                      dense: true,
-                      title: Text(
-                        item.name,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                          color: isHighlighted ? accentColor : null,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: ListTile(
+                        dense: true,
+                        title: Text(
+                          item.name,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                            color: isHighlighted ? accentColor : null,
+                          ),
                         ),
+                        subtitle: Text(
+                          item.defaultAmount > 0
+                              ? '${item.category} • ${Formatters.currency(item.defaultAmount)}'
+                              : item.category,
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        onTap: () => onSelected(item),
                       ),
-                      subtitle: Text(
-                        item.defaultAmount > 0
-                            ? '${item.category} • ${Formatters.currency(item.defaultAmount)}'
-                            : item.category,
-                        style: const TextStyle(fontSize: 11),
-                      ),
-                      onTap: () => onSelected(item),
                     ),
                   );
                 },
@@ -263,9 +356,11 @@ class _ProfitLossEntryDialogState extends State<ProfitLossEntryDialog> {
         );
       },
       fieldViewBuilder: (context, controller, focusNode, onEditingComplete) {
+        _particularTextController = controller;
         return TextFormField(
           controller: controller,
           focusNode: focusNode,
+          readOnly: _isChallanLocked,
           autofocus: !_isEdit,
           textInputAction: TextInputAction.next,
           onFieldSubmitted: (_) {
@@ -277,16 +372,25 @@ class _ProfitLossEntryDialogState extends State<ProfitLossEntryDialog> {
           decoration: InputDecoration(
             labelText: isExpense ? 'Expense Item / Particular *' : 'Income Item / Particular *',
             hintText: 'Select or type item...',
+            helperText: _isChallanLocked
+                ? 'Auto-fetched from Challan (Locked)'
+                : null,
             isDense: true,
-            prefixIcon: const Icon(Icons.category_outlined, size: 18),
+            prefixIcon: Icon(
+              _isChallanLocked ? Icons.lock_outline : Icons.category_outlined,
+              size: 18,
+            ),
             suffixIcon: controller.text.isNotEmpty
                 ? IconButton(
-                    tooltip: 'Clear',
+                    tooltip: _isChallanLocked ? 'Unlock & Clear' : 'Clear',
                     icon: const Icon(Icons.close, size: 16),
                     onPressed: () {
                       controller.clear();
                       _particularController.clear();
-                      setState(() {});
+                      if (_isChallanLocked) {
+                        _amountController.clear();
+                      }
+                      setState(() => _isChallanLocked = false);
                     },
                   )
                 : null,
@@ -299,6 +403,8 @@ class _ProfitLossEntryDialogState extends State<ProfitLossEntryDialog> {
 
   Widget _buildAmountField() => TextFormField(
         controller: _amountController,
+        readOnly: _isChallanLocked,
+        enableInteractiveSelection: !_isChallanLocked,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         textInputAction: TextInputAction.next,
         onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
@@ -309,9 +415,13 @@ class _ProfitLossEntryDialogState extends State<ProfitLossEntryDialog> {
           return null;
         },
         decoration: InputDecoration(
-          labelText: 'Amount (₹) *',
+          labelText: _isChallanLocked ? 'Amount (Auto ₹)' : 'Amount (₹) *',
           hintText: '0.00',
+          helperText: _isChallanLocked ? 'Auto-fetched (Locked)' : null,
           isDense: true,
+          prefixIcon: _isChallanLocked
+              ? const Icon(Icons.lock_outline, size: 16)
+              : null,
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
         ),
       );

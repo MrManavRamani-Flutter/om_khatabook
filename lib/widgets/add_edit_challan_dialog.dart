@@ -1803,13 +1803,18 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
 
     final challanAmtField = TextFormField(
       controller: _challanAmountController,
-      readOnly: _extraItems.isNotEmpty,
+      readOnly: true,
+      enableInteractiveSelection: false,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       textInputAction: TextInputAction.next,
       onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
-      style: TextStyle(fontSize: useExcelRow ? 12.5 : 13),
+      style: TextStyle(
+        fontSize: useExcelRow ? 12.5 : 13,
+        fontWeight: FontWeight.w600,
+        color: AppColors.mutedBodyText(context),
+      ),
       decoration: InputDecoration(
-        labelText: useExcelRow ? 'Challan ₹' : 'Challan Amount (₹)',
+        labelText: useExcelRow ? 'Challan ₹ (Auto)' : 'Challan Amount (Auto ₹)',
         isDense: true,
         labelStyle: useExcelRow ? compactLabelStyle : null,
         floatingLabelStyle: useExcelRow ? compactFloatingLabelStyle : null,
@@ -1902,12 +1907,18 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
 
     final finalAmtField = TextFormField(
       controller: _finalAmountController,
+      readOnly: true,
+      enableInteractiveSelection: false,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       textInputAction: TextInputAction.next,
       onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
-      style: TextStyle(fontSize: useExcelRow ? 12.5 : 13, fontWeight: FontWeight.bold),
+      style: TextStyle(
+        fontSize: useExcelRow ? 12.5 : 13,
+        fontWeight: FontWeight.bold,
+        color: AppColors.primary,
+      ),
       decoration: InputDecoration(
-        labelText: useExcelRow ? 'Final ₹' : 'Final Amount (₹)',
+        labelText: useExcelRow ? 'Final ₹ (Auto)' : 'Final Amount (Auto ₹)',
         isDense: true,
         labelStyle: useExcelRow ? compactLabelStyle : null,
         floatingLabelStyle: useExcelRow ? compactFloatingLabelStyle : null,

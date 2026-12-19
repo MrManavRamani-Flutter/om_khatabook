@@ -34,6 +34,8 @@ class ProfitLossCalculation {
   final double totalIncome;
   final double netAmount;
   final bool isProfit;
+  final double totalChallanReceived;
+  final double totalChallanPending;
 
   ProfitLossCalculation({
     required this.expenses,
@@ -42,6 +44,8 @@ class ProfitLossCalculation {
     required this.totalIncome,
     required this.netAmount,
     required this.isProfit,
+    this.totalChallanReceived = 0.0,
+    this.totalChallanPending = 0.0,
   });
 }
 
@@ -1392,6 +1396,8 @@ class ChallanProvider extends ChangeNotifier {
 
     // 2. Filter Incomes (Challan collections from parties + custom incomes)
     final partyMap = <String, ({String displayName, double amount})>{};
+    double challanPendingSum = 0.0;
+    double challanReceivedSum = 0.0;
     for (var c in challans) {
       if (selectedMonthKeys != null && selectedMonthKeys.isNotEmpty) {
         final key = '${c.date.year}-${c.date.month.toString().padLeft(2, '0')}';
@@ -1400,6 +1406,7 @@ class ChallanProvider extends ChangeNotifier {
       final isRealized = c.paymentOption == PaymentOption.cash ||
           c.chequeDetails?.status == ChequeStatus.cleared;
       if (isRealized && c.paidAmount > 0) {
+        challanReceivedSum += c.paidAmount;
         final pName = c.partyName.trim();
         final normKey = pName.toLowerCase();
         final prev = partyMap[normKey];
@@ -1407,6 +1414,9 @@ class ChallanProvider extends ChangeNotifier {
           displayName: prev?.displayName ?? pName,
           amount: (prev?.amount ?? 0.0) + c.paidAmount,
         );
+      }
+      if (c.remainingAmount > 0) {
+        challanPendingSum += c.remainingAmount;
       }
     }
 
@@ -1454,6 +1464,8 @@ class ChallanProvider extends ChangeNotifier {
       totalIncome: totalInc,
       netAmount: net.abs(),
       isProfit: net >= 0,
+      totalChallanReceived: challanReceivedSum,
+      totalChallanPending: challanPendingSum,
     );
   }
 

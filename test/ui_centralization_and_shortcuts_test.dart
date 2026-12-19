@@ -26,6 +26,7 @@ import 'package:om_khatabook/views/settings_view.dart';
 import 'package:om_khatabook/widgets/add_edit_challan_dialog.dart';
 import 'package:om_khatabook/widgets/challan_form/description_multi_size_dialog.dart';
 import 'package:om_khatabook/widgets/common/app_ui.dart';
+import 'package:om_khatabook/widgets/profit_loss/profit_loss_entry_dialog.dart';
 import 'package:om_khatabook/widgets/view_challan_dialog.dart';
 
 void main() {
@@ -384,9 +385,9 @@ void main() {
         'Date *',
         'Ch. No *',
         'Party *',
-        'Challan ₹',
+        'Challan ₹ (Auto)',
         'Disc %',
-        'Final ₹',
+        'Final ₹ (Auto)',
       ];
       final headerYValues = headerLabels
           .map((l) => tester.getTopLeft(find.widgetWithText(TextFormField, l)).dy)
@@ -394,6 +395,22 @@ void main() {
       for (final y in headerYValues) {
         expect(y, closeTo(headerYValues.first, 2.0));
       }
+
+      // Challan ₹ (Auto) and Final ₹ (Auto) are read-only
+      final challanAutoField = tester.widget<TextField>(
+        find.descendant(
+          of: find.widgetWithText(TextFormField, 'Challan ₹ (Auto)'),
+          matching: find.byType(TextField),
+        ),
+      );
+      final finalAutoField = tester.widget<TextField>(
+        find.descendant(
+          of: find.widgetWithText(TextFormField, 'Final ₹ (Auto)'),
+          matching: find.byType(TextField),
+        ),
+      );
+      expect(challanAutoField.readOnly, isTrue);
+      expect(finalAutoField.readOnly, isTrue);
 
       // Verify Unified Item #1 fields share the exact same vertical top Y coordinate
       expect(find.text('#1'), findsOneWidget);
@@ -1194,6 +1211,65 @@ void main() {
 
       expect(find.widgetWithText(TextFormField, 'BOTH SIDE DAMAN'), findsOneWidget);
       expect(find.widgetWithText(TextFormField, '18 TO 22'), findsOneWidget);
+    });
+
+    testWidgets('P&L auto-fetches Challan Income & Pending and locks auto-fetched fields', (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+
+      await provider.addChallan(
+        date: DateTime(2026, 12, 19),
+        challanNo: '701',
+        partyId: provider.parties.first.id,
+        partyName: provider.parties.first.name,
+        challanAmount: 5000,
+        finalAmount: 5000,
+        paidAmount: 2000,
+        paymentOption: PaymentOption.cash,
+        isCashPaid: false,
+      );
+
+      final calc = provider.computeProfitLoss();
+      expect(calc.totalChallanReceived, 2000);
+      expect(calc.totalChallanPending, 3000);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<StorageService>.value(value: storage),
+            ChangeNotifierProvider<ChallanProvider>.value(value: provider),
+          ],
+          child: const MaterialApp(
+            home: ProfitLossEntryDialog(type: EntryType.income),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Open income autocomplete and pick auto-fetched Challan Pending entry
+      await tester.tap(find.widgetWithText(TextFormField, 'Income Item / Particular *'));
+      await tester.pumpAndSettle();
+      final pendingFinder = find.textContaining('(Challan Pending)').first;
+      expect(pendingFinder, findsOneWidget);
+      await tester.tap(pendingFinder);
+      await tester.pumpAndSettle();
+
+      // Both Particular & Amount fields become read-only
+      final amtField = tester.widget<TextField>(
+        find.descendant(
+          of: find.widgetWithText(TextFormField, 'Amount (Auto ₹)'),
+          matching: find.byType(TextField),
+        ),
+      );
+      expect(amtField.readOnly, isTrue);
+      expect(amtField.controller?.text, '3000.00');
     });
   });
 }

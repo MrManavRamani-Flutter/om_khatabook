@@ -27,7 +27,8 @@ class ProfitLossSummaryCards extends StatelessWidget {
               isDark: isDark,
               title: 'TOTAL INCOME',
               amount: Formatters.currency(calc.totalIncome),
-              subtitle: '${calc.incomes.length} Incomes',
+              subtitle:
+                  '${calc.incomes.length} Incomes • Pending: ${Formatters.currency(calc.totalChallanPending)}',
               color: AppColors.cashInGreen,
               icon: Icons.arrow_downward,
             ),
