@@ -18,6 +18,46 @@ import 'password_confirmation_dialog.dart';
 
 export 'challan_form/challan_payment_section.dart' show CashPaymentMode;
 
+/// Combines separate [description] and [size] into a single display string
+/// (e.g. `TOP` + `24 TO 36` -> `TOP (24 TO 36)`).
+String combineDescriptionAndSize(String description, String size) {
+  final d = description.trim();
+  final s = size.trim();
+  if (d.isEmpty) return s;
+  if (s.isEmpty) return d;
+  return '$d ($s)';
+}
+
+/// Splits a combined display string (e.g. `TOP (24 TO 36)` or
+/// `BOTH SIDE DAMAN - 18 TO 22`) back into separate `description` and `size`
+/// for Add/Edit forms while preserving legacy multi-item strings intact.
+({String description, String size}) splitDescriptionAndSize(String combined) {
+  final raw = combined.trim();
+  if (raw.isEmpty) return (description: '', size: '');
+
+  final parenMatch = RegExp(r'^(.+?)\s*\(([^()]+)\)$').firstMatch(raw);
+  if (parenMatch != null) {
+    final left = parenMatch.group(1)!.trim();
+    final right = parenMatch.group(2)!.trim();
+    if (!left.contains('(') && !left.contains(')')) {
+      return (description: left, size: right);
+    }
+  }
+
+  final dashMatch = RegExp(
+    r'^(.+?)\s+-\s+(\d+(?:\s*(?:TO|\+|,|-)\s*\d+)*)$',
+    caseSensitive: false,
+  ).firstMatch(raw);
+  if (dashMatch != null) {
+    return (
+      description: dashMatch.group(1)!.trim(),
+      size: dashMatch.group(2)!.trim(),
+    );
+  }
+
+  return (description: raw, size: '');
+}
+
 class AddEditChallanDialog extends StatefulWidget {
   final ChallanEntry? entryToEdit;
   final Party? initialParty;
@@ -35,6 +75,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   final _challanNoController = TextEditingController();
   final _designNoController = TextEditingController();
   final _descriptionController = TextEditingController();
+  final _sizeController = TextEditingController();
   final _qtyController = TextEditingController();
   final _rateController = TextEditingController();
   final _partySearchController = TextEditingController();
@@ -56,12 +97,15 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   TextEditingController? _partyTextEditingController;
   TextEditingController? _gstBillTextController;
   TextEditingController? _descTextController;
+  TextEditingController? _sizeTextController;
   FocusNode? _partyAutocompleteFocusNode;
   FocusNode? _gstAutocompleteFocusNode;
   FocusNode? _descAutocompleteFocusNode;
+  FocusNode? _sizeAutocompleteFocusNode;
   VoidCallback? _partyOnEditingComplete;
   VoidCallback? _gstOnEditingComplete;
   VoidCallback? _descOnEditingComplete;
+  VoidCallback? _sizeOnEditingComplete;
 
   String? _selectedGstPrefix;
   String _lastSyncedPrimaryDesign = '';
@@ -131,8 +175,10 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     _challanNoController.text = e.challanNo;
     if (e.items.length > 1) {
       final first = e.items.first;
+      final split = splitDescriptionAndSize(first.description);
       _designNoController.text = first.designNo;
-      _descriptionController.text = first.description;
+      _descriptionController.text = split.description;
+      _sizeController.text = split.size;
       if (first.qty > 0) _qtyController.text = _formatCleanAmount(first.qty);
       if (first.rate > 0) _rateController.text = _formatCleanAmount(first.rate);
       if (first.amount > 0) {
@@ -142,8 +188,10 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         _extraItems.add(_ExtraLineItemControllers.fromItem(item, _formatCleanAmount));
       }
     } else {
+      final split = splitDescriptionAndSize(e.description);
       _designNoController.text = e.designNo;
-      _descriptionController.text = e.description;
+      _descriptionController.text = split.description;
+      _sizeController.text = split.size;
       if (e.qty > 0) {
         _qtyController.text = _formatCleanAmount(e.qty);
       }
@@ -249,6 +297,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     _challanNoController.dispose();
     _designNoController.dispose();
     _descriptionController.dispose();
+    _sizeController.dispose();
     _qtyController.dispose();
     _rateController.dispose();
     _partySearchController.dispose();
@@ -519,6 +568,13 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       });
       return;
     }
+    if (_sizeAutocompleteFocusNode?.hasFocus == true) {
+      _sizeOnEditingComplete?.call();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) FocusScope.of(context).nextFocus();
+      });
+      return;
+    }
     if (_saveButtonFocusNode.hasFocus) {
       _saveEntry();
     } else {
@@ -608,6 +664,8 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         _designNoController.clear();
         _descriptionController.clear();
         _descTextController?.clear();
+        _sizeController.clear();
+        _sizeTextController?.clear();
         _qtyController.clear();
         _rateController.clear();
         _primaryItemAmountController.clear();
@@ -622,6 +680,10 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       _descriptionController.text = next.descriptionController.text;
       if (_descTextController != null) {
         _descTextController!.text = next.descriptionController.text;
+      }
+      _sizeController.text = next.sizeController.text;
+      if (_sizeTextController != null) {
+        _sizeTextController!.text = next.sizeController.text;
       }
       _qtyController.text = next.qtyController.text;
       _rateController.text = next.rateController.text;
@@ -819,6 +881,8 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       _lastSyncedPrimaryDesign = '';
       _descriptionController.clear();
       _descTextController?.clear();
+      _sizeController.clear();
+      _sizeTextController?.clear();
       _qtyController.clear();
       _rateController.clear();
       _primaryItemAmountController.clear();
@@ -963,8 +1027,12 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     }
 
     final formattedDesignNo = _designNoController.text.trim().toUpperCase();
-    final formattedDescription =
-        provider.formatCasedText(_descriptionController.text.trim());
+    final formattedDescription = provider.formatCasedText(
+      combineDescriptionAndSize(
+        _descriptionController.text,
+        _sizeController.text,
+      ),
+    );
     final qtyVal = double.tryParse(_qtyController.text.trim()) ?? 0.0;
     final rateVal = double.tryParse(_rateController.text.trim()) ?? 0.0;
 
@@ -990,7 +1058,12 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       }
       for (final extra in _extraItems) {
         final dNo = extra.designNoController.text.trim().toUpperCase();
-        final desc = provider.formatCasedText(extra.descriptionController.text.trim());
+        final desc = provider.formatCasedText(
+          combineDescriptionAndSize(
+            extra.descriptionController.text,
+            extra.sizeController.text,
+          ),
+        );
         final q = double.tryParse(extra.qtyController.text.trim()) ?? 0.0;
         final r = double.tryParse(extra.rateController.text.trim()) ?? 0.0;
         final a = double.tryParse(extra.amountController.text.trim()) ??
@@ -1416,15 +1489,42 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     final descProvider = context.read<ChallanProvider>();
     final descOptions = descProvider.combinedDescriptionSizeOptions;
     final masterDescs = descProvider.challanDescriptions;
+    final masterSizes = descProvider.challanSizes;
+
+    List<String> buildDescSuggestions(String raw) {
+      final q = raw.trim().toUpperCase();
+      if (q.isEmpty) return masterDescs;
+      return masterDescs
+          .where((d) => d.toUpperCase().contains(q))
+          .toList(growable: false);
+    }
+
+    List<String> buildSizeSuggestions(String raw) {
+      final q = raw.trim().toUpperCase();
+      if (q.isEmpty) return masterSizes;
+      final out = <String>[];
+      final numMatch = RegExp(r'^(\d+)').firstMatch(q);
+      if (numMatch != null) {
+        final start = int.tryParse(numMatch.group(1)!) ?? 0;
+        for (final s in masterSizes) {
+          final n = int.tryParse(s.trim());
+          if (n != null && n > start) {
+            out.add('$start TO $n');
+          }
+        }
+      }
+      for (final s in masterSizes) {
+        if (s.toUpperCase().contains(q) && !out.contains(s)) {
+          out.add(s);
+        }
+      }
+      return out;
+    }
+
     final descriptionField = Autocomplete<String>(
       initialValue: TextEditingValue(text: _descriptionController.text),
-      optionsBuilder: (TextEditingValue textVal) {
-        return buildDynamicDescriptionSuggestions(
-          textVal.text,
-          masterDescs,
-          descOptions,
-        );
-      },
+      optionsBuilder: (TextEditingValue textVal) =>
+          buildDescSuggestions(textVal.text),
       onSelected: (String selection) {
         final formatted = casingStyle.apply(selection);
         _descriptionController.text = formatted;
@@ -1444,7 +1544,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
             borderRadius: BorderRadius.circular(10),
             color: Theme.of(context).cardColor,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 240, maxWidth: 320),
+              constraints: const BoxConstraints(maxHeight: 220, maxWidth: 260),
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Column(
@@ -1478,9 +1578,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                             child: ListTile(
                               dense: true,
                               leading: Icon(
-                                opt.contains(' - ')
-                                    ? Icons.auto_awesome
-                                    : Icons.short_text_rounded,
+                                Icons.short_text_rounded,
                                 size: 16,
                                 color: isHighlighted
                                     ? AppColors.primary
@@ -1533,7 +1631,58 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                   : TextCapitalization.none),
           style: TextStyle(fontSize: useExcelRow ? 12.5 : 13),
           decoration: InputDecoration(
-            labelText: useExcelRow ? 'Desc / Size' : 'Description / Size',
+            labelText: 'Description',
+            isDense: true,
+            labelStyle: useExcelRow ? compactLabelStyle : null,
+            floatingLabelStyle: useExcelRow ? compactFloatingLabelStyle : null,
+            hintStyle: useExcelRow ? compactHintStyle : null,
+            contentPadding: useExcelRow ? compactPadding : null,
+            prefixIcon: useExcelRow
+                ? null
+                : const Icon(Icons.short_text_rounded, size: 17),
+            hintText: casingStyle.apply('TOP'),
+          ),
+        );
+      },
+    );
+
+    final sizeField = Autocomplete<String>(
+      initialValue: TextEditingValue(text: _sizeController.text),
+      optionsBuilder: (TextEditingValue textVal) =>
+          buildSizeSuggestions(textVal.text),
+      onSelected: (String selection) {
+        final formatted = casingStyle.apply(selection);
+        _sizeController.text = formatted;
+        if (_sizeTextController != null) {
+          _sizeTextController!.value = TextEditingValue(
+            text: formatted,
+            selection: TextSelection.collapsed(offset: formatted.length),
+          );
+        }
+      },
+      fieldViewBuilder: (context, controller, focusNode, onEditingComplete) {
+        _sizeTextController = controller;
+        _sizeAutocompleteFocusNode = focusNode;
+        _sizeOnEditingComplete = onEditingComplete;
+        if (_sizeController.text.isNotEmpty && controller.text.isEmpty) {
+          controller.text = _sizeController.text;
+        }
+        return TextFormField(
+          controller: controller,
+          focusNode: focusNode,
+          textInputAction: TextInputAction.next,
+          onFieldSubmitted: (_) {
+            onEditingComplete();
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) FocusScope.of(context).nextFocus();
+            });
+          },
+          onChanged: (val) => _sizeController.text = val,
+          inputFormatters: [DynamicCaseTextInputFormatter(casingStyle)],
+          textCapitalization: TextCapitalization.characters,
+          style: TextStyle(fontSize: useExcelRow ? 12.5 : 13),
+          decoration: InputDecoration(
+            labelText: 'Size',
             isDense: true,
             labelStyle: useExcelRow ? compactLabelStyle : null,
             floatingLabelStyle: useExcelRow ? compactFloatingLabelStyle : null,
@@ -1554,7 +1703,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                   size: useExcelRow ? 15 : 17,
                   color: AppColors.primary,
                 ),
-                tooltip: 'Select Description & Multi Sizes (e.g. TOP (24 TO 36))',
+                tooltip: 'Pick Description & Multi Sizes (e.g. 24 TO 36)',
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
                 onPressed: () async {
@@ -1563,22 +1712,32 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
                     context,
                     descriptions: p.challanDescriptions,
                     sizes: p.challanSizes,
-                    initialText: _descriptionController.text,
+                    initialText: combineDescriptionAndSize(
+                      _descriptionController.text,
+                      _sizeController.text,
+                    ),
                   );
                   if (picked != null && mounted) {
-                    final formatted = casingStyle.apply(picked);
-                    _descriptionController.text = formatted;
+                    final split = splitDescriptionAndSize(picked);
+                    final dFmt = casingStyle.apply(split.description);
+                    final sFmt = casingStyle.apply(split.size);
+                    _descriptionController.text = dFmt;
+                    _descTextController?.value = TextEditingValue(
+                      text: dFmt,
+                      selection: TextSelection.collapsed(offset: dFmt.length),
+                    );
+                    _sizeController.text = sFmt;
                     controller.value = TextEditingValue(
-                      text: formatted,
+                      text: sFmt,
                       selection: TextSelection.collapsed(
-                        offset: formatted.length,
+                        offset: sFmt.length,
                       ),
                     );
                   }
                 },
               ),
             ),
-            hintText: casingStyle.apply('TOP (24 TO 36)'),
+            hintText: casingStyle.apply('24 TO 36'),
           ),
         );
       },
@@ -2011,6 +2170,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
             useCompact: true,
             designNoField: ordered(4, designNoField),
             descriptionField: ordered(5, descriptionField),
+            sizeField: ordered(5.5, sizeField),
             qtyField: ordered(6, qtyField),
             rateField: ordered(7, rateField),
           ),
@@ -2049,6 +2209,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
           useCompact: false,
           designNoField: designNoField,
           descriptionField: descriptionField,
+          sizeField: sizeField,
           qtyField: qtyField,
           rateField: rateField,
         ),
@@ -2620,6 +2781,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     required bool useCompact,
     required Widget designNoField,
     required Widget descriptionField,
+    required Widget sizeField,
     required Widget qtyField,
     required Widget rateField,
   }) {
@@ -2696,15 +2858,17 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
           children: [
             indexBadge,
             const SizedBox(width: 8),
-            Expanded(flex: 12, child: designNoField),
+            Expanded(flex: 11, child: designNoField),
             const SizedBox(width: 8),
-            Expanded(flex: 24, child: descriptionField),
+            Expanded(flex: 17, child: descriptionField),
             const SizedBox(width: 8),
-            Expanded(flex: 8, child: qtyField),
+            Expanded(flex: 13, child: sizeField),
             const SizedBox(width: 8),
-            Expanded(flex: 11, child: rateField),
+            Expanded(flex: 7, child: qtyField),
             const SizedBox(width: 8),
-            Expanded(flex: 12, child: primaryAmountField),
+            Expanded(flex: 10, child: rateField),
+            const SizedBox(width: 8),
+            Expanded(flex: 11, child: primaryAmountField),
             const SizedBox(width: 4),
             deleteBtn,
           ],
@@ -2720,6 +2884,8 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
               Expanded(flex: 2, child: designNoField),
               const SizedBox(width: 8),
               Expanded(flex: 3, child: descriptionField),
+              const SizedBox(width: 8),
+              Expanded(flex: 2, child: sizeField),
               deleteBtn,
             ],
           ),
@@ -2859,11 +3025,9 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     final descField = Autocomplete<String>(
       initialValue: TextEditingValue(text: item.descriptionController.text),
       optionsBuilder: (TextEditingValue textVal) {
-        return buildDynamicDescriptionSuggestions(
-          textVal.text,
-          masterDescs,
-          descOptions,
-        );
+        final q = textVal.text.trim().toUpperCase();
+        if (q.isEmpty) return masterDescs;
+        return masterDescs.where((d) => d.toUpperCase().contains(q));
       },
       onSelected: (String selection) {
         final formatted = casingStyle.apply(selection);
@@ -2890,39 +3054,110 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
               });
             },
             style: const TextStyle(fontSize: 12.5),
-          inputFormatters: [DynamicCaseTextInputFormatter(casingStyle)],
-          onChanged: (v) => item.descriptionController.text = v,
-          decoration: InputDecoration(
-            labelText: 'Desc / Size',
-            isDense: true,
-            labelStyle: lbl,
-            floatingLabelStyle: flt,
-            contentPadding: pad,
-            suffixIcon: IconButton(
-              tooltip: 'Pick Multi-Size',
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-              icon: Icon(Icons.checklist_rtl_rounded, size: 15, color: AppColors.primary),
-              onPressed: () async {
-                final picked = await DescriptionMultiSizeDialog.show(
-                  context,
-                  descriptions: descProvider.challanDescriptions,
-                  sizes: descProvider.challanSizes,
-                  initialText: item.descriptionController.text,
-                );
-                if (picked != null && mounted) {
-                  final formatted = casingStyle.apply(picked);
-                  item.descriptionController.text = formatted;
-                  textCtrl.value = TextEditingValue(
-                    text: formatted,
-                    selection: TextSelection.collapsed(offset: formatted.length),
-                  );
-                }
-              },
+            inputFormatters: [DynamicCaseTextInputFormatter(casingStyle)],
+            onChanged: (v) => item.descriptionController.text = v,
+            decoration: InputDecoration(
+              labelText: 'Description',
+              isDense: true,
+              labelStyle: lbl,
+              floatingLabelStyle: flt,
+              contentPadding: pad,
+              hintText: 'TOP',
             ),
           ),
-        ),
-      );
+        );
+      },
+    );
+
+    final sizeField = Autocomplete<String>(
+      initialValue: TextEditingValue(text: item.sizeController.text),
+      optionsBuilder: (TextEditingValue textVal) {
+        final q = textVal.text.trim().toUpperCase();
+        final sizes = descProvider.challanSizes;
+        if (q.isEmpty) return sizes;
+        final out = <String>[];
+        final numMatch = RegExp(r'^(\d+)').firstMatch(q);
+        if (numMatch != null) {
+          final start = int.tryParse(numMatch.group(1)!) ?? 0;
+          for (final s in sizes) {
+            final n = int.tryParse(s.trim());
+            if (n != null && n > start) out.add('$start TO $n');
+          }
+        }
+        for (final s in sizes) {
+          if (s.toUpperCase().contains(q) && !out.contains(s)) out.add(s);
+        }
+        return out;
+      },
+      onSelected: (String selection) {
+        final formatted = casingStyle.apply(selection);
+        item.sizeController.text = formatted;
+        if (item.sizeTextController != null) {
+          item.sizeTextController!.value = TextEditingValue(
+            text: formatted,
+            selection: TextSelection.collapsed(offset: formatted.length),
+          );
+        }
+      },
+      fieldViewBuilder: (ctx, textCtrl, focusNode, onFieldSubmitted) {
+        item.sizeTextController = textCtrl;
+        return FocusTraversalOrder(
+          order: NumericFocusOrder(7.025 + index * 0.05),
+          child: TextFormField(
+            controller: textCtrl,
+            focusNode: focusNode,
+            textInputAction: TextInputAction.next,
+            onFieldSubmitted: (_) {
+              onFieldSubmitted();
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) FocusScope.of(context).nextFocus();
+              });
+            },
+            style: const TextStyle(fontSize: 12.5),
+            inputFormatters: [DynamicCaseTextInputFormatter(casingStyle)],
+            onChanged: (v) => item.sizeController.text = v,
+            decoration: InputDecoration(
+              labelText: 'Size',
+              isDense: true,
+              labelStyle: lbl,
+              floatingLabelStyle: flt,
+              contentPadding: pad,
+              hintText: '24 TO 36',
+              suffixIcon: IconButton(
+                tooltip: 'Pick Multi-Size',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                icon: Icon(Icons.checklist_rtl_rounded, size: 15, color: AppColors.primary),
+                onPressed: () async {
+                  final picked = await DescriptionMultiSizeDialog.show(
+                    context,
+                    descriptions: descProvider.challanDescriptions,
+                    sizes: descProvider.challanSizes,
+                    initialText: combineDescriptionAndSize(
+                      item.descriptionController.text,
+                      item.sizeController.text,
+                    ),
+                  );
+                  if (picked != null && mounted) {
+                    final split = splitDescriptionAndSize(picked);
+                    final dFmt = casingStyle.apply(split.description);
+                    final sFmt = casingStyle.apply(split.size);
+                    item.descriptionController.text = dFmt;
+                    item.descTextController?.value = TextEditingValue(
+                      text: dFmt,
+                      selection: TextSelection.collapsed(offset: dFmt.length),
+                    );
+                    item.sizeController.text = sFmt;
+                    textCtrl.value = TextEditingValue(
+                      text: sFmt,
+                      selection: TextSelection.collapsed(offset: sFmt.length),
+                    );
+                  }
+                },
+              ),
+            ),
+          ),
+        );
       },
     );
 
@@ -3004,15 +3239,17 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         children: [
           indexBadge,
           const SizedBox(width: 8),
-          Expanded(flex: 12, child: designField),
+          Expanded(flex: 11, child: designField),
           const SizedBox(width: 8),
-          Expanded(flex: 24, child: descField),
+          Expanded(flex: 17, child: descField),
           const SizedBox(width: 8),
-          Expanded(flex: 8, child: qtyField),
+          Expanded(flex: 13, child: sizeField),
           const SizedBox(width: 8),
-          Expanded(flex: 11, child: rateField),
+          Expanded(flex: 7, child: qtyField),
           const SizedBox(width: 8),
-          Expanded(flex: 12, child: amtField),
+          Expanded(flex: 10, child: rateField),
+          const SizedBox(width: 8),
+          Expanded(flex: 11, child: amtField),
           const SizedBox(width: 4),
           removeBtn,
         ],
@@ -3028,6 +3265,8 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
             Expanded(flex: 2, child: designField),
             const SizedBox(width: 8),
             Expanded(flex: 3, child: descField),
+            const SizedBox(width: 8),
+            Expanded(flex: 2, child: sizeField),
             removeBtn,
           ],
         ),
@@ -3049,20 +3288,24 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
 class _ExtraLineItemControllers {
   final TextEditingController designNoController;
   final TextEditingController descriptionController;
+  final TextEditingController sizeController;
   final TextEditingController qtyController;
   final TextEditingController rateController;
   final TextEditingController amountController;
   TextEditingController? descTextController;
+  TextEditingController? sizeTextController;
   String? lastAutoAmount;
 
   _ExtraLineItemControllers({
     String designNo = '',
     String description = '',
+    String size = '',
     String qty = '',
     String rate = '',
     String amount = '',
   })  : designNoController = TextEditingController(text: designNo),
         descriptionController = TextEditingController(text: description),
+        sizeController = TextEditingController(text: size),
         qtyController = TextEditingController(text: qty),
         rateController = TextEditingController(text: rate),
         amountController = TextEditingController(text: amount);
@@ -3071,9 +3314,11 @@ class _ExtraLineItemControllers {
     ChallanLineItem item,
     String Function(double) formatClean,
   ) {
+    final split = splitDescriptionAndSize(item.description);
     return _ExtraLineItemControllers(
       designNo: item.designNo,
-      description: item.description,
+      description: split.description,
+      size: split.size,
       qty: item.qty > 0 ? formatClean(item.qty) : '',
       rate: item.rate > 0 ? formatClean(item.rate) : '',
       amount: item.amount > 0 ? formatClean(item.amount) : '',
@@ -3083,6 +3328,7 @@ class _ExtraLineItemControllers {
   void dispose() {
     designNoController.dispose();
     descriptionController.dispose();
+    sizeController.dispose();
     qtyController.dispose();
     rateController.dispose();
     amountController.dispose();

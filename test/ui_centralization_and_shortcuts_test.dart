@@ -399,7 +399,8 @@ void main() {
       expect(find.text('#1'), findsOneWidget);
       final itemLabels = [
         'Design',
-        'Desc / Size',
+        'Description',
+        'Size',
         'Qty',
         'Rate ₹',
         'Amount ₹',
@@ -1132,6 +1133,67 @@ void main() {
       expect(find.text('Mavtar Mandala (Default)'), findsOneWidget);
       expect(find.text('OM Classic Emblem'), findsOneWidget);
       expect(find.text('Save Owner & PDF Format'), findsOneWidget);
+    });
+
+    testWidgets('Separate Description and Size combine on display and split cleanly on Edit', (tester) async {
+      // Combine helper
+      expect(combineDescriptionAndSize('TOP', '24 TO 36'), 'TOP (24 TO 36)');
+      expect(combineDescriptionAndSize('TOP', ''), 'TOP');
+      expect(combineDescriptionAndSize('', '24 TO 36'), '24 TO 36');
+
+      // Split helper
+      final s1 = splitDescriptionAndSize('TOP (24 TO 36)');
+      expect(s1.description, 'TOP');
+      expect(s1.size, '24 TO 36');
+
+      final s2 = splitDescriptionAndSize('BOTH SIDE DAMAN - 18 TO 22');
+      expect(s2.description, 'BOTH SIDE DAMAN');
+      expect(s2.size, '18 TO 22');
+
+      // Edit dialog pre-populates Description and Size in separate fields
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+      final authProvider = AuthProvider(storage);
+      await authProvider.initialize();
+      await authProvider.login('OMMAVTAR36', 'OMMAVTAR36');
+
+      final existing = ChallanEntry(
+        id: 'edit_split_1',
+        date: DateTime(2026, 12, 19),
+        challanNo: '501',
+        partyId: provider.parties.first.id,
+        partyName: provider.parties.first.name,
+        designNo: 'D-501',
+        description: 'BOTH SIDE DAMAN (18 TO 22)',
+        qty: 10,
+        rate: 200,
+        challanAmount: 2000,
+        finalAmount: 2000,
+        paymentOption: PaymentOption.cash,
+        createdAt: DateTime(2026, 12, 19),
+      );
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<StorageService>.value(value: storage),
+            ChangeNotifierProvider<ChallanProvider>.value(value: provider),
+            ChangeNotifierProvider<AuthProvider>.value(value: authProvider),
+          ],
+          child: MaterialApp(home: AddEditChallanDialog(entryToEdit: existing)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(TextFormField, 'BOTH SIDE DAMAN'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, '18 TO 22'), findsOneWidget);
     });
   });
 }
