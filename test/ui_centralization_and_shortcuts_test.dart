@@ -21,6 +21,7 @@ import 'package:om_khatabook/utils/app_shortcuts.dart';
 import 'package:om_khatabook/views/audit_log_view.dart';
 import 'package:om_khatabook/views/banks_view.dart';
 import 'package:om_khatabook/views/descriptions_view.dart';
+import 'package:om_khatabook/views/net_profit_loss_view.dart';
 import 'package:om_khatabook/views/pdf_bill_studio_view.dart';
 import 'package:om_khatabook/views/settings_view.dart';
 import 'package:om_khatabook/widgets/add_edit_challan_dialog.dart';
@@ -1239,6 +1240,23 @@ void main() {
       final calc = provider.computeProfitLoss();
       expect(calc.totalChallanReceived, 2000);
       expect(calc.totalChallanPending, 3000);
+      expect(calc.partyWiseSummary.length, 1);
+      expect(calc.partyWiseSummary.first.finalAmount, 5000);
+      expect(calc.partyWiseSummary.first.receivedAmount, 2000);
+      expect(calc.partyWiseSummary.first.pendingAmount, 3000);
+
+      // NetProfitLossView renders Party-Wise Challan Summary table
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<StorageService>.value(value: storage),
+            ChangeNotifierProvider<ChallanProvider>.value(value: provider),
+          ],
+          child: const MaterialApp(home: NetProfitLossView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Party-Wise Challan Summary'), findsOneWidget);
 
       await tester.pumpWidget(
         MultiProvider(
@@ -1253,15 +1271,16 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Open income autocomplete and pick auto-fetched Challan Pending entry
-      await tester.tap(find.widgetWithText(TextFormField, 'Income Item / Particular *'));
-      await tester.pumpAndSettle();
-      final pendingFinder = find.textContaining('(Challan Pending)').first;
-      expect(pendingFinder, findsOneWidget);
-      await tester.tap(pendingFinder);
+      // Verify Multi Party, Pick Month, Date Range, Single Date controls exist
+      expect(find.text('Multi Party (All)'), findsOneWidget);
+      expect(find.text('Pick Month'), findsOneWidget);
+      expect(find.text('Date Range'), findsOneWidget);
+      expect(find.text('Single Date'), findsOneWidget);
+
+      // Clicking Use Pending auto-fills & locks Amount (Auto ₹)
+      await tester.tap(find.textContaining('Use Pending'));
       await tester.pumpAndSettle();
 
-      // Both Particular & Amount fields become read-only
       final amtField = tester.widget<TextField>(
         find.descendant(
           of: find.widgetWithText(TextFormField, 'Amount (Auto ₹)'),

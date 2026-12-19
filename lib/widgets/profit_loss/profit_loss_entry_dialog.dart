@@ -56,6 +56,11 @@ class _ProfitLossEntryDialogState extends State<ProfitLossEntryDialog> {
   late final TextEditingController _notesController;
   bool _isChallanLocked = false;
   TextEditingController? _particularTextController;
+  final Set<String> _selectedParties = {};
+  String _incomeFilterMode = 'all'; // 'all' | 'month' | 'range' | 'single'
+  String? _selectedMonthKey;
+  DateTimeRange? _selectedDateRange;
+  DateTime? _selectedSingleDate;
 
   bool get _isEdit => widget.entryToEdit != null;
 
@@ -199,6 +204,391 @@ class _ProfitLossEntryDialogState extends State<ProfitLossEntryDialog> {
     }
   }
 
+  List<ChallanEntry> _filteredIncomeChallans(ChallanProvider provider) {
+    return provider.challans.where((c) {
+      if (_selectedParties.isNotEmpty) {
+        final norm = c.partyName.trim().toLowerCase();
+        if (!_selectedParties.contains(norm)) return false;
+      }
+      if (_incomeFilterMode == 'month' && _selectedMonthKey != null) {
+        final key = '${c.date.year}-${c.date.month.toString().padLeft(2, '0')}';
+        if (key != _selectedMonthKey) return false;
+      } else if (_incomeFilterMode == 'range' && _selectedDateRange != null) {
+        final d = DateTime(c.date.year, c.date.month, c.date.day);
+        final start = DateTime(
+          _selectedDateRange!.start.year,
+          _selectedDateRange!.start.month,
+          _selectedDateRange!.start.day,
+        );
+        final end = DateTime(
+          _selectedDateRange!.end.year,
+          _selectedDateRange!.end.month,
+          _selectedDateRange!.end.day,
+        );
+        if (d.isBefore(start) || d.isAfter(end)) return false;
+      } else if (_incomeFilterMode == 'single' && _selectedSingleDate != null) {
+        final d = DateTime(c.date.year, c.date.month, c.date.day);
+        final target = DateTime(
+          _selectedSingleDate!.year,
+          _selectedSingleDate!.month,
+          _selectedSingleDate!.day,
+        );
+        if (d != target) return false;
+      }
+      return true;
+    }).toList(growable: false);
+  }
+
+  String _activeFilterSummaryLabel() {
+    final partyPart = _selectedParties.isEmpty
+        ? 'All Parties'
+        : '${_selectedParties.length} ${_selectedParties.length == 1 ? 'Party' : 'Parties'}';
+    final datePart = switch (_incomeFilterMode) {
+      'month' when _selectedMonthKey != null => _selectedMonthKey!,
+      'range' when _selectedDateRange != null =>
+        '${DateFormat('dd/MM/yy').format(_selectedDateRange!.start)}-${DateFormat('dd/MM/yy').format(_selectedDateRange!.end)}',
+      'single' when _selectedSingleDate != null =>
+        DateFormat('dd/MM/yyyy').format(_selectedSingleDate!),
+      _ => 'All Dates',
+    };
+    return '$partyPart • $datePart';
+  }
+
+  void _applyAutoFetchedChallanAmount({
+    required String label,
+    required String category,
+    required double amount,
+  }) {
+    if (amount <= 0) return;
+    setState(() {
+      _particularController.text = label;
+      _particularTextController?.value = TextEditingValue(
+        text: label,
+        selection: TextSelection.collapsed(offset: label.length),
+      );
+      _categoryController.text = category;
+      _amountController.text = amount.toStringAsFixed(2);
+      _isChallanLocked = true;
+    });
+  }
+
+  Future<void> _openMultiPartyPicker(ChallanProvider provider) async {
+    final allPartyNames = <String, String>{};
+    for (final p in provider.parties) {
+      final n = p.name.trim();
+      if (n.isNotEmpty) allPartyNames[n.toLowerCase()] = n;
+    }
+    for (final c in provider.challans) {
+      final n = c.partyName.trim();
+      if (n.isNotEmpty) allPartyNames.putIfAbsent(n.toLowerCase(), () => n);
+    }
+    final sorted = allPartyNames.entries.toList()
+      ..sort((a, b) => a.value.toLowerCase().compareTo(b.value.toLowerCase()));
+
+    final temp = Set<String>.from(_selectedParties);
+    final searchCtrl = TextEditingController();
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (dCtx, setDState) {
+          final q = searchCtrl.text.trim().toLowerCase();
+          final visible = q.isEmpty
+              ? sorted
+              : sorted.where((e) => e.value.toLowerCase().contains(q)).toList();
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            title: const Row(
+              children: [
+                Icon(Icons.groups_rounded, size: 20),
+                SizedBox(width: 8),
+                Text('Select Multi Parties', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              ],
+            ),
+            content: SizedBox(
+              width: 420,
+              height: 400,
+              child: Column(
+                children: [
+                  TextField(
+                    controller: searchCtrl,
+                    decoration: const InputDecoration(
+                      hintText: 'Search party...',
+                      prefixIcon: Icon(Icons.search, size: 18),
+                      isDense: true,
+                    ),
+                    onChanged: (_) => setDState(() {}),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      TextButton(
+                        onPressed: () => setDState(() {
+                          for (final e in visible) {
+                            temp.add(e.key);
+                          }
+                        }),
+                        child: const Text('Select All'),
+                      ),
+                      TextButton(
+                        onPressed: () => setDState(temp.clear),
+                        child: const Text('Clear'),
+                      ),
+                      const Spacer(),
+                      Text(
+                        '${temp.length} selected',
+                        style: const TextStyle(fontSize: 12, color: AppColors.grey),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: visible.length,
+                      itemBuilder: (_, idx) {
+                        final entry = visible[idx];
+                        final checked = temp.contains(entry.key);
+                        return CheckboxListTile(
+                          dense: true,
+                          value: checked,
+                          title: Text(entry.value, style: const TextStyle(fontSize: 13)),
+                          onChanged: (v) => setDState(() {
+                            if (v == true) {
+                              temp.add(entry.key);
+                            } else {
+                              temp.remove(entry.key);
+                            }
+                          }),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text(AppStrings.cancel),
+              ),
+              AppPrimaryButton(
+                label: AppStrings.applyFilter,
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  setState(() {
+                    _selectedParties
+                      ..clear()
+                      ..addAll(temp);
+                  });
+                },
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    searchCtrl.dispose();
+  }
+
+  Widget _buildIncomeChallanFilterBar(
+    ChallanProvider provider,
+    Color accentColor,
+    bool isDark,
+  ) {
+    final filtered = _filteredIncomeChallans(provider);
+    double totalFinal = 0.0;
+    double totalReceived = 0.0;
+    double totalPending = 0.0;
+    for (final c in filtered) {
+      totalFinal += c.finalAmount;
+      final isRealized = c.paymentOption == PaymentOption.cash ||
+          c.chequeDetails?.status == ChequeStatus.cleared;
+      if (isRealized) totalReceived += c.paidAmount;
+      totalPending += c.remainingAmount;
+    }
+
+    final months = provider.availableProfitLossMonths;
+    final summaryTag = _activeFilterSummaryLabel();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: accentColor.withValues(alpha: isDark ? 0.08 : 0.05),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: accentColor.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => _openMultiPartyPicker(provider),
+                icon: const Icon(Icons.groups_outlined, size: 16),
+                label: Text(
+                  _selectedParties.isEmpty
+                      ? 'Multi Party (All)'
+                      : 'Parties (${_selectedParties.length})',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+              ChoiceChip(
+                label: const Text('All Dates', style: TextStyle(fontSize: 11.5)),
+                selected: _incomeFilterMode == 'all',
+                onSelected: (_) => setState(() => _incomeFilterMode = 'all'),
+              ),
+              ChoiceChip(
+                label: Text(
+                  _incomeFilterMode == 'month' && _selectedMonthKey != null
+                      ? 'Month: $_selectedMonthKey'
+                      : 'Pick Month',
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+                selected: _incomeFilterMode == 'month',
+                onSelected: (_) {
+                  setState(() {
+                    _incomeFilterMode = 'month';
+                    _selectedMonthKey ??= months.isNotEmpty
+                        ? months.first
+                        : '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}';
+                  });
+                },
+              ),
+              if (_incomeFilterMode == 'month' && months.isNotEmpty)
+                SizedBox(
+                  width: 128,
+                  child: DropdownButtonFormField<String>(
+                    initialValue: months.contains(_selectedMonthKey)
+                        ? _selectedMonthKey
+                        : months.first,
+                    isDense: true,
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    ),
+                    items: months
+                        .map((m) => DropdownMenuItem(
+                              value: m,
+                              child: Text(m, style: const TextStyle(fontSize: 12)),
+                            ))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) setState(() => _selectedMonthKey = v);
+                    },
+                  ),
+                ),
+              ChoiceChip(
+                label: Text(
+                  _incomeFilterMode == 'range' && _selectedDateRange != null
+                      ? '${DateFormat('dd/MM').format(_selectedDateRange!.start)} - ${DateFormat('dd/MM').format(_selectedDateRange!.end)}'
+                      : 'Date Range',
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+                selected: _incomeFilterMode == 'range',
+                onSelected: (_) async {
+                  final picked = await showDateRangePicker(
+                    context: context,
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime(2035),
+                    initialDateRange: _selectedDateRange ??
+                        DateTimeRange(
+                          start: DateTime.now().subtract(const Duration(days: 30)),
+                          end: DateTime.now(),
+                        ),
+                  );
+                  if (picked != null && mounted) {
+                    setState(() {
+                      _incomeFilterMode = 'range';
+                      _selectedDateRange = picked;
+                    });
+                  }
+                },
+              ),
+              ChoiceChip(
+                label: Text(
+                  _incomeFilterMode == 'single' && _selectedSingleDate != null
+                      ? 'Date: ${DateFormat('dd/MM/yy').format(_selectedSingleDate!)}'
+                      : 'Single Date',
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+                selected: _incomeFilterMode == 'single',
+                onSelected: (_) async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: _selectedSingleDate ?? DateTime.now(),
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime(2035),
+                  );
+                  if (picked != null && mounted) {
+                    setState(() {
+                      _incomeFilterMode = 'single';
+                      _selectedSingleDate = picked;
+                    });
+                  }
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                'Filtered (${filtered.length} Challans):  Final ${Formatters.currency(totalFinal)}  •  Received ${Formatters.currency(totalReceived)}  •  Pending ${Formatters.currency(totalPending)}',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+              if (totalReceived > 0)
+                ActionChip(
+                  avatar: Icon(Icons.lock_outline, size: 14, color: accentColor),
+                  label: Text(
+                    'Use Received (${Formatters.currency(totalReceived)})',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: accentColor),
+                  ),
+                  onPressed: () => _applyAutoFetchedChallanAmount(
+                    label: '$summaryTag • Challan Income',
+                    category: 'Challan Income',
+                    amount: totalReceived,
+                  ),
+                ),
+              if (totalPending > 0)
+                ActionChip(
+                  avatar: const Icon(Icons.lock_outline, size: 14, color: AppColors.amberAccent),
+                  label: Text(
+                    'Use Pending (${Formatters.currency(totalPending)})',
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.amberAccent),
+                  ),
+                  onPressed: () => _applyAutoFetchedChallanAmount(
+                    label: '$summaryTag • Challan Pending',
+                    category: 'Challan Pending',
+                    amount: totalPending,
+                  ),
+                ),
+              if (totalFinal > 0)
+                ActionChip(
+                  avatar: Icon(Icons.lock_outline, size: 14, color: AppColors.primary),
+                  label: Text(
+                    'Use Final (${Formatters.currency(totalFinal)})',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.primary),
+                  ),
+                  onPressed: () => _applyAutoFetchedChallanAmount(
+                    label: '$summaryTag • Challan Final',
+                    category: 'Challan Income',
+                    amount: totalFinal,
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   List<LedgerCategoryItem> _buildIncomeSuggestions(
     ChallanProvider provider,
     List<LedgerCategoryItem> baseItems,
@@ -206,8 +596,9 @@ class _ProfitLossEntryDialogState extends State<ProfitLossEntryDialog> {
     final out = <LedgerCategoryItem>[];
     final partyPending = <String, ({String name, double amount})>{};
     final partyReceived = <String, ({String name, double amount})>{};
+    final filteredChallans = _filteredIncomeChallans(provider);
 
-    for (final c in provider.challans) {
+    for (final c in filteredChallans) {
       final pName = c.partyName.trim();
       final key = pName.toLowerCase();
       if (c.remainingAmount > 0) {
@@ -252,7 +643,7 @@ class _ProfitLossEntryDialogState extends State<ProfitLossEntryDialog> {
         ),
       );
     }
-    for (final c in provider.challans.take(50)) {
+    for (final c in filteredChallans.take(50)) {
       final amt = c.remainingAmount > 0 ? c.remainingAmount : c.finalAmount;
       if (amt <= 0) continue;
       final tag = c.remainingAmount > 0 ? 'Pending' : 'Received';
@@ -533,6 +924,12 @@ class _ProfitLossEntryDialogState extends State<ProfitLossEntryDialog> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          if (!isExpense)
+                            _buildIncomeChallanFilterBar(
+                              provider,
+                              accentColor,
+                              isDark,
+                            ),
                           Text(
                             'EXCEL ROW ENTRY (Tab / Enter move • Ctrl/⌘+S save • Ctrl/⌘+Shift+S save & next)',
                             style: TextStyle(

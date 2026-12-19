@@ -27,6 +27,22 @@ enum ChallanSortField {
   const ChallanSortField(this.label);
 }
 
+class PartyChallanSummary {
+  final String partyName;
+  final int challanCount;
+  final double finalAmount;
+  final double receivedAmount;
+  final double pendingAmount;
+
+  const PartyChallanSummary({
+    required this.partyName,
+    required this.challanCount,
+    required this.finalAmount,
+    required this.receivedAmount,
+    required this.pendingAmount,
+  });
+}
+
 class ProfitLossCalculation {
   final List<IncomeExpenseEntry> expenses;
   final List<IncomeExpenseEntry> incomes;
@@ -36,6 +52,7 @@ class ProfitLossCalculation {
   final bool isProfit;
   final double totalChallanReceived;
   final double totalChallanPending;
+  final List<PartyChallanSummary> partyWiseSummary;
 
   ProfitLossCalculation({
     required this.expenses,
@@ -46,6 +63,7 @@ class ProfitLossCalculation {
     required this.isProfit,
     this.totalChallanReceived = 0.0,
     this.totalChallanPending = 0.0,
+    this.partyWiseSummary = const [],
   });
 }
 
@@ -1396,6 +1414,7 @@ class ChallanProvider extends ChangeNotifier {
 
     // 2. Filter Incomes (Challan collections from parties + custom incomes)
     final partyMap = <String, ({String displayName, double amount})>{};
+    final partySummaryAcc = <String, ({String name, int count, double finalAmt, double recAmt, double pendAmt})>{};
     double challanPendingSum = 0.0;
     double challanReceivedSum = 0.0;
     for (var c in challans) {
@@ -1403,22 +1422,47 @@ class ChallanProvider extends ChangeNotifier {
         final key = '${c.date.year}-${c.date.month.toString().padLeft(2, '0')}';
         if (!selectedMonthKeys.contains(key)) continue;
       }
+      final pName = c.partyName.trim();
+      final normKey = pName.toLowerCase();
       final isRealized = c.paymentOption == PaymentOption.cash ||
           c.chequeDetails?.status == ChequeStatus.cleared;
-      if (isRealized && c.paidAmount > 0) {
-        challanReceivedSum += c.paidAmount;
-        final pName = c.partyName.trim();
-        final normKey = pName.toLowerCase();
+      final realizedAmt = isRealized ? c.paidAmount : 0.0;
+      if (realizedAmt > 0) {
+        challanReceivedSum += realizedAmt;
         final prev = partyMap[normKey];
         partyMap[normKey] = (
           displayName: prev?.displayName ?? pName,
-          amount: (prev?.amount ?? 0.0) + c.paidAmount,
+          amount: (prev?.amount ?? 0.0) + realizedAmt,
         );
       }
       if (c.remainingAmount > 0) {
         challanPendingSum += c.remainingAmount;
       }
+
+      if (cleanQuery.isEmpty || normKey.contains(cleanQuery)) {
+        final prevS = partySummaryAcc[normKey];
+        partySummaryAcc[normKey] = (
+          name: prevS?.name ?? pName,
+          count: (prevS?.count ?? 0) + 1,
+          finalAmt: (prevS?.finalAmt ?? 0.0) + c.finalAmount,
+          recAmt: (prevS?.recAmt ?? 0.0) + realizedAmt,
+          pendAmt: (prevS?.pendAmt ?? 0.0) + c.remainingAmount,
+        );
+      }
     }
+
+    final partySummaryList = partySummaryAcc.values
+        .map(
+          (v) => PartyChallanSummary(
+            partyName: v.name,
+            challanCount: v.count,
+            finalAmount: v.finalAmt,
+            receivedAmount: v.recAmt,
+            pendingAmount: v.pendAmt,
+          ),
+        )
+        .toList()
+      ..sort((a, b) => b.finalAmount.compareTo(a.finalAmount));
 
     final incList = <IncomeExpenseEntry>[];
     partyMap.forEach((_, entry) {
@@ -1466,6 +1510,7 @@ class ChallanProvider extends ChangeNotifier {
       isProfit: net >= 0,
       totalChallanReceived: challanReceivedSum,
       totalChallanPending: challanPendingSum,
+      partyWiseSummary: partySummaryList,
     );
   }
 
