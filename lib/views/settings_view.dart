@@ -5,7 +5,6 @@ import '../providers/challan_provider.dart';
 import '../theme/app_colors.dart';
 import 'audit_log_view.dart';
 import 'settings/settings_backup_tab.dart';
-import 'settings/settings_branding_tab.dart';
 import 'settings/settings_changelog_tab.dart';
 import 'settings/settings_security_tab.dart';
 import 'settings/settings_theme_tab.dart';
@@ -28,17 +27,16 @@ class _SettingsViewState extends State<SettingsView> {
 
   static const _categories = <({int id, String title, IconData icon})>[
     (id: 0, title: AppStrings.settingsTabTheme, icon: Icons.palette_outlined),
-    (id: 1, title: AppStrings.settingsTabBranding, icon: Icons.business_outlined),
-    (id: 2, title: AppStrings.settingsTabSecurity, icon: Icons.tune_rounded),
-    (id: 3, title: AppStrings.settingsTabBackup, icon: Icons.backup_outlined),
-    (id: 4, title: AppStrings.settingsTabLogs, icon: Icons.history_rounded),
-    (id: 5, title: AppStrings.settingsTabChangelog, icon: Icons.new_releases_outlined),
+    (id: 1, title: AppStrings.settingsTabSecurity, icon: Icons.tune_rounded),
+    (id: 2, title: AppStrings.settingsTabBackup, icon: Icons.backup_outlined),
+    (id: 3, title: AppStrings.settingsTabLogs, icon: Icons.history_rounded),
+    (id: 4, title: AppStrings.settingsTabChangelog, icon: Icons.new_releases_outlined),
   ];
 
   @override
   void initState() {
     super.initState();
-    _selectedCategoryIndex = widget.initialCategoryIndex.clamp(0, 5);
+    _selectedCategoryIndex = widget.initialCategoryIndex.clamp(0, 4);
   }
 
   @override
@@ -218,14 +216,12 @@ class _SettingsViewState extends State<SettingsView> {
       case 0:
         return const SettingsThemeTab();
       case 1:
-        return const SettingsBrandingTab();
-      case 2:
         return const SettingsSecurityTab();
-      case 3:
+      case 2:
         return const SettingsBackupTab();
-      case 4:
+      case 3:
         return const AuditLogView();
-      case 5:
+      case 4:
         return const SettingsChangelogTab();
       default:
         return const SettingsThemeTab();

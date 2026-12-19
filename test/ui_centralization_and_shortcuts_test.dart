@@ -21,6 +21,8 @@ import 'package:om_khatabook/utils/app_shortcuts.dart';
 import 'package:om_khatabook/views/audit_log_view.dart';
 import 'package:om_khatabook/views/banks_view.dart';
 import 'package:om_khatabook/views/descriptions_view.dart';
+import 'package:om_khatabook/views/pdf_bill_studio_view.dart';
+import 'package:om_khatabook/views/settings_view.dart';
 import 'package:om_khatabook/widgets/add_edit_challan_dialog.dart';
 import 'package:om_khatabook/widgets/challan_form/description_multi_size_dialog.dart';
 import 'package:om_khatabook/widgets/common/app_ui.dart';
@@ -1037,6 +1039,99 @@ void main() {
       expect(mergeRes.success, isTrue);
       expect(mergeRes.challansAdded, 0);
       expect(p2.challans.where((c) => c.challanNo == '995').length, 1);
+    });
+
+    testWidgets('PdfBillStudioView manages logo presets, owner details, PDF format, and Settings removes Branding tab', (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      final p1 = ChallanProvider(storage);
+      await p1.initialize();
+
+      // Default logo is Mavtar Mandala, and classic icon is preserved in presets
+      expect(p1.selectedLogoPreset, StorageService.defaultLogoAsset);
+      expect(ChallanProvider.logoPresets.length, 2);
+      expect(
+        ChallanProvider.logoPresets.any((p) => p.assetPath == StorageService.classicLogoAsset),
+        isTrue,
+      );
+
+      // Update logo preset, PDF format, and owner details
+      p1.setSelectedLogoPreset(StorageService.classicLogoAsset);
+      p1.setPdfFormatSettings(
+        billTitle: 'MAVTAR COMMERCIAL BILL',
+        pageFormat: 'a5',
+        showLogo: true,
+        showBankDetails: false,
+        showQrCode: false,
+        showTerms: true,
+        termsText: '1. Custom test term.',
+      );
+      p1.setCompanyDetails(
+        name: 'MAVTAR EMBROIDERY WORKS',
+        tagline: 'Surat Textile Hub',
+        address: 'Ring Road, Surat',
+        gstin: '24AAAFO8899M1Z3',
+        phone: '+91 99999 00000',
+        email: 'owner@mavtar.in',
+        bankName: 'HDFC BANK',
+        bankAccountNo: '502000112233',
+        bankIfsc: 'HDFC0001234',
+        bankBranch: 'Surat',
+      );
+
+      // Backup & Restore preserves all PDF format settings & icon preset
+      final backup = await storage.exportBackupJson();
+      SharedPreferences.setMockInitialValues({});
+      final storage2 = StorageService();
+      await storage2.init();
+      final p2 = ChallanProvider(storage2);
+      await p2.initialize();
+      final restored = await p2.importBackupWithStrategy(
+        jsonString: backup,
+        mode: BackupImportMode.replace,
+      );
+      expect(restored.success, isTrue);
+      expect(p2.selectedLogoPreset, StorageService.classicLogoAsset);
+      expect(p2.pdfBillTitle, 'MAVTAR COMMERCIAL BILL');
+      expect(p2.pdfPageFormat, 'a5');
+      expect(p2.pdfShowBankDetails, isFalse);
+      expect(p2.pdfShowQrCode, isFalse);
+      expect(p2.pdfTermsText, '1. Custom test term.');
+      expect(p2.companyName, 'MAVTAR EMBROIDERY WORKS');
+
+      // SettingsView no longer has Company & Branding tab
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<StorageService>.value(value: storage2),
+            ChangeNotifierProvider<ChallanProvider>.value(value: p2),
+          ],
+          child: const MaterialApp(home: SettingsView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.settingsTabBranding), findsNothing);
+
+      // PdfBillStudioView renders editor + live preview cleanly
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<StorageService>.value(value: storage2),
+            ChangeNotifierProvider<ChallanProvider>.value(value: p2),
+          ],
+          child: const MaterialApp(home: PdfBillStudioView()),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('PDF Bill Format & Owner Studio'), findsOneWidget);
+      expect(find.text('Mavtar Mandala (Default)'), findsOneWidget);
+      expect(find.text('OM Classic Emblem'), findsOneWidget);
+      expect(find.text('Save Owner & PDF Format'), findsOneWidget);
     });
   });
 }

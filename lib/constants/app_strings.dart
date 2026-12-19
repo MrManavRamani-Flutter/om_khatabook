@@ -21,6 +21,7 @@ class AppStrings {
   static const String navBanks = 'Banks';
   static const String navProfitLoss = 'P&L';
   static const String navReports = 'Reports';
+  static const String navPdf = 'PDF';
   static const String navCashbook = 'Cashbook';
   static const String navTrash = 'Trash';
   static const String navSettings = 'Settings';

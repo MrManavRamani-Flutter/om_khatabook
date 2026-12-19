@@ -145,25 +145,34 @@ class ExportService {
     String? bankIfsc,
     String? bankBranch,
     Uint8List? customLogoBytes,
+    String defaultLogoAsset = 'assets/logo/app_logo.png',
+    String? billTitleOverride,
+    bool showLogo = true,
+    bool showBankDetails = true,
+    bool showQrCode = true,
+    bool showTerms = true,
+    String? customTermsText,
   }) async {
     final pdf = pw.Document();
     final isA5 = pageFormat == PdfPageFormat.a5;
 
     // Load logo image if available
     pw.MemoryImage? logoImage;
-    if (customLogoBytes != null && customLogoBytes.isNotEmpty) {
-      try {
-        logoImage = pw.MemoryImage(customLogoBytes);
-      } catch (e) {
-        debugPrint('Custom logo image parse error: $e');
+    if (showLogo) {
+      if (customLogoBytes != null && customLogoBytes.isNotEmpty) {
+        try {
+          logoImage = pw.MemoryImage(customLogoBytes);
+        } catch (e) {
+          debugPrint('Custom logo image parse error: $e');
+        }
       }
-    }
-    if (logoImage == null) {
-      try {
-        final logoAsset = await rootBundle.load('assets/logo/app_logo.png');
-        logoImage = pw.MemoryImage(logoAsset.buffer.asUint8List());
-      } catch (e) {
-        debugPrint('Default logo asset load error: $e');
+      if (logoImage == null) {
+        try {
+          final logoAsset = await rootBundle.load(defaultLogoAsset);
+          logoImage = pw.MemoryImage(logoAsset.buffer.asUint8List());
+        } catch (e) {
+          debugPrint('Default logo asset load error: $e');
+        }
       }
     }
 
@@ -257,9 +266,11 @@ class ExportService {
             width: isA5 ? 0.45 : 0.6,
           );
 
-          final billTitle = hasGst
-              ? 'TAX INVOICE / DELIVERY CHALLAN'
-              : 'DELIVERY CHALLAN / BILL';
+          final billTitle = (billTitleOverride != null && billTitleOverride.trim().isNotEmpty)
+              ? billTitleOverride.trim().toUpperCase()
+              : (hasGst
+                  ? 'TAX INVOICE / DELIVERY CHALLAN'
+                  : 'DELIVERY CHALLAN / BILL');
           final statusText = entry.isPartiallyPaid
               ? 'PARTIALLY PAID'
               : (entry.isFullyPaid
@@ -739,6 +750,10 @@ class ExportService {
                   bankIfsc: bIfsc,
                   bankBranch: bBranch,
                   qrData: qrData,
+                  showBankDetails: showBankDetails,
+                  showQrCode: showQrCode,
+                  showTerms: showTerms,
+                  customTermsText: customTermsText,
                 ),
               ],
             ),
@@ -789,6 +804,13 @@ class ExportService {
     String? bankIfsc,
     String? bankBranch,
     Uint8List? customLogoBytes,
+    String defaultLogoAsset = 'assets/logo/app_logo.png',
+    String? billTitleOverride,
+    bool showLogo = true,
+    bool showBankDetails = true,
+    bool showQrCode = true,
+    bool showTerms = true,
+    String? customTermsText,
   }) async {
     final bytes = await generateSingleInvoicePdfData(
       entry: entry,
@@ -805,6 +827,13 @@ class ExportService {
       bankIfsc: bankIfsc,
       bankBranch: bankBranch,
       customLogoBytes: customLogoBytes,
+      defaultLogoAsset: defaultLogoAsset,
+      billTitleOverride: billTitleOverride,
+      showLogo: showLogo,
+      showBankDetails: showBankDetails,
+      showQrCode: showQrCode,
+      showTerms: showTerms,
+      customTermsText: customTermsText,
     );
 
     await Printing.layoutPdf(
@@ -829,6 +858,13 @@ class ExportService {
     String? bankIfsc,
     String? bankBranch,
     Uint8List? customLogoBytes,
+    String defaultLogoAsset = 'assets/logo/app_logo.png',
+    String? billTitleOverride,
+    bool showLogo = true,
+    bool showBankDetails = true,
+    bool showQrCode = true,
+    bool showTerms = true,
+    String? customTermsText,
   }) async {
     final bytes = await generateSingleInvoicePdfData(
       entry: entry,
@@ -845,6 +881,13 @@ class ExportService {
       bankIfsc: bankIfsc,
       bankBranch: bankBranch,
       customLogoBytes: customLogoBytes,
+      defaultLogoAsset: defaultLogoAsset,
+      billTitleOverride: billTitleOverride,
+      showLogo: showLogo,
+      showBankDetails: showBankDetails,
+      showQrCode: showQrCode,
+      showTerms: showTerms,
+      customTermsText: customTermsText,
     );
 
     final dir = await getApplicationDocumentsDirectory();
@@ -868,10 +911,24 @@ class ExportService {
     required String bankIfsc,
     required String bankBranch,
     required String qrData,
+    bool showBankDetails = true,
+    bool showQrCode = true,
+    bool showTerms = true,
+    String? customTermsText,
   }) {
     final pad = isA5 ? 4.0 : 6.0;
     final labelSize = isA5 ? 6.0 : 7.5;
     final headerSize = isA5 ? 7.0 : 8.5;
+    final termsLines = (customTermsText != null && customTermsText.trim().isNotEmpty)
+        ? customTermsText
+            .trim()
+            .split('\n')
+            .where((l) => l.trim().isNotEmpty)
+            .toList()
+        : const [
+            '1. Goods once sold will not be taken back.',
+            '2. Subject to Surat jurisdiction only.',
+          ];
 
     return pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -884,62 +941,67 @@ class ExportService {
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Text(
-                  'BANK ACCOUNT DETAILS:',
-                  style: pw.TextStyle(
-                      fontSize: headerSize,
-                      fontWeight: pw.FontWeight.bold,
-                      color: PdfColors.teal900),
-                ),
-                pw.SizedBox(height: 1),
-                pw.Text('Bank: $bankName',
-                    style: pw.TextStyle(fontSize: labelSize)),
-                pw.Text('A/C No.: $bankAccount',
+                if (showBankDetails) ...[
+                  pw.Text(
+                    'BANK ACCOUNT DETAILS:',
                     style: pw.TextStyle(
-                        fontSize: labelSize, fontWeight: pw.FontWeight.bold)),
-                pw.Text('IFSC: $bankIfsc | Branch: $bankBranch',
-                    style: pw.TextStyle(fontSize: labelSize)),
-                pw.SizedBox(height: isA5 ? 2 : 4),
-                pw.Text(
-                  'TERMS & CONDITIONS:',
-                  style: pw.TextStyle(
-                      fontSize: headerSize,
-                      fontWeight: pw.FontWeight.bold,
-                      color: PdfColors.teal900),
-                ),
-                pw.Text('1. Goods once sold will not be taken back.',
+                        fontSize: headerSize,
+                        fontWeight: pw.FontWeight.bold,
+                        color: PdfColors.teal900),
+                  ),
+                  pw.SizedBox(height: 1),
+                  pw.Text('Bank: $bankName',
+                      style: pw.TextStyle(fontSize: labelSize)),
+                  pw.Text('A/C No.: $bankAccount',
+                      style: pw.TextStyle(
+                          fontSize: labelSize, fontWeight: pw.FontWeight.bold)),
+                  pw.Text('IFSC: $bankIfsc | Branch: $bankBranch',
+                      style: pw.TextStyle(fontSize: labelSize)),
+                  if (showTerms) pw.SizedBox(height: isA5 ? 2 : 4),
+                ],
+                if (showTerms) ...[
+                  pw.Text(
+                    'TERMS & CONDITIONS:',
                     style: pw.TextStyle(
-                        fontSize: isA5 ? 5.5 : 7.0, color: PdfColors.grey700)),
-                pw.Text('2. Subject to Surat jurisdiction only.',
-                    style: pw.TextStyle(
-                        fontSize: isA5 ? 5.5 : 7.0, color: PdfColors.grey700)),
+                        fontSize: headerSize,
+                        fontWeight: pw.FontWeight.bold,
+                        color: PdfColors.teal900),
+                  ),
+                  for (final line in termsLines)
+                    pw.Text(line,
+                        style: pw.TextStyle(
+                            fontSize: isA5 ? 5.5 : 7.0,
+                            color: PdfColors.grey700)),
+                ],
               ],
             ),
           ),
         ),
-        // Vertical Divider
-        pw.Container(width: 1, color: PdfColors.grey700),
-        // Center: Real QR Code
-        pw.Padding(
-          padding: pw.EdgeInsets.all(pad),
-          child: pw.Column(
-            mainAxisAlignment: pw.MainAxisAlignment.center,
-            children: [
-              pw.BarcodeWidget(
-                barcode: pw.Barcode.qrCode(),
-                data: qrData,
-                width: isA5 ? 42 : 56,
-                height: isA5 ? 42 : 56,
-              ),
-              pw.SizedBox(height: 2),
-              pw.Text(
-                'Official GST Verification',
-                style: pw.TextStyle(
-                    fontSize: isA5 ? 5.0 : 6.5, color: PdfColors.grey700),
-              ),
-            ],
+        if (showQrCode) ...[
+          // Vertical Divider
+          pw.Container(width: 1, color: PdfColors.grey700),
+          // Center: Real QR Code
+          pw.Padding(
+            padding: pw.EdgeInsets.all(pad),
+            child: pw.Column(
+              mainAxisAlignment: pw.MainAxisAlignment.center,
+              children: [
+                pw.BarcodeWidget(
+                  barcode: pw.Barcode.qrCode(),
+                  data: qrData,
+                  width: isA5 ? 42 : 56,
+                  height: isA5 ? 42 : 56,
+                ),
+                pw.SizedBox(height: 2),
+                pw.Text(
+                  'Official GST Verification',
+                  style: pw.TextStyle(
+                      fontSize: isA5 ? 5.0 : 6.5, color: PdfColors.grey700),
+                ),
+              ],
+            ),
           ),
-        ),
+        ],
         // Vertical Divider
         pw.Container(width: 1, color: PdfColors.grey700),
         // Right: Signatures

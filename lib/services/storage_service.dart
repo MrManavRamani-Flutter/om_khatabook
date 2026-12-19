@@ -25,7 +25,15 @@ class StorageService {
   static const String _keyTextCasingRule = 'om_text_casing_rule_v2';
   static const String _keyCleanMigration = 'om_clean_parties_v3';
   static const String _keyAppLogoBase64 = 'om_app_logo_base64_v2';
+  static const String _keySelectedLogoPreset = 'om_selected_logo_preset_v1';
   static const String _keyProfileLogoBase64 = 'om_profile_logo_base64_v2';
+  static const String _keyPdfBillTitle = 'om_pdf_bill_title_v1';
+  static const String _keyPdfPageFormat = 'om_pdf_page_format_v1';
+  static const String _keyPdfShowLogo = 'om_pdf_show_logo_v1';
+  static const String _keyPdfShowBankDetails = 'om_pdf_show_bank_v1';
+  static const String _keyPdfShowQrCode = 'om_pdf_show_qr_v1';
+  static const String _keyPdfShowTerms = 'om_pdf_show_terms_v1';
+  static const String _keyPdfTermsText = 'om_pdf_terms_text_v1';
   static const String _keyCompanyName = 'om_company_name_v2';
   static const String _keyCompanyTagline = 'om_company_tagline_v2';
   static const String _keyCompanyAddress = 'om_company_address';
@@ -318,6 +326,55 @@ class StorageService {
   String get appLogoBase64 => _prefs.getString(_keyAppLogoBase64) ?? '';
   Future<void> setAppLogoBase64(String base64) async {
     await _prefs.setString(_keyAppLogoBase64, base64);
+  }
+
+  static const String defaultLogoAsset = 'assets/logo/app_logo.png';
+  static const String classicLogoAsset = 'assets/logo/app_logo_classic.png';
+  static const String defaultPdfTerms =
+      '1. Goods once sold will not be taken back or exchanged.\n'
+      '2. Please verify quantity & description at delivery.\n'
+      '3. Commercial Challan / Bill for business accounting only.';
+
+  String get selectedLogoPreset =>
+      _prefs.getString(_keySelectedLogoPreset) ?? defaultLogoAsset;
+  Future<void> setSelectedLogoPreset(String assetPath) async {
+    await _prefs.setString(_keySelectedLogoPreset, assetPath);
+  }
+
+  String get pdfBillTitle => _prefs.getString(_keyPdfBillTitle) ?? '';
+  Future<void> setPdfBillTitle(String title) async {
+    await _prefs.setString(_keyPdfBillTitle, title);
+  }
+
+  String get pdfPageFormat => _prefs.getString(_keyPdfPageFormat) ?? 'a4';
+  Future<void> setPdfPageFormat(String format) async {
+    await _prefs.setString(_keyPdfPageFormat, format);
+  }
+
+  bool get pdfShowLogo => _prefs.getBool(_keyPdfShowLogo) ?? true;
+  Future<void> setPdfShowLogo(bool show) async {
+    await _prefs.setBool(_keyPdfShowLogo, show);
+  }
+
+  bool get pdfShowBankDetails => _prefs.getBool(_keyPdfShowBankDetails) ?? true;
+  Future<void> setPdfShowBankDetails(bool show) async {
+    await _prefs.setBool(_keyPdfShowBankDetails, show);
+  }
+
+  bool get pdfShowQrCode => _prefs.getBool(_keyPdfShowQrCode) ?? true;
+  Future<void> setPdfShowQrCode(bool show) async {
+    await _prefs.setBool(_keyPdfShowQrCode, show);
+  }
+
+  bool get pdfShowTerms => _prefs.getBool(_keyPdfShowTerms) ?? true;
+  Future<void> setPdfShowTerms(bool show) async {
+    await _prefs.setBool(_keyPdfShowTerms, show);
+  }
+
+  String get pdfTermsText =>
+      _prefs.getString(_keyPdfTermsText) ?? defaultPdfTerms;
+  Future<void> setPdfTermsText(String text) async {
+    await _prefs.setString(_keyPdfTermsText, text);
   }
 
   String get profileLogoBase64 => _prefs.getString(_keyProfileLogoBase64) ?? '';
@@ -909,7 +966,15 @@ class StorageService {
         'adminName': adminName,
         'adminRole': adminRole,
         'appLogoBase64': appLogoBase64,
+        'selectedLogoPreset': selectedLogoPreset,
         'profileLogoBase64': profileLogoBase64,
+        'pdfBillTitle': pdfBillTitle,
+        'pdfPageFormat': pdfPageFormat,
+        'pdfShowLogo': pdfShowLogo,
+        'pdfShowBankDetails': pdfShowBankDetails,
+        'pdfShowQrCode': pdfShowQrCode,
+        'pdfShowTerms': pdfShowTerms,
+        'pdfTermsText': pdfTermsText,
         'textCasingStyle': textCasingStyle,
         'ledgerViewMode': ledgerViewMode,
         'partyViewMode': partyViewMode,
@@ -1124,7 +1189,19 @@ class StorageService {
         if (b['adminName'] is String) await setAdminName(b['adminName'] as String);
         if (b['adminRole'] is String) await setAdminRole(b['adminRole'] as String);
         if (b['appLogoBase64'] is String) await setAppLogoBase64(b['appLogoBase64'] as String);
+        if (b['selectedLogoPreset'] is String) {
+          await setSelectedLogoPreset(b['selectedLogoPreset'] as String);
+        }
         if (b['profileLogoBase64'] is String) await setProfileLogoBase64(b['profileLogoBase64'] as String);
+        if (b['pdfBillTitle'] is String) await setPdfBillTitle(b['pdfBillTitle'] as String);
+        if (b['pdfPageFormat'] is String) await setPdfPageFormat(b['pdfPageFormat'] as String);
+        if (b['pdfShowLogo'] is bool) await setPdfShowLogo(b['pdfShowLogo'] as bool);
+        if (b['pdfShowBankDetails'] is bool) {
+          await setPdfShowBankDetails(b['pdfShowBankDetails'] as bool);
+        }
+        if (b['pdfShowQrCode'] is bool) await setPdfShowQrCode(b['pdfShowQrCode'] as bool);
+        if (b['pdfShowTerms'] is bool) await setPdfShowTerms(b['pdfShowTerms'] as bool);
+        if (b['pdfTermsText'] is String) await setPdfTermsText(b['pdfTermsText'] as String);
         if (b['textCasingStyle'] is String) await setTextCasingStyle(b['textCasingStyle'] as String);
         if (b['ledgerViewMode'] is String) await setLedgerViewMode(b['ledgerViewMode'] as String);
         if (b['partyViewMode'] is String) await setPartyViewMode(b['partyViewMode'] as String);

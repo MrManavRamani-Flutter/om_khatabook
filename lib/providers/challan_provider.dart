@@ -188,7 +188,15 @@ class ChallanProvider extends ChangeNotifier {
 
   // App Branding & Profile Logos
   String _appLogoBase64 = '';
+  String _selectedLogoPreset = StorageService.defaultLogoAsset;
   String _profileLogoBase64 = '';
+  String _pdfBillTitle = '';
+  String _pdfPageFormat = 'a4';
+  bool _pdfShowLogo = true;
+  bool _pdfShowBankDetails = true;
+  bool _pdfShowQrCode = true;
+  bool _pdfShowTerms = true;
+  String _pdfTermsText = StorageService.defaultPdfTerms;
   String _companyName = 'OM Mavtar Group';
   String _companyTagline = 'Khata Book Desktop';
   String _companyAddress = 'Ring Road, Surat, Gujarat - 395002';
@@ -280,8 +288,21 @@ class ChallanProvider extends ChangeNotifier {
   LedgerViewMode get partyViewMode => _partyViewMode;
   TextCasingStyle get textCasingStyle => _textCasingStyle;
 
+  static const List<({String assetPath, String label})> logoPresets = [
+    (assetPath: StorageService.defaultLogoAsset, label: 'Mavtar Mandala (Default)'),
+    (assetPath: StorageService.classicLogoAsset, label: 'OM Classic Emblem'),
+  ];
+
   String get appLogoBase64 => _appLogoBase64;
+  String get selectedLogoPreset => _selectedLogoPreset;
   String get profileLogoBase64 => _profileLogoBase64;
+  String get pdfBillTitle => _pdfBillTitle;
+  String get pdfPageFormat => _pdfPageFormat;
+  bool get pdfShowLogo => _pdfShowLogo;
+  bool get pdfShowBankDetails => _pdfShowBankDetails;
+  bool get pdfShowQrCode => _pdfShowQrCode;
+  bool get pdfShowTerms => _pdfShowTerms;
+  String get pdfTermsText => _pdfTermsText;
   String get companyName => _companyName;
   String get companyTagline => _companyTagline;
   String get adminName => _adminName;
@@ -306,6 +327,54 @@ class ChallanProvider extends ChangeNotifier {
   void setAppLogoBase64(String base64) {
     _appLogoBase64 = base64;
     _storage.setAppLogoBase64(base64);
+    notifyListeners();
+  }
+
+  void setSelectedLogoPreset(String assetPath) {
+    _selectedLogoPreset = assetPath;
+    _appLogoBase64 = '';
+    _storage.setSelectedLogoPreset(assetPath);
+    _storage.setAppLogoBase64('');
+    notifyListeners();
+  }
+
+  void setPdfFormatSettings({
+    String? billTitle,
+    String? pageFormat,
+    bool? showLogo,
+    bool? showBankDetails,
+    bool? showQrCode,
+    bool? showTerms,
+    String? termsText,
+  }) {
+    if (billTitle != null) {
+      _pdfBillTitle = billTitle;
+      _storage.setPdfBillTitle(billTitle);
+    }
+    if (pageFormat != null) {
+      _pdfPageFormat = pageFormat;
+      _storage.setPdfPageFormat(pageFormat);
+    }
+    if (showLogo != null) {
+      _pdfShowLogo = showLogo;
+      _storage.setPdfShowLogo(showLogo);
+    }
+    if (showBankDetails != null) {
+      _pdfShowBankDetails = showBankDetails;
+      _storage.setPdfShowBankDetails(showBankDetails);
+    }
+    if (showQrCode != null) {
+      _pdfShowQrCode = showQrCode;
+      _storage.setPdfShowQrCode(showQrCode);
+    }
+    if (showTerms != null) {
+      _pdfShowTerms = showTerms;
+      _storage.setPdfShowTerms(showTerms);
+    }
+    if (termsText != null) {
+      _pdfTermsText = termsText;
+      _storage.setPdfTermsText(termsText);
+    }
     notifyListeners();
   }
 
@@ -442,7 +511,15 @@ class ChallanProvider extends ChangeNotifier {
     );
 
     _appLogoBase64 = _storage.appLogoBase64;
+    _selectedLogoPreset = _storage.selectedLogoPreset;
     _profileLogoBase64 = _storage.profileLogoBase64;
+    _pdfBillTitle = _storage.pdfBillTitle;
+    _pdfPageFormat = _storage.pdfPageFormat;
+    _pdfShowLogo = _storage.pdfShowLogo;
+    _pdfShowBankDetails = _storage.pdfShowBankDetails;
+    _pdfShowQrCode = _storage.pdfShowQrCode;
+    _pdfShowTerms = _storage.pdfShowTerms;
+    _pdfTermsText = _storage.pdfTermsText;
     _companyName = _storage.companyName;
     _companyTagline = _storage.companyTagline;
     _companyAddress = _storage.companyAddress;
@@ -2570,9 +2647,41 @@ class ChallanProvider extends ChangeNotifier {
       _appLogoBase64 = b['appLogoBase64'] as String;
       await _storage.setAppLogoBase64(_appLogoBase64);
     }
+    if (b['selectedLogoPreset'] is String) {
+      _selectedLogoPreset = b['selectedLogoPreset'] as String;
+      await _storage.setSelectedLogoPreset(_selectedLogoPreset);
+    }
     if (b['profileLogoBase64'] is String) {
       _profileLogoBase64 = b['profileLogoBase64'] as String;
       await _storage.setProfileLogoBase64(_profileLogoBase64);
+    }
+    if (b['pdfBillTitle'] is String) {
+      _pdfBillTitle = b['pdfBillTitle'] as String;
+      await _storage.setPdfBillTitle(_pdfBillTitle);
+    }
+    if (b['pdfPageFormat'] is String) {
+      _pdfPageFormat = b['pdfPageFormat'] as String;
+      await _storage.setPdfPageFormat(_pdfPageFormat);
+    }
+    if (b['pdfShowLogo'] is bool) {
+      _pdfShowLogo = b['pdfShowLogo'] as bool;
+      await _storage.setPdfShowLogo(_pdfShowLogo);
+    }
+    if (b['pdfShowBankDetails'] is bool) {
+      _pdfShowBankDetails = b['pdfShowBankDetails'] as bool;
+      await _storage.setPdfShowBankDetails(_pdfShowBankDetails);
+    }
+    if (b['pdfShowQrCode'] is bool) {
+      _pdfShowQrCode = b['pdfShowQrCode'] as bool;
+      await _storage.setPdfShowQrCode(_pdfShowQrCode);
+    }
+    if (b['pdfShowTerms'] is bool) {
+      _pdfShowTerms = b['pdfShowTerms'] as bool;
+      await _storage.setPdfShowTerms(_pdfShowTerms);
+    }
+    if (b['pdfTermsText'] is String) {
+      _pdfTermsText = b['pdfTermsText'] as String;
+      await _storage.setPdfTermsText(_pdfTermsText);
     }
     if (b['textCasingStyle'] is String) {
       final savedCasing = b['textCasingStyle'] as String;

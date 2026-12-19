@@ -24,6 +24,7 @@ import 'descriptions_view.dart';
 import 'ledger_categories_view.dart';
 import 'net_profit_loss_view.dart';
 import 'parties_view.dart';
+import 'pdf_bill_studio_view.dart';
 import 'recycle_bin_view.dart';
 import 'settings_view.dart';
 import 'summary_reports_view.dart';
@@ -246,6 +247,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
       7 => const CashBookView(),
       8 => const DescriptionsView(),
       9 => const BanksView(),
+      10 => const PdfBillStudioView(),
       _ => const ChallanListView(),
     };
 
@@ -269,7 +271,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
               ClipRRect(
                 borderRadius: BorderRadius.circular(6),
                 child: Image.asset(
-                  'assets/logo/app_logo.png',
+                  provider.selectedLogoPreset,
                   width: 26,
                   height: 26,
                   fit: BoxFit.cover,
@@ -551,6 +553,14 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                   isDrawer: isDrawer,
                 ),
               ],
+              _buildNavItem(
+                index: 10,
+                icon: Icons.picture_as_pdf_outlined,
+                activeIcon: Icons.picture_as_pdf,
+                label: AppStrings.navPdf,
+                isCollapsed: isCollapsed,
+                isDrawer: isDrawer,
+              ),
               _buildNavItem(
                 index: 7,
                 icon: Icons.account_balance_wallet_outlined,

@@ -100,15 +100,18 @@ class SettingsThemeTab extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text(AppStrings.darkModeLabel),
-            subtitle: const Text(AppStrings.darkModeSubtitle),
-            value: provider.isDarkMode,
-            onChanged: (_) => provider.toggleTheme(),
-            secondary: Icon(
-              provider.isDarkMode ? Icons.dark_mode : Icons.light_mode,
-              color: AppColors.primary,
+          Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(AppStrings.darkModeLabel),
+              subtitle: const Text(AppStrings.darkModeSubtitle),
+              value: provider.isDarkMode,
+              onChanged: (_) => provider.toggleTheme(),
+              secondary: Icon(
+                provider.isDarkMode ? Icons.dark_mode : Icons.light_mode,
+                color: AppColors.primary,
+              ),
             ),
           ),
         ],
@@ -236,19 +239,22 @@ class SettingsThemeTab extends StatelessWidget {
           const SizedBox(height: 20),
           const Divider(height: 1),
           const SizedBox(height: 14),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text(
-              'Enhanced High-Contrast Text (Eye Comfort)',
-              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
+          Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Enhanced High-Contrast Text (Eye Comfort)',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text(
+                'Numbers and warning text will have crisp, high-luminance contrast against dark backgrounds, preventing eye strain.',
+                style: TextStyle(fontSize: 11.5, color: AppColors.mutedBodyText(context)),
+              ),
+              value: provider.isHighContrast,
+              onChanged: provider.setHighContrast,
+              secondary: Icon(Icons.visibility, color: provider.primaryColor),
             ),
-            subtitle: Text(
-              'Numbers and warning text will have crisp, high-luminance contrast against dark backgrounds, preventing eye strain.',
-              style: TextStyle(fontSize: 11.5, color: AppColors.mutedBodyText(context)),
-            ),
-            value: provider.isHighContrast,
-            onChanged: provider.setHighContrast,
-            secondary: Icon(Icons.visibility, color: provider.primaryColor),
           ),
           const SizedBox(height: 14),
           _buildLivePreviewBox(context, provider, isDark),

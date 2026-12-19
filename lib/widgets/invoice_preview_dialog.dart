@@ -27,30 +27,46 @@ class InvoicePreviewDialog extends StatefulWidget {
 }
 
 class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
-  PdfPageFormat _selectedPageFormat = PdfPageFormat.a4;
+  late PdfPageFormat _selectedPageFormat;
   bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final provider = context.read<ChallanProvider>();
+    _selectedPageFormat =
+        provider.pdfPageFormat == 'a5' ? PdfPageFormat.a5 : PdfPageFormat.a4;
+  }
 
   Future<void> _handleSavePdf(StorageService storage) async {
     final messenger = ScaffoldMessenger.of(context);
+    final provider = context.read<ChallanProvider>();
     setState(() => _isSaving = true);
     try {
       final path = await ExportService.saveSingleInvoicePdfToDocuments(
         entry: widget.entry,
         party: widget.party,
         pageFormat: _selectedPageFormat,
-        companyName: storage.companyName,
-        companyTagline: storage.companyTagline,
-        companyAddress: storage.companyAddress,
-        companyGstin: storage.companyGstin,
-        companyPhone: storage.companyPhone,
-        companyEmail: storage.companyEmail,
-        bankName: storage.bankName,
-        bankAccountNo: storage.bankAccountNo,
-        bankIfsc: storage.bankIfsc,
-        bankBranch: storage.bankBranch,
-        customLogoBytes: storage.appLogoBase64.isNotEmpty
-            ? base64Decode(storage.appLogoBase64)
+        companyName: provider.companyName,
+        companyTagline: provider.companyTagline,
+        companyAddress: provider.companyAddress,
+        companyGstin: provider.companyGstin,
+        companyPhone: provider.companyPhone,
+        companyEmail: provider.companyEmail,
+        bankName: provider.bankName,
+        bankAccountNo: provider.bankAccountNo,
+        bankIfsc: provider.bankIfsc,
+        bankBranch: provider.bankBranch,
+        customLogoBytes: provider.appLogoBase64.isNotEmpty
+            ? base64Decode(provider.appLogoBase64)
             : null,
+        defaultLogoAsset: provider.selectedLogoPreset,
+        billTitleOverride: provider.pdfBillTitle,
+        showLogo: provider.pdfShowLogo,
+        showBankDetails: provider.pdfShowBankDetails,
+        showQrCode: provider.pdfShowQrCode,
+        showTerms: provider.pdfShowTerms,
+        customTermsText: provider.pdfTermsText,
       );
 
       if (mounted) {
@@ -89,24 +105,32 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
 
   Future<void> _handleDirectPrint(StorageService storage) async {
     final messenger = ScaffoldMessenger.of(context);
+    final provider = context.read<ChallanProvider>();
     try {
       await ExportService.printOrPreviewSingleInvoice(
         entry: widget.entry,
         party: widget.party,
         pageFormat: _selectedPageFormat,
-        companyName: storage.companyName,
-        companyTagline: storage.companyTagline,
-        companyAddress: storage.companyAddress,
-        companyGstin: storage.companyGstin,
-        companyPhone: storage.companyPhone,
-        companyEmail: storage.companyEmail,
-        bankName: storage.bankName,
-        bankAccountNo: storage.bankAccountNo,
-        bankIfsc: storage.bankIfsc,
-        bankBranch: storage.bankBranch,
-        customLogoBytes: storage.appLogoBase64.isNotEmpty
-            ? base64Decode(storage.appLogoBase64)
+        companyName: provider.companyName,
+        companyTagline: provider.companyTagline,
+        companyAddress: provider.companyAddress,
+        companyGstin: provider.companyGstin,
+        companyPhone: provider.companyPhone,
+        companyEmail: provider.companyEmail,
+        bankName: provider.bankName,
+        bankAccountNo: provider.bankAccountNo,
+        bankIfsc: provider.bankIfsc,
+        bankBranch: provider.bankBranch,
+        customLogoBytes: provider.appLogoBase64.isNotEmpty
+            ? base64Decode(provider.appLogoBase64)
             : null,
+        defaultLogoAsset: provider.selectedLogoPreset,
+        billTitleOverride: provider.pdfBillTitle,
+        showLogo: provider.pdfShowLogo,
+        showBankDetails: provider.pdfShowBankDetails,
+        showQrCode: provider.pdfShowQrCode,
+        showTerms: provider.pdfShowTerms,
+        customTermsText: provider.pdfTermsText,
       );
     } catch (e) {
       if (mounted) {
@@ -413,19 +437,26 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
                     entry: widget.entry,
                     party: widget.party,
                     pageFormat: _selectedPageFormat,
-                    companyName: storage.companyName,
-                    companyTagline: storage.companyTagline,
-                    companyAddress: storage.companyAddress,
-                    companyGstin: storage.companyGstin,
-                    companyPhone: storage.companyPhone,
-                    companyEmail: storage.companyEmail,
-                    bankName: storage.bankName,
-                    bankAccountNo: storage.bankAccountNo,
-                    bankIfsc: storage.bankIfsc,
-                    bankBranch: storage.bankBranch,
-                    customLogoBytes: storage.appLogoBase64.isNotEmpty
-                        ? base64Decode(storage.appLogoBase64)
+                    companyName: provider.companyName,
+                    companyTagline: provider.companyTagline,
+                    companyAddress: provider.companyAddress,
+                    companyGstin: provider.companyGstin,
+                    companyPhone: provider.companyPhone,
+                    companyEmail: provider.companyEmail,
+                    bankName: provider.bankName,
+                    bankAccountNo: provider.bankAccountNo,
+                    bankIfsc: provider.bankIfsc,
+                    bankBranch: provider.bankBranch,
+                    customLogoBytes: provider.appLogoBase64.isNotEmpty
+                        ? base64Decode(provider.appLogoBase64)
                         : null,
+                    defaultLogoAsset: provider.selectedLogoPreset,
+                    billTitleOverride: provider.pdfBillTitle,
+                    showLogo: provider.pdfShowLogo,
+                    showBankDetails: provider.pdfShowBankDetails,
+                    showQrCode: provider.pdfShowQrCode,
+                    showTerms: provider.pdfShowTerms,
+                    customTermsText: provider.pdfTermsText,
                   ),
                   initialPageFormat: _selectedPageFormat,
                   canChangePageFormat: false,

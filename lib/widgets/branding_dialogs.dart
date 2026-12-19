@@ -120,7 +120,7 @@ if (\$f.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
                                     } catch (_) {}
                                   }
                                   return Image.asset(
-                                    'assets/logo/app_logo.png',
+                                    provider.selectedLogoPreset,
                                     fit: BoxFit.cover,
                                   );
                                 },
@@ -518,6 +518,7 @@ class AppLogoWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<ChallanProvider>();
     final logoBase64 = provider.appLogoBase64;
+    final presetAsset = provider.selectedLogoPreset;
 
     Widget imageWidget;
     if (logoBase64.isNotEmpty) {
@@ -528,7 +529,7 @@ class AppLogoWidget extends StatelessWidget {
           height: size,
           fit: BoxFit.cover,
           errorBuilder: (context, error, stackTrace) => Image.asset(
-            'assets/logo/app_logo.png',
+            presetAsset,
             width: size,
             height: size,
             fit: BoxFit.cover,
@@ -536,7 +537,7 @@ class AppLogoWidget extends StatelessWidget {
         );
       } catch (e) {
         imageWidget = Image.asset(
-          'assets/logo/app_logo.png',
+          presetAsset,
           width: size,
           height: size,
           fit: BoxFit.cover,
@@ -544,7 +545,7 @@ class AppLogoWidget extends StatelessWidget {
       }
     } else {
       imageWidget = Image.asset(
-        'assets/logo/app_logo.png',
+        presetAsset,
         width: size,
         height: size,
         fit: BoxFit.cover,
