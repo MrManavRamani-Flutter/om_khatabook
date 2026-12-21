@@ -8,6 +8,7 @@ import '../../theme/app_colors.dart';
 import '../../widgets/branding_dialogs.dart';
 import '../../widgets/common/app_ui.dart';
 import '../../widgets/password_confirmation_dialog.dart';
+import '../../widgets/app_snack_bar.dart';
 
 /// Company & Branding Settings Tab (Official Logo, GSTIN, Bank Details & Operator Profile).
 class SettingsBrandingTab extends StatefulWidget {
@@ -87,7 +88,7 @@ class _SettingsBrandingTabState extends State<SettingsBrandingTab> {
         onLoaded(base64Encode(bytes));
         controller.clear();
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          AppSnackBar.showRaw(context, 
             SnackBar(
               content: Text(successMessage),
               backgroundColor: AppColors.primary,
@@ -95,13 +96,13 @@ class _SettingsBrandingTabState extends State<SettingsBrandingTab> {
           );
         }
       } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppSnackBar.showRaw(context, 
           const SnackBar(content: Text('File does not exist at specified path.')),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppSnackBar.showRaw(context, 
           SnackBar(content: Text('Error loading file: $e')),
         );
       }
@@ -182,7 +183,7 @@ class _SettingsBrandingTabState extends State<SettingsBrandingTab> {
                   if (b64 != null && b64.isNotEmpty) {
                     provider.setAppLogoBase64(b64);
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
+                      AppSnackBar.showRaw(context, 
                         SnackBar(
                           content: const Text('Company brand logo updated successfully!'),
                           backgroundColor: AppColors.primary,
@@ -200,7 +201,7 @@ class _SettingsBrandingTabState extends State<SettingsBrandingTab> {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   onPressed: () {
                     provider.setAppLogoBase64('');
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    AppSnackBar.showRaw(context, 
                       const SnackBar(
                         content: Text('Brand logo reset to default OM Mavtar Group logo.'),
                         duration: Duration(seconds: 2),
@@ -372,7 +373,7 @@ class _SettingsBrandingTabState extends State<SettingsBrandingTab> {
   ) async {
     final name = _companyNameController.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppSnackBar.showRaw(context, 
         const SnackBar(
           content: Text('Company name cannot be blank.'),
           backgroundColor: AppColors.warningText,
@@ -405,7 +406,7 @@ class _SettingsBrandingTabState extends State<SettingsBrandingTab> {
       bankBranch: _bankBranchController.text.trim(),
     );
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppSnackBar.showRaw(context, 
       SnackBar(
         content: const Text(
           'Company and invoice details saved successfully! All PDF outputs updated.',
@@ -456,7 +457,7 @@ class _SettingsBrandingTabState extends State<SettingsBrandingTab> {
                   if (b64 != null && b64.isNotEmpty) {
                     provider.setProfileLogoBase64(b64);
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
+                      AppSnackBar.showRaw(context, 
                         SnackBar(
                           content: const Text('Profile avatar updated successfully!'),
                           backgroundColor: AppColors.primary,
@@ -474,7 +475,7 @@ class _SettingsBrandingTabState extends State<SettingsBrandingTab> {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   onPressed: () {
                     provider.setProfileLogoBase64('');
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    AppSnackBar.showRaw(context, 
                       const SnackBar(
                         content: Text('Avatar reset to initial letter.'),
                         duration: Duration(seconds: 2),
@@ -557,7 +558,7 @@ class _SettingsBrandingTabState extends State<SettingsBrandingTab> {
     final name = _adminNameController.text.trim();
     final role = _adminRoleController.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppSnackBar.showRaw(context, 
         const SnackBar(
           content: Text('Operator name cannot be blank.'),
           backgroundColor: AppColors.warningText,
@@ -580,7 +581,7 @@ class _SettingsBrandingTabState extends State<SettingsBrandingTab> {
       name: name,
       role: role.isNotEmpty ? role : 'Administrator',
     );
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppSnackBar.showRaw(context, 
       SnackBar(
         content: const Text('Profile updated successfully!'),
         backgroundColor: AppColors.primary,

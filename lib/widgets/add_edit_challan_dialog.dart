@@ -17,6 +17,7 @@ import 'challan_form/challan_payment_section.dart';
 import 'challan_form/description_multi_size_dialog.dart';
 import 'common/app_ui.dart';
 import 'password_confirmation_dialog.dart';
+import '../widgets/app_snack_bar.dart';
 
 export '../utils/challan_form_helpers.dart'
     show combineDescriptionAndSize, splitDescriptionAndSize;
@@ -887,7 +888,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
             : _partySearchController.text)
         .trim();
     if (partyName.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppSnackBar.showRaw(context, 
         const SnackBar(
           content: Text('Please select or enter a Party name'),
           backgroundColor: AppColors.warningText,
@@ -1147,7 +1148,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
 
       if (!confirmed) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          AppSnackBar.showRaw(context, 
             SnackBar(
               content: const Text(
                 'Password verification cancelled. Your form details are preserved.',
@@ -1229,7 +1230,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
 
     if (addNext && widget.entryToEdit == null) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppSnackBar.showRaw(context, 
           SnackBar(
             content: Text(
               'Challan #$formattedChallanNo saved! Ready for next entry.',

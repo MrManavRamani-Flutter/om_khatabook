@@ -6,6 +6,7 @@ import '../models/party.dart';
 import '../providers/challan_provider.dart';
 import '../theme/app_theme.dart';
 import 'password_confirmation_dialog.dart';
+import '../widgets/app_snack_bar.dart';
 
 class AddEditPartyDialog extends StatefulWidget {
   final Party? partyToEdit;
@@ -150,7 +151,7 @@ class _AddEditPartyDialogState extends State<AddEditPartyDialog> {
 
       if (!confirmed) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          AppSnackBar.showRaw(context, 
             SnackBar(
               content: const Text('Password verification cancelled. Party details preserved.'),
               backgroundColor: AppColors.primaryDark,

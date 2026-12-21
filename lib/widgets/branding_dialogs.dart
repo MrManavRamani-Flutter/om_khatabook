@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/challan_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_snack_bar.dart';
 
 class BrandingDialogs {
   /// Picks an image file natively from macOS or Windows and returns its Base64 string.
@@ -254,7 +255,7 @@ if (\$f.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
                   final name = nameController.text.trim();
                   final tagline = taglineController.text.trim();
                   if (name.isEmpty) {
-                    ScaffoldMessenger.of(ctx).showSnackBar(
+                    AppSnackBar.showRaw(ctx, 
                       const SnackBar(content: Text('Please enter a company/app name')),
                     );
                     return;
@@ -265,7 +266,7 @@ if (\$f.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
                   );
                   provider.setAppLogoBase64(currentBase64);
                   Navigator.of(ctx).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  AppSnackBar.showRaw(context, 
                     SnackBar(
                       content: const Text('App logo and branding updated successfully!'),
                       backgroundColor: AppColors.primary,
@@ -473,7 +474,7 @@ if (\$f.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
                   final name = nameController.text.trim();
                   final role = roleController.text.trim();
                   if (name.isEmpty) {
-                    ScaffoldMessenger.of(ctx).showSnackBar(
+                    AppSnackBar.showRaw(ctx, 
                       const SnackBar(content: Text('Please enter an admin/operator name')),
                     );
                     return;
@@ -484,7 +485,7 @@ if (\$f.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
                   );
                   provider.setProfileLogoBase64(currentBase64);
                   Navigator.of(ctx).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  AppSnackBar.showRaw(context, 
                     SnackBar(
                       content: const Text('Admin profile and avatar updated successfully!'),
                       backgroundColor: AppColors.primary,

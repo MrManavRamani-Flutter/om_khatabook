@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 import '../models/challan_entry.dart';
 import '../services/export_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_snack_bar.dart';
 
 class ReportPdfPreviewDialog extends StatefulWidget {
   final List<ChallanEntry> entries;
@@ -81,7 +82,7 @@ class _ReportPdfPreviewDialogState extends State<ReportPdfPreviewDialog> {
         await Process.run('open', [file.path]);
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppSnackBar.showRaw(context, 
           SnackBar(
             content: Text('PDF saved to: ${file.path}'),
             backgroundColor: AppColors.primary,
@@ -90,7 +91,7 @@ class _ReportPdfPreviewDialogState extends State<ReportPdfPreviewDialog> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppSnackBar.showRaw(context, 
           SnackBar(content: Text('Could not save PDF: $e')),
         );
       }
@@ -108,7 +109,7 @@ class _ReportPdfPreviewDialogState extends State<ReportPdfPreviewDialog> {
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppSnackBar.showRaw(context, 
           SnackBar(content: Text('Print unavailable: $e')),
         );
       }

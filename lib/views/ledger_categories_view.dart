@@ -9,6 +9,7 @@ import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
 import '../widgets/add_edit_ledger_item_dialog.dart';
 import '../widgets/common/app_ui.dart';
+import '../widgets/app_snack_bar.dart';
 
 class LedgerCategoriesView extends StatefulWidget {
   const LedgerCategoriesView({super.key});
@@ -93,7 +94,7 @@ class _LedgerCategoriesViewState extends State<LedgerCategoriesView> {
 
     if (confirmed == true && context.mounted) {
       context.read<ChallanProvider>().deleteLedgerCategoryItem(item.id);
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppSnackBar.showRaw(context, 
         SnackBar(
           content: Text('Item "${item.name}" deleted.'),
           duration: const Duration(seconds: 3),
@@ -128,7 +129,7 @@ class _LedgerCategoriesViewState extends State<LedgerCategoriesView> {
     if (confirmed == true && context.mounted) {
       await context.read<ChallanProvider>().resetDefaultLedgerCategoryItems();
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppSnackBar.showRaw(context, 
         const SnackBar(content: Text('Reset to default ledger categories.')),
       );
     }

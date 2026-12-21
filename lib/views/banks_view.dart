@@ -9,6 +9,7 @@ import '../utils/formatters.dart';
 import '../widgets/common/app_ui.dart';
 import '../widgets/password_confirmation_dialog.dart';
 import '../widgets/view_challan_dialog.dart';
+import '../widgets/app_snack_bar.dart';
 
 /// Matches all non-deleted Cheque [challans] belonging to a given [account].
 List<ChallanEntry> matchChallansForBankAccount(
@@ -67,7 +68,7 @@ class _BanksViewState extends State<BanksView> {
     final accNo = _accountNumberController.text.trim();
     final ifsc = _ifscController.text.trim();
     if (bank.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppSnackBar.showRaw(context, 
         const SnackBar(
           content: Text('Please enter Bank Name'),
           backgroundColor: AppColors.warningText,
@@ -84,7 +85,7 @@ class _BanksViewState extends State<BanksView> {
     );
     if (!added) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppSnackBar.showRaw(context, 
           const SnackBar(
             content: Text('This Bank Account already exists.'),
             backgroundColor: AppColors.warningText,

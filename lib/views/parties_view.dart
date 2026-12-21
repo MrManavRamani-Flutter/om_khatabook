@@ -70,7 +70,7 @@ class _PartiesViewState extends State<PartiesView> {
     final provider = context.read<ChallanProvider>();
     final parties = provider.parties;
     if (parties.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppSnackBar.showRaw(context, 
         const SnackBar(content: Text('No parties to export')),
       );
       return;
@@ -105,7 +105,7 @@ class _PartiesViewState extends State<PartiesView> {
       );
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppSnackBar.showRaw(context, 
           SnackBar(content: Text('Failed to export PDF: $e')),
         );
       }

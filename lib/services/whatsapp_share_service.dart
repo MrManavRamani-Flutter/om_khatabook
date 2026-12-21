@@ -11,6 +11,7 @@ import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
 import '../widgets/report_pdf_preview_dialog.dart';
 import 'export_service.dart';
+import '../widgets/app_snack_bar.dart';
 
 class WhatsAppShareService {
   /// Opens WhatsApp with pre-filled text and copies text to clipboard as safety fallback
@@ -53,7 +54,7 @@ class WhatsAppShareService {
     }
 
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppSnackBar.showRaw(context, 
         SnackBar(
           content: Row(
             children: [
@@ -325,7 +326,7 @@ class WhatsAppShareService {
                   if (Platform.isMacOS && pdfPath != null) {
                     await Process.run('open', [pdfPath]);
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
+                      AppSnackBar.showRaw(context, 
                         SnackBar(
                           content: Text('PDF opened & saved at: $pdfPath'),
                           backgroundColor: AppColors.cashInGreen,

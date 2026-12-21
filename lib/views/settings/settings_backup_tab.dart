@@ -6,6 +6,7 @@ import '../../providers/challan_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/common/app_ui.dart';
 import '../../widgets/import_backup_dialog.dart';
+import '../../widgets/app_snack_bar.dart';
 
 /// Backup & Database Settings Tab (Record Counts, JSON Export, Restore, Sample Reset).
 class SettingsBackupTab extends StatelessWidget {
@@ -73,7 +74,7 @@ class SettingsBackupTab extends StatelessWidget {
       );
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppSnackBar.showRaw(context, 
           SnackBar(content: Text('Export failed: $e')),
         );
       }
@@ -107,7 +108,7 @@ class SettingsBackupTab extends StatelessWidget {
               Navigator.of(ctx).pop();
               await context.read<ChallanProvider>().initialize();
               if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
+                AppSnackBar.showRaw(context, 
                   const SnackBar(content: Text('Sample data reloaded.')),
                 );
               }

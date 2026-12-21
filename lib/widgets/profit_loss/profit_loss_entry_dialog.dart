@@ -12,6 +12,7 @@ import '../../utils/app_shortcuts.dart';
 import '../../utils/formatters.dart';
 import '../common/app_ui.dart';
 import '../password_confirmation_dialog.dart';
+import '../../widgets/app_snack_bar.dart';
 
 /// Reusable Add / Edit dialog for Net Profit & Loss (Expense / Income)
 /// with full Windows (Ctrl) & macOS (Cmd) shortcuts.
@@ -192,7 +193,7 @@ class _ProfitLossEntryDialogState extends State<ProfitLossEntryDialog> {
         _notesController.clear();
         _isChallanLocked = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppSnackBar.showRaw(context, 
         SnackBar(
           content: Text('Saved "$part" (${Formatters.currency(amt)}). Ready for next entry.'),
           backgroundColor: accentColor,

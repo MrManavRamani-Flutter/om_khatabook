@@ -20,6 +20,7 @@ import 'package:om_khatabook/theme/app_colors.dart';
 import 'package:om_khatabook/utils/app_shortcuts.dart';
 import 'package:om_khatabook/utils/invoice_calculator.dart';
 import 'package:om_khatabook/utils/owner_conclusion_engine.dart';
+import 'package:om_khatabook/widgets/app_snack_bar.dart';
 import 'package:om_khatabook/views/audit_log_view.dart';
 import 'package:om_khatabook/views/banks_view.dart';
 import 'package:om_khatabook/views/descriptions_view.dart';
@@ -1627,6 +1628,39 @@ void main() {
       // Legacy sizes upgraded to Farma 18-42
       expect(provider.challanSizes.contains('18'), isTrue);
       expect(provider.incomeExpenseEntries.any((e) => e.particular == 'Tea & Snacks' && e.amount == 250), isTrue);
+    });
+
+    testWidgets('AppSnackBar displays all SnackBars at top-right without covering bottom buttons', (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => Center(
+                child: ElevatedButton(
+                  onPressed: () => AppSnackBar.showRaw(
+                    ctx,
+                    const SnackBar(content: Text('Top Right Saved!')),
+                  ),
+                  child: const Text('Trigger'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Trigger'));
+      await tester.pumpAndSettle();
+
+      final snackFinder = find.byType(SnackBar);
+      expect(snackFinder, findsOneWidget);
+      final rect = tester.getRect(snackFinder);
+      expect(rect.top, lessThan(160));
+      expect(rect.right, greaterThan(900));
     });
   });
 }

@@ -10,6 +10,7 @@ import '../services/export_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/branding_dialogs.dart';
 import '../widgets/common/app_ui.dart';
+import '../widgets/app_snack_bar.dart';
 
 /// Sidebar screen for editing Challan Bill PDF format, Owner/Company details,
 /// Logo/Icon presets, and viewing a live interactive PDF preview.
@@ -105,7 +106,7 @@ class _PdfBillStudioViewState extends State<PdfBillStudioView> {
       termsText: _termsCtrl.text.trim(),
     );
     setState(() => _previewRevision++);
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppSnackBar.showRaw(context, 
       SnackBar(
         content: const Text('PDF format & Owner details saved and preview updated.'),
         backgroundColor: AppColors.primary,

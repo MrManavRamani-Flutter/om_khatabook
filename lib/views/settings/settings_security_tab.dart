@@ -6,6 +6,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/challan_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/common/app_ui.dart';
+import '../../widgets/app_snack_bar.dart';
 
 /// Preferences & Security Settings Tab (Text Casing, Auto-Logout, Change Password, Sign Out).
 class SettingsSecurityTab extends StatelessWidget {
@@ -331,7 +332,7 @@ class SettingsSecurityTab extends StatelessWidget {
 
               if (result.success) {
                 Navigator.of(ctx).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
+                AppSnackBar.showRaw(context, 
                   SnackBar(
                     content: Row(
                       children: [

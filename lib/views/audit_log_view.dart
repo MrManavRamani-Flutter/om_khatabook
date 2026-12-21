@@ -8,6 +8,7 @@ import '../services/export_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
 import '../widgets/common/app_ui.dart';
+import '../widgets/app_snack_bar.dart';
 
 enum AuditLogPeriod {
   last2Days(AppStrings.filterLast2Days),
@@ -55,7 +56,7 @@ class _AuditLogViewState extends State<AuditLogView> {
 
   Future<void> _exportToExcel(List<AuditLogEntry> logs) async {
     if (logs.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppSnackBar.showRaw(context, 
         const SnackBar(content: Text(AppStrings.auditNoExportMsg)),
       );
       return;
@@ -65,7 +66,7 @@ class _AuditLogViewState extends State<AuditLogView> {
     try {
       final path = await ExportService.exportAuditLogsToExcel(logs: logs);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppSnackBar.showRaw(context, 
           SnackBar(
             content: Row(
               children: [
@@ -81,7 +82,7 @@ class _AuditLogViewState extends State<AuditLogView> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppSnackBar.showRaw(context, 
           SnackBar(
             content: Text('Export failed: $e'),
             backgroundColor: AppColors.warningText,
@@ -116,7 +117,7 @@ class _AuditLogViewState extends State<AuditLogView> {
             onPressed: () {
               Navigator.of(ctx).pop();
               provider.clearAuditLogs();
-              ScaffoldMessenger.of(context).showSnackBar(
+              AppSnackBar.showRaw(context, 
                 const SnackBar(
                   content: Text(AppStrings.auditClearedMsg),
                   backgroundColor: AppColors.warningText,

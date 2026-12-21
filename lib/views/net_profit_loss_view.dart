@@ -14,6 +14,7 @@ import '../widgets/password_confirmation_dialog.dart';
 import '../widgets/profit_loss/profit_loss_entry_dialog.dart';
 import '../widgets/profit_loss/profit_loss_ledger_card.dart';
 import '../widgets/profit_loss/profit_loss_summary_cards.dart';
+import '../widgets/app_snack_bar.dart';
 
 class NetProfitLossView extends StatefulWidget {
   const NetProfitLossView({super.key});
@@ -250,7 +251,7 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
                           InkWell(
                             onTap: () {
                               Clipboard.setData(ClipboardData(text: noteController.text));
-                              ScaffoldMessenger.of(context).showSnackBar(
+                              AppSnackBar.showRaw(context, 
                                 const SnackBar(content: Text('Note copied to clipboard!'), duration: Duration(seconds: 1)),
                               );
                             },
@@ -289,7 +290,7 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
                   await provider.updateIncomeExpenseEntry(entry.copyWith(notes: noteController.text.trim()));
                   if (ctx.mounted) {
                     Navigator.of(ctx).pop();
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    AppSnackBar.showRaw(context, 
                       SnackBar(
                         content: const Text('Note saved successfully!'),
                         backgroundColor: AppColors.primary,

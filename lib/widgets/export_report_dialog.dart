@@ -9,6 +9,7 @@ import '../services/export_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import 'report_pdf_preview_dialog.dart';
+import '../widgets/app_snack_bar.dart';
 
 enum ExportFormat { pdf, excel }
 enum PartyScope { all, single, multiple }
@@ -145,7 +146,7 @@ class _ExportReportDialogState extends State<ExportReportDialog> {
     final entries = _computeEntriesToExport(provider);
 
     if (entries.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppSnackBar.showRaw(context, 
         const SnackBar(content: Text('No records match the selected export criteria.')),
       );
       return;
@@ -181,7 +182,7 @@ class _ExportReportDialogState extends State<ExportReportDialog> {
       }
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(
+        AppSnackBar.showRaw(messenger.context, 
           SnackBar(content: Text('Export error: $e')),
         );
       }
@@ -195,7 +196,7 @@ class _ExportReportDialogState extends State<ExportReportDialog> {
     final entries = _computeEntriesToExport(provider);
 
     if (entries.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppSnackBar.showRaw(context, 
         const SnackBar(content: Text('No records match the selected export criteria.')),
       );
       return;
@@ -216,7 +217,7 @@ class _ExportReportDialogState extends State<ExportReportDialog> {
       }
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(
+        AppSnackBar.showRaw(messenger.context, 
           SnackBar(content: Text('Excel export error: $e')),
         );
       }
@@ -259,7 +260,7 @@ class _ExportReportDialogState extends State<ExportReportDialog> {
             label: const Text('Copy File Path'),
             onPressed: () {
               Clipboard.setData(ClipboardData(text: path));
-              ScaffoldMessenger.of(context).showSnackBar(
+              AppSnackBar.showRaw(context, 
                 const SnackBar(content: Text('File path copied to clipboard!')),
               );
             },

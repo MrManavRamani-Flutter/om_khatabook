@@ -14,6 +14,7 @@ import '../widgets/billing_progress_chart_card.dart';
 import '../widgets/common/app_ui.dart';
 import '../widgets/export_report_dialog.dart';
 import '../widgets/report_pdf_preview_dialog.dart';
+import '../widgets/app_snack_bar.dart';
 
 class SummaryReportsView extends StatelessWidget {
   const SummaryReportsView({super.key});
@@ -29,7 +30,7 @@ class SummaryReportsView extends StatelessWidget {
     final provider = context.read<ChallanProvider>();
     final entries = provider.filteredChallans;
     if (entries.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppSnackBar.showRaw(context, 
         const SnackBar(
           content: Text('No records match the current filter for PDF export.'),
         ),
@@ -57,7 +58,7 @@ class SummaryReportsView extends StatelessWidget {
         sortAscending: provider.sortAscending,
       );
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppSnackBar.showRaw(context, 
           SnackBar(
             content: Text('Excel (.xlsx) saved to: $path'),
             backgroundColor: AppColors.primary,
@@ -71,7 +72,7 @@ class SummaryReportsView extends StatelessWidget {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppSnackBar.showRaw(context, 
           SnackBar(content: Text('Excel export error: $e')),
         );
       }

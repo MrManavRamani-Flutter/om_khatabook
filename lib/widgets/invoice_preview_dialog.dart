@@ -11,6 +11,7 @@ import '../services/export_service.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
+import '../widgets/app_snack_bar.dart';
 
 class InvoicePreviewDialog extends StatefulWidget {
   final ChallanEntry entry;
@@ -70,7 +71,7 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
       );
 
       if (mounted) {
-        messenger.showSnackBar(
+        AppSnackBar.showRaw(messenger.context, 
           SnackBar(
             content: Row(
               children: [
@@ -91,7 +92,7 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
       }
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(
+        AppSnackBar.showRaw(messenger.context, 
           SnackBar(
             content: Text('Failed to save PDF: $e'),
             backgroundColor: AppColors.warningText,
@@ -134,7 +135,7 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
       );
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(
+        AppSnackBar.showRaw(messenger.context, 
           SnackBar(
             content: Text('Print dialog error: $e'),
             backgroundColor: AppColors.warningText,

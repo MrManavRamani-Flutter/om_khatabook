@@ -11,6 +11,7 @@ import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
 import '../widgets/common/app_ui.dart';
 import '../widgets/password_confirmation_dialog.dart';
+import '../widgets/app_snack_bar.dart';
 
 class RecycleBinView extends StatefulWidget {
   const RecycleBinView({super.key});
@@ -74,7 +75,7 @@ class _RecycleBinViewState extends State<RecycleBinView> {
 
     await context.read<ChallanProvider>().emptyRecycleBin();
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppSnackBar.showRaw(context, 
         SnackBar(
           content: const Text('Recycle Bin emptied permanently.'),
           backgroundColor: AppColors.primaryDark,
@@ -97,7 +98,7 @@ class _RecycleBinViewState extends State<RecycleBinView> {
 
     await context.read<ChallanProvider>().deletePermanentlyChallan(challan.id);
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppSnackBar.showRaw(context, 
         SnackBar(
           content: Text('Challan #${challan.challanNo} permanently deleted.'),
           backgroundColor: AppColors.warningText,
@@ -120,7 +121,7 @@ class _RecycleBinViewState extends State<RecycleBinView> {
 
     await context.read<ChallanProvider>().deletePermanentlyParty(party.id);
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppSnackBar.showRaw(context, 
         SnackBar(
           content: Text('Party "${party.name}" permanently deleted.'),
           backgroundColor: AppColors.warningText,
@@ -221,7 +222,7 @@ class _RecycleBinViewState extends State<RecycleBinView> {
                     ? (c) async {
                         await provider.restoreChallan(c.id);
                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
+                          AppSnackBar.showRaw(context, 
                             SnackBar(
                               content: Text('Challan #${c.challanNo} restored.'),
                             ),
@@ -319,7 +320,7 @@ class _RecycleBinViewState extends State<RecycleBinView> {
                             onPressed: () async {
                               await provider.restoreChallan(c.id);
                               if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
+                                AppSnackBar.showRaw(context, 
                                   SnackBar(
                                     content: Text(
                                       'Challan #${c.challanNo} restored.',
@@ -358,7 +359,7 @@ class _RecycleBinViewState extends State<RecycleBinView> {
                     ? (p) async {
                         await provider.restoreParty(p.id);
                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
+                          AppSnackBar.showRaw(context, 
                             SnackBar(content: Text('${p.name} restored.')),
                           );
                         }
@@ -443,7 +444,7 @@ class _RecycleBinViewState extends State<RecycleBinView> {
                             onPressed: () async {
                               await provider.restoreParty(p.id);
                               if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
+                                AppSnackBar.showRaw(context, 
                                   SnackBar(content: Text('${p.name} restored.')),
                                 );
                               }
