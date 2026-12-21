@@ -6,6 +6,7 @@ import '../models/challan_entry.dart';
 import '../providers/auth_provider.dart';
 import '../providers/challan_provider.dart';
 import '../services/export_service.dart';
+import '../services/whatsapp_share_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
 import '../utils/owner_conclusion_engine.dart';
@@ -305,6 +306,42 @@ class SummaryReportsView extends StatelessWidget {
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                 ),
               ),
+              if (report.partyAgingRows.isNotEmpty) ...[
+                IconButton(
+                  tooltip: 'Export Party Aging PDF',
+                  icon: Icon(
+                    Icons.picture_as_pdf_outlined,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
+                  constraints: const BoxConstraints(),
+                  padding: const EdgeInsets.all(4),
+                  onPressed: () {
+                    final provider = context.read<ChallanProvider>();
+                    final rows = report.partyAgingRows
+                        .map(
+                          (r) => [
+                            r.partyName,
+                            'Rs. ${Formatters.currencyPdf(r.bucket0to30)}',
+                            'Rs. ${Formatters.currencyPdf(r.bucket31to60)}',
+                            'Rs. ${Formatters.currencyPdf(r.bucket61to90 + r.bucket90Plus)}',
+                            'Rs. ${Formatters.currencyPdf(r.totalPending)}',
+                          ],
+                        )
+                        .toList();
+                    ExportService.shareGenericTablePdf(
+                      title: 'PARTY PENDING AGING REPORT',
+                      subtitle: '${report.partyAgingRows.length} Parties • Priority Follow-Up',
+                      headers: ['Party Name', '0-30 Days', '31-60 Days', '60+ Days', 'Total Pending'],
+                      rows: rows,
+                      filename: 'OM_Mavtar_Party_Aging_${DateTime.now().millisecondsSinceEpoch}.pdf',
+                      companyName: provider.companyName,
+                      companyTagline: provider.companyTagline,
+                    );
+                  },
+                ),
+                const SizedBox(width: 8),
+              ],
               AppStatusBadge(
                 label: '${report.collectionPercent.toStringAsFixed(1)}% Collected',
                 color: bannerColor,
@@ -414,6 +451,40 @@ class SummaryReportsView extends StatelessWidget {
                             ),
                           ),
                         ],
+                        const SizedBox(width: 6),
+                        IconButton(
+                          tooltip: 'Send WhatsApp Payment Reminder',
+                          icon: const Icon(
+                            Icons.chat_outlined,
+                            size: 16,
+                            color: AppColors.cashInGreen,
+                          ),
+                          constraints: const BoxConstraints(),
+                          padding: const EdgeInsets.all(4),
+                          onPressed: () {
+                            final provider = context.read<ChallanProvider>();
+                            final overdue60 =
+                                row.bucket61to90 + row.bucket90Plus;
+                            final msg = StringBuffer()
+                              ..writeln('*${provider.companyName}*')
+                              ..writeln('Namaste *${row.partyName}*,')
+                              ..writeln(
+                                'Gentle payment reminder: Total Pending Balance is *${Formatters.currency(row.totalPending)}*.',
+                              );
+                            if (overdue60 > 0) {
+                              msg.writeln(
+                                'Overdue (>60 Days): *${Formatters.currency(overdue60)}*.',
+                              );
+                            }
+                            msg.writeln('Kindly arrange payment at the earliest. Thank you!');
+                            WhatsAppShareService.launchWhatsAppText(
+                              context,
+                              msg.toString(),
+                              successMessage:
+                                  'WhatsApp reminder ready & copied for ${row.partyName}.',
+                            );
+                          },
+                        ),
                       ],
                     ),
                   ),

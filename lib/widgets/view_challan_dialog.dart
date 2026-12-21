@@ -168,7 +168,7 @@ class ViewChallanDialog extends StatelessWidget {
     final softBorder =
         AppColors.dividerLine(context, alpha: isDark ? 0.16 : 0.22);
     final headerBg = AppColors.tableHeaderBg(isDark);
-    final ink = isDark ? AppColors.white : const Color(0xFF0F172A);
+    final ink = isDark ? AppColors.white : AppColors.darkGradientTop;
     final mutedInk = AppColors.mutedBodyText(context) ?? AppColors.grey;
 
     final statusColor = entry.isFullyPaid

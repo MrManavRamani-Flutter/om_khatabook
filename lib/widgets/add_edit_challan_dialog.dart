@@ -1083,6 +1083,54 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
             )
             .id;
 
+    final duplicate = provider.findDuplicateChallan(
+      date: _selectedDate,
+      challanNo: formattedChallanNo,
+      partyId: partyId,
+      partyName: formattedPartyName,
+      excludeId: widget.entryToEdit?.id,
+    );
+    if (duplicate != null && mounted) {
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          title: Row(
+            children: [
+              Icon(Icons.warning_amber_rounded, color: AppColors.warningAccent),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Duplicate Challan Detected',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            'A challan already exists with the same Date, Party & Challan No.:\n\n'
+            '• Challan #: ${duplicate.challanNo}\n'
+            '• Party: ${duplicate.partyName}\n'
+            '• Date: ${Formatters.date(duplicate.date)}\n'
+            '• Final Amount: ${Formatters.currency(duplicate.finalAmount)}\n\n'
+            'Do you still want to save this entry?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text(AppStrings.cancel),
+            ),
+            AppPrimaryButton(
+              label: 'Save Anyway',
+              backgroundColor: AppColors.warningAccent,
+              onPressed: () => Navigator.of(ctx).pop(true),
+            ),
+          ],
+        ),
+      );
+      if (proceed != true || !mounted) return;
+    }
+
     const uName = 'OM MAVTAR';
     const uRole = 'MASTER';
 

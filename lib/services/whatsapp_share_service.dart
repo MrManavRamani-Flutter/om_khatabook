@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/income_expense_entry.dart';
 import '../providers/challan_provider.dart';
+import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
 import '../widgets/report_pdf_preview_dialog.dart';
 import 'export_service.dart';
@@ -144,7 +145,7 @@ class WhatsAppShareService {
       context: context,
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
-        final resultColor = calc.isProfit ? const Color(0xFF16A34A) : const Color(0xFFDC2626);
+        final resultColor = calc.isProfit ? AppColors.cashInGreen : AppColors.warningText;
 
         return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -153,7 +154,7 @@ class WhatsAppShareService {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF16A34A).withValues(alpha: 0.15),
+                  color: AppColors.cashInGreen.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(Icons.picture_as_pdf, color: Color(0xFF16A34A), size: 24),
@@ -201,9 +202,9 @@ class WhatsAppShareService {
                       child: Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF16A34A).withValues(alpha: 0.1),
+                          color: AppColors.cashInGreen.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFF16A34A).withValues(alpha: 0.3)),
+                          border: Border.all(color: AppColors.cashInGreen.withValues(alpha: 0.3)),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -221,9 +222,9 @@ class WhatsAppShareService {
                       child: Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE11D48).withValues(alpha: 0.1),
+                          color: AppColors.warningAccent.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFE11D48).withValues(alpha: 0.3)),
+                          border: Border.all(color: AppColors.warningAccent.withValues(alpha: 0.3)),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -310,7 +311,7 @@ class WhatsAppShareService {
             if (pdfBytes != null)
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF16A34A),
+                  backgroundColor: AppColors.cashInGreen,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
@@ -327,7 +328,7 @@ class WhatsAppShareService {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text('PDF opened & saved at: $pdfPath'),
-                          backgroundColor: const Color(0xFF16A34A),
+                          backgroundColor: AppColors.cashInGreen,
                         ),
                       );
                     }

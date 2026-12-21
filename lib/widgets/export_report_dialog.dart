@@ -695,8 +695,8 @@ class _ExportReportDialogState extends State<ExportReportDialog> {
                       icon: const Icon(Icons.table_chart, size: 18),
                       label: const Text('Generate & Save Excel (.xlsx)'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF15803D), // Forest Excel green
-                        foregroundColor: Colors.white,
+                        backgroundColor: AppColors.excelDark,
+                        foregroundColor: AppColors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                       ),
                     ),

@@ -1729,6 +1729,34 @@ class ChallanProvider extends ChangeNotifier {
   Future<void> deleteParty(String partyId) => moveToBinParty(partyId);
 
   // --- CRUD & RECYCLE BIN: CHALLAN ENTRIES ---
+  /// Returns an active Challan matching the same Date + Party + Challan No.,
+  /// or `null` if none exists (used to prevent accidental duplicate entries).
+  ChallanEntry? findDuplicateChallan({
+    required DateTime date,
+    required String challanNo,
+    required String partyId,
+    String? partyName,
+    String? excludeId,
+  }) {
+    final normNo = challanNo.trim().toUpperCase();
+    if (normNo.isEmpty) return null;
+    final normParty = (partyName ?? '').trim().toUpperCase();
+
+    for (final c in _challans) {
+      if (c.isDeleted) continue;
+      if (excludeId != null && c.id == excludeId) continue;
+      final sameDate = c.date.year == date.year &&
+          c.date.month == date.month &&
+          c.date.day == date.day;
+      if (!sameDate) continue;
+      if (c.challanNo.trim().toUpperCase() != normNo) continue;
+      final sameParty = (partyId.isNotEmpty && c.partyId == partyId) ||
+          (normParty.isNotEmpty && c.partyName.trim().toUpperCase() == normParty);
+      if (sameParty) return c;
+    }
+    return null;
+  }
+
   Future<ChallanEntry> addChallan({
     required DateTime date,
     required String challanNo,

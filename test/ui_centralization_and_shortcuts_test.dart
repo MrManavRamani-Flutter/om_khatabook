@@ -1518,5 +1518,40 @@ void main() {
       expect(report.totalBilled, 100000000);
       expect(swEngine.elapsedMilliseconds < 2500, isTrue);
     });
+
+    test('Duplicate Challan Guard detects matching Date + Party + Challan No. and ignores excluded edit ID', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService(useInMemoryDb: true);
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+
+      final party = provider.parties.first;
+      final saved = await provider.addChallan(
+        date: DateTime(2026, 12, 21),
+        challanNo: '777',
+        partyId: party.id,
+        partyName: party.name,
+        challanAmount: 4500,
+        finalAmount: 4500,
+      );
+
+      final dup = provider.findDuplicateChallan(
+        date: DateTime(2026, 12, 21),
+        challanNo: ' 777 ',
+        partyId: party.id,
+      );
+      expect(dup, isNotNull);
+      expect(dup!.id, saved.id);
+
+      // Editing the same record excludes its own ID
+      final selfEdit = provider.findDuplicateChallan(
+        date: DateTime(2026, 12, 21),
+        challanNo: '777',
+        partyId: party.id,
+        excludeId: saved.id,
+      );
+      expect(selfEdit, isNull);
+    });
   });
 }
