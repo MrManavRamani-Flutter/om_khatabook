@@ -8,6 +8,7 @@ import '../providers/challan_provider.dart';
 import '../services/export_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
+import '../utils/owner_conclusion_engine.dart';
 import '../widgets/billing_progress_chart_card.dart';
 import '../widgets/common/app_ui.dart';
 import '../widgets/export_report_dialog.dart';
@@ -87,6 +88,12 @@ class SummaryReportsView extends StatelessWidget {
     final totalFinal = provider.totalFinalAmount;
     final totalGst = provider.totalGstAmount;
     final totalUnpaid = provider.totalUnpaidAmount;
+    final pnl = provider.computeProfitLoss();
+    final conclusion = OwnerConclusionEngine.analyze(
+      challans: challans,
+      cashbookBalance: provider.cashBookBalance,
+      netProfitLoss: pnl.netAmount,
+    );
 
     final cashChallans =
         challans.where((c) => c.paymentOption == PaymentOption.cash).toList();
@@ -264,9 +271,176 @@ class SummaryReportsView extends StatelessWidget {
                 ],
               ),
             const SizedBox(height: 20),
+            _buildOwnerConclusionSection(context, conclusion, isMobile),
+            const SizedBox(height: 20),
             BillingProgressChartCard(challans: challans),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildOwnerConclusionSection(
+    BuildContext context,
+    OwnerConclusionReport report,
+    bool isMobile,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final hasSevere = report.overdue60PlusCount > 0;
+    final bannerColor =
+        hasSevere ? AppColors.warningAccent : AppColors.cashInGreen;
+
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.insights_rounded, color: AppColors.primary, size: 20),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Owner Insights & Business Conclusion',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                ),
+              ),
+              AppStatusBadge(
+                label: '${report.collectionPercent.toStringAsFixed(1)}% Collected',
+                color: bannerColor,
+                backgroundColor: bannerColor.withValues(alpha: 0.12),
+                borderColor: bannerColor.withValues(alpha: 0.35),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: bannerColor.withValues(alpha: isDark ? 0.16 : 0.08),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: bannerColor.withValues(alpha: 0.35)),
+            ),
+            child: Text(
+              report.executiveHeadline,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: bannerColor,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              AppStatusBadge(
+                label: 'Cashbook In-Hand: ${Formatters.currency(report.cashbookBalance)}',
+                color: AppColors.cashInGreen,
+              ),
+              AppStatusBadge(
+                label: 'P&L Net: ${Formatters.currency(report.netProfitLoss)}',
+                color: report.netProfitLoss >= 0
+                    ? AppColors.cashInGreen
+                    : AppColors.warningAccent,
+              ),
+              AppStatusBadge(
+                label:
+                    'GST (${report.gstChallanCount}): ${Formatters.currency(report.gstTotalAmount)}',
+                color: AppColors.purpleAccent,
+              ),
+              AppStatusBadge(
+                label:
+                    'Non-GST (${report.nonGstChallanCount}): ${Formatters.currency(report.nonGstTotalAmount)}',
+                color: AppColors.primary,
+              ),
+              for (final entry in report.gstPrefixTotals.entries)
+                AppStatusBadge(
+                  label: '${entry.key}: ${Formatters.currency(entry.value)}',
+                  color: AppColors.primary,
+                ),
+            ],
+          ),
+          if (report.partyAgingRows.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            const Text(
+              'Party Pending Aging Buckets (Priority Follow-Up)',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 6),
+            ...report.partyAgingRows.take(6).map(
+                  (row) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            row.partyName,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            '0-30d: ${Formatters.currency(row.bucket0to30)}',
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                        ),
+                        if (!isMobile) ...[
+                          Expanded(
+                            child: Text(
+                              '31-60d: ${Formatters.currency(row.bucket31to60)}',
+                              textAlign: TextAlign.right,
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              '60+d: ${Formatters.currency(row.bucket61to90 + row.bucket90Plus)}',
+                              textAlign: TextAlign.right,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: (row.bucket61to90 + row.bucket90Plus) > 0
+                                    ? AppColors.warningAccent
+                                    : null,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+          ],
+          if (report.topDesigns.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Text(
+              'Top Designs (By Revenue)',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: report.topDesigns
+                  .map(
+                    (d) => AppStatusBadge(
+                      label:
+                          'D#${d.designNo} • ${d.challanCount}x • ${Formatters.currency(d.totalRevenue)}',
+                      color: AppColors.primary,
+                    ),
+                  )
+                  .toList(),
+            ),
+          ],
+        ],
       ),
     );
   }

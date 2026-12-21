@@ -4,8 +4,9 @@ import '../../theme/app_colors.dart';
 import '../../utils/formatters.dart';
 import '../common/app_ui.dart';
 
-/// Side-by-side Cash Book Ledger Column (Green Cash In / Red Cash Out).
-class CashBookColumnCard extends StatelessWidget {
+/// Side-by-side Cash Book Ledger Column (Green Cash In / Red Cash Out)
+/// powered by [AppExcelDataGrid].
+class CashBookColumnCard extends StatefulWidget {
   final String title;
   final Color color;
   final List<CashBookEntry> entries;
@@ -26,7 +27,18 @@ class CashBookColumnCard extends StatelessWidget {
   });
 
   @override
+  State<CashBookColumnCard> createState() => _CashBookColumnCardState();
+}
+
+class _CashBookColumnCardState extends State<CashBookColumnCard> {
+  int _selectedIndex = -1;
+
+  @override
   Widget build(BuildContext context) {
+    final gridHeight = widget.entries.isEmpty
+        ? 140.0
+        : (widget.entries.length * 42.0 + 48.0).clamp(160.0, 480.0);
+
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -34,133 +46,126 @@ class CashBookColumnCard extends StatelessWidget {
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            color: color.withValues(alpha: 0.12),
+            color: widget.color.withValues(alpha: 0.12),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  title,
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: color),
+                  widget.title,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12.5,
+                    color: widget.color,
+                  ),
                 ),
                 Text(
-                  Formatters.currency(total),
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: color),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: AppColors.dividerLine(context, alpha: 0.2))),
-            ),
-            child: const Row(
-              children: [
-                Expanded(flex: 2, child: AppTableHeaderCell('DATE')),
-                Expanded(flex: 4, child: AppTableHeaderCell('DESCRIPTION')),
-                Expanded(
-                  flex: 2,
-                  child: AppTableHeaderCell('AMOUNT', alignment: Alignment.centerRight),
-                ),
-                SizedBox(
-                  width: 84,
-                  child: AppTableHeaderCell('ACTIONS', alignment: Alignment.centerRight),
-                ),
-              ],
-            ),
-          ),
-          if (entries.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Center(
-                child: Text(
-                  'No entries yet. Click + to add.',
-                  style: TextStyle(color: AppColors.mutedBodyText(context, alpha: 0.6)),
-                ),
-              ),
-            )
-          else
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: entries.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, index) {
-                final item = entries[index];
-                return InkWell(
-                  onTap: () => onView(item),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          flex: 2,
-                          child: Text(Formatters.shortDate(item.date), style: const TextStyle(fontSize: 12)),
-                        ),
-                        Expanded(
-                          flex: 4,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item.description,
-                                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              if (item.notes.isNotEmpty)
-                                Text(
-                                  item.notes,
-                                  style: const TextStyle(fontSize: 10.5, color: AppColors.grey),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                            ],
-                          ),
-                        ),
-                        Expanded(
-                          flex: 2,
-                          child: AppTableAmountCell(
-                            padding: EdgeInsets.zero,
-                            text: Formatters.currency(item.amount),
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.bold,
-                            color: color,
-                          ),
-                        ),
-                        SizedBox(
-                          width: 84,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              IconButton(
-                                tooltip: 'View',
-                                icon: const Icon(Icons.visibility_outlined, size: 16),
-                                constraints: const BoxConstraints(),
-                                padding: const EdgeInsets.all(4),
-                                onPressed: () => onView(item),
-                              ),
-                              IconButton(
-                                tooltip: 'Edit',
-                                icon: const Icon(Icons.edit_outlined, size: 16),
-                                constraints: const BoxConstraints(),
-                                padding: const EdgeInsets.all(4),
-                                onPressed: () => onEdit(item),
-                              ),
-                              IconButton(
-                                tooltip: 'Delete',
-                                icon: const Icon(Icons.delete_outline, size: 16, color: AppColors.warningText),
-                                constraints: const BoxConstraints(),
-                                padding: const EdgeInsets.all(4),
-                                onPressed: () => onDelete(item),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                  Formatters.currency(widget.total),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13.5,
+                    color: widget.color,
                   ),
-                );
-              },
+                ),
+              ],
             ),
+          ),
+          SizedBox(
+            height: gridHeight,
+            child: AppExcelDataGrid<CashBookEntry>(
+              items: widget.entries,
+              minWidth: 460,
+              selectedIndex: _selectedIndex,
+              onSelectIndex: (idx) => setState(() => _selectedIndex = idx),
+              onActivate: widget.onView,
+              onEdit: widget.onEdit,
+              onDelete: widget.onDelete,
+              emptyMessage: 'No entries yet. Click + to add.',
+              columns: [
+                AppExcelColumn<CashBookEntry>(
+                  label: 'Date',
+                  flex: 2,
+                  cellBuilder: (_, item, _) => Text(
+                    Formatters.shortDate(item.date),
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+                AppExcelColumn<CashBookEntry>(
+                  label: 'Description',
+                  flex: 4,
+                  cellBuilder: (_, item, _) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        item.description,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (item.notes.isNotEmpty)
+                        Text(
+                          item.notes,
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            color: AppColors.grey,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
+                  ),
+                ),
+                AppExcelColumn<CashBookEntry>(
+                  label: 'Amount',
+                  flex: 2,
+                  align: TextAlign.right,
+                  cellBuilder: (_, item, _) => AppTableAmountCell(
+                    padding: EdgeInsets.zero,
+                    text: Formatters.currency(item.amount),
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                    color: widget.color,
+                  ),
+                ),
+                AppExcelColumn<CashBookEntry>(
+                  label: 'Actions',
+                  fixedWidth: 108,
+                  align: TextAlign.right,
+                  cellBuilder: (_, item, _) => Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      IconButton(
+                        tooltip: 'View',
+                        icon: const Icon(Icons.visibility_outlined, size: 16),
+                        constraints: const BoxConstraints(),
+                        padding: const EdgeInsets.all(4),
+                        onPressed: () => widget.onView(item),
+                      ),
+                      IconButton(
+                        tooltip: 'Edit',
+                        icon: const Icon(Icons.edit_outlined, size: 16),
+                        constraints: const BoxConstraints(),
+                        padding: const EdgeInsets.all(4),
+                        onPressed: () => widget.onEdit(item),
+                      ),
+                      IconButton(
+                        tooltip: 'Delete',
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          size: 16,
+                          color: AppColors.warningText,
+                        ),
+                        constraints: const BoxConstraints(),
+                        padding: const EdgeInsets.all(4),
+                        onPressed: () => widget.onDelete(item),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );

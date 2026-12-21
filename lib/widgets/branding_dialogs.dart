@@ -117,7 +117,9 @@ if (\$f.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
                                           fit: BoxFit.cover,
                                         ),
                                       );
-                                    } catch (_) {}
+                                    } catch (e) {
+                                      debugPrint('Logo base64 decode fallback: $e');
+                                    }
                                   }
                                   return Image.asset(
                                     provider.selectedLogoPreset,

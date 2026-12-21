@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import '../data/database_helper.dart';
 import '../models/app_user.dart';
 import '../models/audit_log_entry.dart';
 import '../models/bank_account.dart';
@@ -12,8 +13,6 @@ import '../models/challan_entry.dart';
 import '../models/income_expense_entry.dart';
 import '../models/ledger_category_item.dart';
 import '../models/party.dart';
-
-String _encodeJsonList(List<Map<String, dynamic>> list) => jsonEncode(list);
 
 class StorageService {
   static const String _keyParties = 'om_parties_v2';
@@ -64,10 +63,107 @@ class StorageService {
   static const String _keyUiScale = 'om_ui_scale_v1';
 
   late SharedPreferences _prefs;
+  final DatabaseHelper _db;
+
+  StorageService({bool useInMemoryDb = false})
+      : _db = DatabaseHelper(inMemory: useInMemoryDb);
+
+  DatabaseHelper get db => _db;
 
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
     await migrateDatabase();
+    await _migratePrefsToSqliteIfNeeded();
+  }
+
+  /// One-time seamless migration of legacy SharedPreferences JSON lists
+  /// into indexed SQLite tables so 1L–10L records never hit JSON size limits.
+  Future<void> _migratePrefsToSqliteIfNeeded() async {
+    try {
+      final dbChallans = await _db.countChallans(isDeleted: false) +
+          await _db.countChallans(isDeleted: true);
+      final dbParties = await _db.countParties(isDeleted: false) +
+          await _db.countParties(isDeleted: true);
+
+      if (dbParties == 0) {
+        final legacyParties = _safeDecodeList(
+          _prefs.getString(_keyParties),
+          Party.fromJson,
+          'parties',
+        );
+        if (legacyParties.isNotEmpty) {
+          await _db.replaceAllParties(legacyParties);
+        }
+      }
+
+      if (dbChallans == 0) {
+        final legacyChallans = _safeDecodeList(
+          _prefs.getString(_keyChallans),
+          ChallanEntry.fromJson,
+          'challans',
+        );
+        if (legacyChallans.isNotEmpty) {
+          await _db.replaceAllChallans(legacyChallans);
+        }
+      }
+
+      if ((await _db.loadLedgerItems()).isEmpty) {
+        final legacyLedger = _safeDecodeList(
+          _prefs.getString(_keyIncomeExpenseEntries),
+          IncomeExpenseEntry.fromJson,
+          'income/expense',
+        );
+        if (legacyLedger.isNotEmpty) {
+          await _db.replaceAllLedgerItems(legacyLedger);
+        }
+      }
+
+      if ((await _db.loadCashBookEntries()).isEmpty) {
+        final legacyCash = _safeDecodeList(
+          _prefs.getString(_keyCashBookEntries),
+          CashBookEntry.fromJson,
+          'cashbook',
+        );
+        if (legacyCash.isNotEmpty) {
+          await _db.replaceAllCashBookEntries(legacyCash);
+        }
+      }
+
+      if ((await _db.loadBanks()).isEmpty) {
+        final legacyBanks = _safeDecodeList(
+          _prefs.getString(_keyBankAccounts),
+          BankAccount.fromJson,
+          'banks',
+        );
+        if (legacyBanks.isNotEmpty) {
+          await _db.replaceAllBanks(legacyBanks);
+        }
+      }
+
+      if ((await _db.loadCategories()).isEmpty) {
+        final legacyCats = _safeDecodeList(
+          _prefs.getString(_keyLedgerCategoryItems),
+          LedgerCategoryItem.fromJson,
+          'categories',
+        );
+        if (legacyCats.isNotEmpty) {
+          await _db.replaceAllCategories(legacyCats);
+        }
+      }
+
+      if ((await _db.loadAuditLogs()).isEmpty) {
+        final legacyLogs = _safeDecodeList(
+          _prefs.getString(_keyAuditLogs),
+          AuditLogEntry.fromJson,
+          'audit logs',
+        );
+        if (legacyLogs.isNotEmpty) {
+          await _db.replaceAllAuditLogs(legacyLogs);
+        }
+      }
+    } catch (e) {
+      debugPrint('SQLite migration warning: $e');
+    }
   }
 
   /// Automatically discovers and upgrades database schemas, legacy keys,
@@ -244,7 +340,9 @@ class StorageService {
           sessionMap['createdAt'] = sessionMap['createdAt'] ?? DateTime.now().toIso8601String();
           sessionMap['createdBy'] = 'system';
           await _prefs.setString(_keyActiveSession, jsonEncode(sessionMap));
-        } catch (_) {}
+        } catch (e) {
+          debugPrint('Session admin migration warning: $e');
+        }
       }
 
       // 6. Migrate branding settings if existing in old non-v2 keys
@@ -502,28 +600,20 @@ class StorageService {
 
   // --- PARTIES ---
   Future<List<Party>> loadParties() async {
-    return _safeDecodeList(_prefs.getString(_keyParties), Party.fromJson, 'parties');
+    return _db.loadAllParties();
   }
 
   Future<void> saveParties(List<Party> parties) async {
-    final list = parties.map((e) => e.toJson()).toList();
-    final encoded = list.length >= 200
-        ? await compute(_encodeJsonList, list)
-        : jsonEncode(list);
-    await _prefs.setString(_keyParties, encoded);
+    await _db.replaceAllParties(parties);
   }
 
   // --- CHALLAN ENTRIES ---
   Future<List<ChallanEntry>> loadChallans() async {
-    return _safeDecodeList(_prefs.getString(_keyChallans), ChallanEntry.fromJson, 'challan entries');
+    return _db.loadAllChallans();
   }
 
   Future<void> saveChallans(List<ChallanEntry> challans) async {
-    final list = challans.map((e) => e.toJson()).toList();
-    final encoded = list.length >= 200
-        ? await compute(_encodeJsonList, list)
-        : jsonEncode(list);
-    await _prefs.setString(_keyChallans, encoded);
+    await _db.replaceAllChallans(challans);
   }
 
   // --- USERS & AUTHENTICATION (RBAC) ---
@@ -558,7 +648,9 @@ class StorageService {
               createdBy: 'system',
             );
           }
-        } catch (_) {}
+        } catch (e) {
+          debugPrint('Active session decode warning: $e');
+        }
       }
     }
     return null;
@@ -622,7 +714,7 @@ class StorageService {
 
   // --- AUDIT TRAIL & HISTORY LOGS ---
   Future<List<AuditLogEntry>> loadAuditLogs() async {
-    final logs = _safeDecodeList(_prefs.getString(_keyAuditLogs), AuditLogEntry.fromJson, 'audit logs');
+    final logs = await _db.loadAuditLogs();
 
     // Normalize any legacy/default entries to the single master operator OM MAVTAR [MASTER]
     bool needsResave = false;
@@ -665,92 +757,83 @@ class StorageService {
   Future<void> saveAuditLogs(List<AuditLogEntry> logs) async {
     // Keep up to 2000 most recent logs
     final trimmed = logs.length > 2000 ? logs.sublist(0, 2000) : logs;
-    final list = trimmed.map((l) => l.toJson()).toList();
-    final encoded = list.length >= 200
-        ? await compute(_encodeJsonList, list)
-        : jsonEncode(list);
-    await _prefs.setString(_keyAuditLogs, encoded);
+    await _db.replaceAllAuditLogs(trimmed);
   }
 
   // --- INCOME & EXPENSE LEDGER ENTRIES (PROFIT & LOSS) ---
   Future<List<IncomeExpenseEntry>> loadIncomeExpenseEntries() async {
-    final str = _prefs.getString(_keyIncomeExpenseEntries);
-    if (str == null || str.isEmpty) {
-      // Seed default sample entries:
-      // Expenses: Electricity Bill (50), Staff Salary (50)
-      // Income: Om Kiran (10), Pradip (20)
-      final now = DateTime.now();
-      return [
-        IncomeExpenseEntry(
-          id: 'exp_default_1',
-          type: EntryType.expense,
-          date: now,
-          particular: 'Electricity Bill (Light Bill)',
-          amount: 50.0,
-          category: 'Utility & Bills',
-          paymentMode: 'Cash',
-          createdAt: now,
-          createdBy: 'OM MAVTAR',
-        ),
-        IncomeExpenseEntry(
-          id: 'exp_default_2',
-          type: EntryType.expense,
-          date: now,
-          particular: 'Staff Salary (Monthly Wages)',
-          amount: 50.0,
-          category: 'Salary & Wages',
-          paymentMode: 'Cash',
-          createdAt: now,
-          createdBy: 'OM MAVTAR',
-        ),
-        IncomeExpenseEntry(
-          id: 'inc_default_1',
-          type: EntryType.income,
-          date: now,
-          particular: 'Om Kiran (Sales Income)',
-          amount: 10.0,
-          category: 'Party Sales',
-          paymentMode: 'Cash',
-          createdAt: now,
-          createdBy: 'OM MAVTAR',
-        ),
-        IncomeExpenseEntry(
-          id: 'inc_default_2',
-          type: EntryType.income,
-          date: now,
-          particular: 'Pradip (Sales Income)',
-          amount: 20.0,
-          category: 'Party Sales',
-          paymentMode: 'Cash',
-          createdAt: now,
-          createdBy: 'OM MAVTAR',
-        ),
-      ];
+    final existing = await _db.loadLedgerItems();
+    if (existing.isEmpty) {
+      final str = _prefs.getString(_keyIncomeExpenseEntries);
+      if (str == null || str.isEmpty) {
+        final now = DateTime.now();
+        return [
+          IncomeExpenseEntry(
+            id: 'exp_default_1',
+            type: EntryType.expense,
+            date: now,
+            particular: 'Electricity Bill (Light Bill)',
+            amount: 50.0,
+            category: 'Utility & Bills',
+            paymentMode: 'Cash',
+            createdAt: now,
+            createdBy: 'OM MAVTAR',
+          ),
+          IncomeExpenseEntry(
+            id: 'exp_default_2',
+            type: EntryType.expense,
+            date: now,
+            particular: 'Staff Salary (Monthly Wages)',
+            amount: 50.0,
+            category: 'Salary & Wages',
+            paymentMode: 'Cash',
+            createdAt: now,
+            createdBy: 'OM MAVTAR',
+          ),
+          IncomeExpenseEntry(
+            id: 'inc_default_1',
+            type: EntryType.income,
+            date: now,
+            particular: 'Om Kiran (Sales Income)',
+            amount: 10.0,
+            category: 'Party Sales',
+            paymentMode: 'Cash',
+            createdAt: now,
+            createdBy: 'OM MAVTAR',
+          ),
+          IncomeExpenseEntry(
+            id: 'inc_default_2',
+            type: EntryType.income,
+            date: now,
+            particular: 'Pradip (Sales Income)',
+            amount: 20.0,
+            category: 'Party Sales',
+            paymentMode: 'Cash',
+            createdAt: now,
+            createdBy: 'OM MAVTAR',
+          ),
+        ];
+      }
+      return _safeDecodeList(
+        str,
+        IncomeExpenseEntry.fromJson,
+        'income/expense entries',
+      ).where((e) => !e.isDeleted).toList();
     }
-    return _safeDecodeList(
-      str,
-      IncomeExpenseEntry.fromJson,
-      'income/expense entries',
-    ).where((e) => !e.isDeleted).toList();
+    return existing.where((e) => !e.isDeleted).toList();
   }
 
   Future<void> saveIncomeExpenseEntries(List<IncomeExpenseEntry> entries) async {
-    final list = entries.map((e) => e.toJson()).toList();
-    await _prefs.setString(_keyIncomeExpenseEntries, jsonEncode(list));
+    await _db.replaceAllLedgerItems(entries);
   }
 
   // --- CASH BOOK (GREEN-RED LEDGER) ---
   Future<List<CashBookEntry>> loadCashBookEntries() async {
-    return _safeDecodeList(
-      _prefs.getString(_keyCashBookEntries),
-      CashBookEntry.fromJson,
-      'cash book entries',
-    );
+    return _db.loadCashBookEntries();
   }
 
   Future<void> saveCashBookEntries(List<CashBookEntry> entries) async {
-    final list = entries.map((e) => e.toJson()).toList();
-    await _prefs.setString(_keyCashBookEntries, jsonEncode(list));
+    await _db.replaceAllCashBookEntries(entries);
   }
 
   double get cashBookAlertLimit => _prefs.getDouble(_keyCashBookAlertLimit) ?? 0.0;
@@ -759,6 +842,9 @@ class StorageService {
 
   // --- LEDGER CATEGORY ITEMS (EXPENSE & INCOME PRESETS) ---
   Future<List<LedgerCategoryItem>> loadLedgerCategoryItems() async {
+    final existing = await _db.loadCategories();
+    if (existing.isNotEmpty) return existing;
+
     final str = _prefs.getString(_keyLedgerCategoryItems);
     if (str == null || str.isEmpty) {
       final defaults = LedgerCategoryItem.defaultItems();
@@ -767,9 +853,11 @@ class StorageService {
     }
     try {
       final List decoded = jsonDecode(str) as List;
-      return decoded
+      final parsed = decoded
           .map((e) => LedgerCategoryItem.fromJson(e as Map<String, dynamic>))
           .toList();
+      await saveLedgerCategoryItems(parsed);
+      return parsed;
     } catch (e) {
       debugPrint('Error loading ledger category items: $e');
       return LedgerCategoryItem.defaultItems();
@@ -777,8 +865,7 @@ class StorageService {
   }
 
   Future<void> saveLedgerCategoryItems(List<LedgerCategoryItem> items) async {
-    final list = items.map((e) => e.toJson()).toList();
-    await _prefs.setString(_keyLedgerCategoryItems, jsonEncode(list));
+    await _db.replaceAllCategories(items);
   }
 
   // --- CHALLAN DESCRIPTIONS & SIZES MASTER LISTS ---
@@ -886,25 +973,11 @@ class StorageService {
   }
 
   Future<List<BankAccount>> loadBankAccounts() async {
-    final str = _prefs.getString(_keyBankAccounts);
-    if (str == null || str.isEmpty) return [];
-    try {
-      final List decoded = jsonDecode(str) as List;
-      return decoded
-          .whereType<Map>()
-          .map((m) => BankAccount.fromJson(Map<String, dynamic>.from(m)))
-          .where((b) => b.bankName.trim().isNotEmpty)
-          .toList();
-    } catch (_) {
-      return [];
-    }
+    return _db.loadBanks();
   }
 
   Future<void> saveBankAccounts(List<BankAccount> accounts) async {
-    await _prefs.setString(
-      _keyBankAccounts,
-      jsonEncode(accounts.map((a) => a.toJson()).toList()),
-    );
+    await _db.replaceAllBanks(accounts);
   }
 
   DateTime? loadLastUsedChallanDate() {
@@ -919,24 +992,36 @@ class StorageService {
 
   // --- BACKUP & RESTORE ---
   Future<String> exportBackupJson() async {
-    final partiesStr = _prefs.getString(_keyParties) ?? '[]';
-    final challansStr = _prefs.getString(_keyChallans) ?? '[]';
+    final results = await Future.wait([
+      loadParties(),
+      loadChallans(),
+      loadAuditLogs(),
+      loadIncomeExpenseEntries(),
+      loadLedgerCategoryItems(),
+      loadBankAccounts(),
+      loadCashBookEntries(),
+    ]);
+
+    final parties = results[0] as List<Party>;
+    final challans = results[1] as List<ChallanEntry>;
+    final auditLogs = results[2] as List<AuditLogEntry>;
+    final incomeExpense = results[3] as List<IncomeExpenseEntry>;
+    final categories = results[4] as List<LedgerCategoryItem>;
+    final banks = results[5] as List<BankAccount>;
+    final cashBook = results[6] as List<CashBookEntry>;
+
     final usersStr = _prefs.getString(_keyUsers) ?? '[]';
-    final auditStr = _prefs.getString(_keyAuditLogs) ?? '[]';
     final permissionsStr = _prefs.getString(_keyRolePermissions) ?? '{}';
     final customRolesStr = _prefs.getString(_keyCustomRoles) ?? '[]';
-    final entriesStr = _prefs.getString(_keyIncomeExpenseEntries) ?? '[]';
-    final categoryItemsStr = _prefs.getString(_keyLedgerCategoryItems) ?? '[]';
     final challanDescStr = _prefs.getString(_keyChallanDescriptions) ?? '[]';
     final challanSizesStr = _prefs.getString(_keyChallanSizes) ?? '[]';
-    final bankAccountsStr = _prefs.getString(_keyBankAccounts) ?? '[]';
-    final cashBookStr = _prefs.getString(_keyCashBookEntries) ?? '[]';
 
     dynamic safeDecode(String? raw, dynamic fallback) {
       if (raw == null || raw.isEmpty) return fallback;
       try {
         return jsonDecode(raw);
-      } catch (_) {
+      } catch (e) {
+        debugPrint('Backup safeDecode fallback: $e');
         return fallback;
       }
     }
@@ -946,18 +1031,18 @@ class StorageService {
       'version': '2.5.0',
       'buildNumber': 9,
       'exportedAt': DateTime.now().toIso8601String(),
-      'parties': safeDecode(partiesStr, []),
-      'challans': safeDecode(challansStr, []),
+      'parties': parties.map((e) => e.toJson()).toList(),
+      'challans': challans.map((e) => e.toJson()).toList(),
       'users': safeDecode(usersStr, []),
-      'auditLogs': safeDecode(auditStr, []),
+      'auditLogs': auditLogs.map((e) => e.toJson()).toList(),
       'rolePermissions': safeDecode(permissionsStr, {}),
       'customRoles': safeDecode(customRolesStr, []),
-      'incomeExpenseEntries': safeDecode(entriesStr, []),
-      'ledgerCategoryItems': safeDecode(categoryItemsStr, []),
+      'incomeExpenseEntries': incomeExpense.map((e) => e.toJson()).toList(),
+      'ledgerCategoryItems': categories.map((e) => e.toJson()).toList(),
       'challanDescriptions': safeDecode(challanDescStr, []),
       'challanSizes': safeDecode(challanSizesStr, []),
-      'bankAccounts': safeDecode(bankAccountsStr, []),
-      'cashBookEntries': safeDecode(cashBookStr, []),
+      'bankAccounts': banks.map((e) => e.toJson()).toList(),
+      'cashBookEntries': cashBook.map((e) => e.toJson()).toList(),
       'cashBookAlertLimit': cashBookAlertLimit,
       'branding': {
         'companyName': companyName,
@@ -1050,6 +1135,45 @@ class StorageService {
     });
 
     return files;
+  }
+
+  /// Writes one daily JSON snapshot into `Documents/OM_Mavtar_Backups/AutoDaily/`
+  /// and auto-rotates keeping the latest 10 daily backups.
+  Future<void> runAutoDailyBackup() async {
+    if (Platform.environment.containsKey('FLUTTER_TEST')) return;
+    try {
+      final docDir = await getApplicationDocumentsDirectory();
+      final backupDir = Directory('${docDir.path}/OM_Mavtar_Backups/AutoDaily');
+      if (!backupDir.existsSync()) {
+        backupDir.createSync(recursive: true);
+      }
+      final now = DateTime.now();
+      final dateStr =
+          '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      final todayFile = File('${backupDir.path}/OM_Mavtar_AutoBackup_$dateStr.json');
+      if (todayFile.existsSync()) return;
+
+      final jsonStr = await exportBackupJson();
+      await todayFile.writeAsString(jsonStr);
+
+      final existing = backupDir
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.json'))
+          .toList()
+        ..sort((a, b) => b.path.compareTo(a.path));
+      if (existing.length > 10) {
+        for (final old in existing.sublist(10)) {
+          try {
+            old.deleteSync();
+          } catch (e) {
+            debugPrint('Auto-backup cleanup skipped ${old.path}: $e');
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Auto-daily backup skipped: $e');
+    }
   }
 
   Future<bool> importBackupJson(String jsonString) async {
@@ -1225,6 +1349,7 @@ class StorageService {
       if (data['profileLogoBase64'] is String) {
         await setProfileLogoBase64(data['profileLogoBase64'] as String);
       }
+      await _syncPrefsToSqliteAfterImport();
       return true;
     } catch (e) {
       debugPrint('Import backup failed: $e');
@@ -1232,7 +1357,50 @@ class StorageService {
     }
   }
 
+  Future<void> _syncPrefsToSqliteAfterImport() async {
+    await _db.replaceAllParties(
+      _safeDecodeList(_prefs.getString(_keyParties), Party.fromJson, 'parties'),
+    );
+    await _db.replaceAllChallans(
+      _safeDecodeList(_prefs.getString(_keyChallans), ChallanEntry.fromJson, 'challans'),
+    );
+    await _db.replaceAllAuditLogs(
+      _safeDecodeList(_prefs.getString(_keyAuditLogs), AuditLogEntry.fromJson, 'audit logs'),
+    );
+    await _db.replaceAllLedgerItems(
+      _safeDecodeList(
+        _prefs.getString(_keyIncomeExpenseEntries),
+        IncomeExpenseEntry.fromJson,
+        'income/expense',
+      ),
+    );
+    await _db.replaceAllCategories(
+      _safeDecodeList(
+        _prefs.getString(_keyLedgerCategoryItems),
+        LedgerCategoryItem.fromJson,
+        'categories',
+      ),
+    );
+    await _db.replaceAllBanks(
+      _safeDecodeList(_prefs.getString(_keyBankAccounts), BankAccount.fromJson, 'banks'),
+    );
+    await _db.replaceAllCashBookEntries(
+      _safeDecodeList(
+        _prefs.getString(_keyCashBookEntries),
+        CashBookEntry.fromJson,
+        'cashbook',
+      ),
+    );
+  }
+
   Future<void> clearAllData() async {
+    await _db.replaceAllParties([]);
+    await _db.replaceAllChallans([]);
+    await _db.replaceAllAuditLogs([]);
+    await _db.replaceAllLedgerItems([]);
+    await _db.replaceAllCategories([]);
+    await _db.replaceAllBanks([]);
+    await _db.replaceAllCashBookEntries([]);
     await _prefs.remove(_keyParties);
     await _prefs.remove(_keyChallans);
     await _prefs.remove(_keyFirstRun);

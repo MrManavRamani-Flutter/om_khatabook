@@ -145,7 +145,9 @@ class _ImportBackupDialogState extends State<ImportBackupDialog> {
               }
             }
           }
-        } catch (_) {}
+        } catch (fallbackErr) {
+          debugPrint('AppleScript fallback file picker failed: $fallbackErr');
+        }
       }
       setState(() {
         _fileError = 'Error selecting file: $e';

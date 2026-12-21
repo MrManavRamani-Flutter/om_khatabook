@@ -21,6 +21,7 @@ class _LedgerCategoriesViewState extends State<LedgerCategoriesView> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   EntryType _selectedTab = EntryType.expense;
+  int _selectedIndex = -1;
 
   @override
   void dispose() {
@@ -355,116 +356,119 @@ class _LedgerCategoriesViewState extends State<LedgerCategoriesView> {
     bool isDark,
     bool isMobile,
   ) {
-    if (isMobile) {
-      return ListView.separated(
-        itemCount: items.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 8),
-        itemBuilder: (ctx, idx) => _buildItemCard(ctx, items[idx], isDark),
-      );
-    }
+    final accentColor = _selectedTab == EntryType.expense
+        ? AppColors.warningAccent
+        : AppColors.cashInGreen;
 
-    return LayoutBuilder(
-      builder: (ctx, constraints) {
-        final crossAxisCount = constraints.maxWidth > 1100
-            ? 3
-            : (constraints.maxWidth > 700 ? 2 : 1);
-
-        return GridView.builder(
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: crossAxisCount,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            mainAxisExtent: 110,
-          ),
-          itemCount: items.length,
-          itemBuilder: (ctx, idx) => _buildItemCard(ctx, items[idx], isDark),
-        );
-      },
-    );
-  }
-
-  Widget _buildItemCard(
-    BuildContext context,
-    LedgerCategoryItem item,
-    bool isDark,
-  ) {
-    final isExpense = item.isExpense;
-    final accentColor = isExpense ? AppColors.warningAccent : AppColors.cashInGreen;
-
-    return AppCard(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      onTap: () => _openEditItem(context, item),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: accentColor.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              isExpense ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-              color: accentColor,
-              size: 20,
+    return AppExcelDataGrid<LedgerCategoryItem>(
+      items: items,
+      minWidth: 640,
+      selectedIndex: _selectedIndex,
+      onSelectIndex: (idx) => setState(() => _selectedIndex = idx),
+      onActivate: (item) => _openEditItem(context, item),
+      onEdit: (item) => _openEditItem(context, item),
+      onDelete: (item) => _confirmDeleteItem(context, item),
+      emptyMessage: _searchQuery.isNotEmpty
+          ? 'No items match "$_searchQuery"'
+          : AppStrings.noCategoryItemsTitle,
+      columns: [
+        AppExcelColumn<LedgerCategoryItem>(
+          label: '#',
+          fixedWidth: 36,
+          cellBuilder: (ctx, _, idx) => Text(
+            '${idx + 1}',
+            style: TextStyle(
+              fontSize: 11,
+              color: AppColors.mutedBodyText(ctx),
             ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
+        ),
+        AppExcelColumn<LedgerCategoryItem>(
+          label: 'Item Name',
+          flex: 4,
+          cellBuilder: (_, item, _) => Row(
+            children: [
+              Icon(
+                item.isExpense
+                    ? Icons.arrow_upward_rounded
+                    : Icons.arrow_downward_rounded,
+                size: 14,
+                color: accentColor,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
                   item.name,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    AppStatusBadge(
-                      label: item.category,
-                      color: AppColors.mutedBodyText(context) ?? AppColors.slateText,
-                      backgroundColor: isDark
-                          ? AppColors.white.withValues(alpha: 0.06)
-                          : AppColors.lightGradientTop,
-                      borderColor: isDark
-                          ? AppColors.white.withValues(alpha: 0.1)
-                          : AppColors.lightBorder,
-                    ),
-                    if (item.defaultAmount > 0) ...[
-                      const SizedBox(width: 6),
-                      Text(
-                        '(${Formatters.currency(item.defaultAmount)})',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: accentColor,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
+              ),
+            ],
+          ),
+        ),
+        AppExcelColumn<LedgerCategoryItem>(
+          label: 'Group / Category',
+          flex: 3,
+          cellBuilder: (ctx, item, _) => AppStatusBadge(
+            label: item.category,
+            color: AppColors.mutedBodyText(ctx) ?? AppColors.slateText,
+            backgroundColor: isDark
+                ? AppColors.white.withValues(alpha: 0.06)
+                : AppColors.lightGradientTop,
+            borderColor: isDark
+                ? AppColors.white.withValues(alpha: 0.1)
+                : AppColors.lightBorder,
+          ),
+        ),
+        AppExcelColumn<LedgerCategoryItem>(
+          label: 'Default Amt',
+          flex: 2,
+          align: TextAlign.right,
+          cellBuilder: (ctx, item, _) => Text(
+            item.defaultAmount > 0
+                ? Formatters.currency(item.defaultAmount)
+                : '-',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: item.defaultAmount > 0
+                  ? accentColor
+                  : AppColors.mutedBodyText(ctx),
             ),
           ),
-          IconButton(
-            icon: const Icon(Icons.edit_outlined, size: 18),
-            tooltip: 'Edit item',
-            onPressed: () => _openEditItem(context, item),
+        ),
+        AppExcelColumn<LedgerCategoryItem>(
+          label: 'Actions',
+          fixedWidth: 100,
+          align: TextAlign.right,
+          cellBuilder: (ctx, item, _) => Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.edit_outlined, size: 16),
+                tooltip: 'Edit item',
+                constraints: const BoxConstraints(),
+                padding: const EdgeInsets.all(4),
+                onPressed: () => _openEditItem(context, item),
+              ),
+              IconButton(
+                icon: const Icon(
+                  Icons.delete_outline,
+                  size: 16,
+                  color: AppColors.warningAccent,
+                ),
+                tooltip: 'Delete item',
+                constraints: const BoxConstraints(),
+                padding: const EdgeInsets.all(4),
+                onPressed: () => _confirmDeleteItem(context, item),
+              ),
+            ],
           ),
-          IconButton(
-            icon: const Icon(
-              Icons.delete_outline,
-              size: 18,
-              color: AppColors.warningAccent,
-            ),
-            tooltip: 'Delete item',
-            onPressed: () => _confirmDeleteItem(context, item),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 

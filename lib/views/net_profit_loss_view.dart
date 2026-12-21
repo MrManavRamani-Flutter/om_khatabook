@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../constants/app_strings.dart';
 import '../models/income_expense_entry.dart';
 import '../providers/challan_provider.dart';
+import '../services/export_service.dart';
 import '../services/whatsapp_share_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
@@ -65,7 +66,9 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
       if (parts.length == 2) {
         return _monthFormat.format(DateTime(int.parse(parts[0]), int.parse(parts[1]), 1));
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Month key parse fallback for "$key": $e');
+    }
     return key;
   }
 
@@ -433,6 +436,46 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
                   color: AppColors.mutedBodyText(context),
                 ),
               ),
+              if (list.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                IconButton(
+                  tooltip: 'Export Party-Wise Summary PDF',
+                  icon: Icon(Icons.picture_as_pdf_outlined, size: 18, color: AppColors.primary),
+                  constraints: const BoxConstraints(),
+                  padding: const EdgeInsets.all(4),
+                  onPressed: () {
+                    final provider = context.read<ChallanProvider>();
+                    final rows = <List<String>>[
+                      for (int i = 0; i < list.length; i++)
+                        [
+                          '${i + 1}',
+                          list[i].partyName,
+                          '${list[i].challanCount}',
+                          'Rs. ${Formatters.currencyPdf(list[i].finalAmount)}',
+                          'Rs. ${Formatters.currencyPdf(list[i].receivedAmount)}',
+                          'Rs. ${Formatters.currencyPdf(list[i].pendingAmount)}',
+                        ],
+                      [
+                        '',
+                        'TOTAL',
+                        '${list.fold<int>(0, (s, e) => s + e.challanCount)}',
+                        'Rs. ${Formatters.currencyPdf(totalFinal)}',
+                        'Rs. ${Formatters.currencyPdf(totalReceived)}',
+                        'Rs. ${Formatters.currencyPdf(totalPending)}',
+                      ],
+                    ];
+                    ExportService.shareGenericTablePdf(
+                      title: 'PARTY-WISE CHALLAN SUMMARY',
+                      subtitle: '${list.length} Parties • Final / Received / Pending',
+                      headers: ['#', 'Party Name', 'Challans', 'Final Amt', 'Received', 'Pending'],
+                      rows: rows,
+                      filename: 'OM_Mavtar_Party_Wise_PnL_${DateTime.now().millisecondsSinceEpoch}.pdf',
+                      companyName: provider.companyName,
+                      companyTagline: provider.companyTagline,
+                    );
+                  },
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 12),

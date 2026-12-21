@@ -24,6 +24,8 @@ class _RecycleBinViewState extends State<RecycleBinView> {
       NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 2);
   final DateFormat _dateFormat = DateFormat('dd MMM yyyy');
   final DateFormat _dateTimeFormat = DateFormat('dd MMM yyyy, hh:mm a');
+  int _selectedChallanIdx = -1;
+  int _selectedPartyIdx = -1;
 
   Future<void> _shareRecycleBinPdf(BuildContext context) async {
     final provider = context.read<ChallanProvider>();
@@ -208,188 +210,267 @@ class _RecycleBinViewState extends State<RecycleBinView> {
         ),
         body: TabBarView(
           children: [
-            _buildDeletedTab<ChallanEntry>(
-              context: context,
-              items: deletedChallans,
-              countText: '${deletedChallans.length} deleted challans',
-              emptyIcon: Icons.delete_outline,
-              emptyTitle: AppStrings.recycleBinEmptyTitle,
-              emptySubtitle: AppStrings.recycleBinEmptySubtitle,
-              itemBuilder: (c, isNarrow) {
-                final deletedTime = c.deletedAt != null
-                    ? _dateTimeFormat.format(c.deletedAt!)
-                    : 'Recently';
-                return _buildTrashItemTile(
-                  context: context,
-                  auth: auth,
-                  isMobile: isNarrow,
-                  leadingIcon: Icons.receipt_outlined,
-                  title: 'Challan #${c.challanNo}',
-                  subtitle:
-                      '${c.partyName} • ${_dateFormat.format(c.date)}\n${_currencyFormat.format(c.finalAmount)} • $deletedTime',
-                  onRestore: () async {
-                    await provider.restoreChallan(c.id);
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Challan #${c.challanNo} restored.')),
-                      );
-                    }
-                  },
-                  onDeleteForever: () => _confirmPermanentDeleteChallan(c),
-                );
-              },
-            ),
-            _buildDeletedTab<Party>(
-              context: context,
-              items: deletedParties,
-              countText: '${deletedParties.length} deleted parties',
-              emptyIcon: Icons.people_outline,
-              emptyTitle: AppStrings.noDeletedPartiesTitle,
-              emptySubtitle: AppStrings.noDeletedPartiesSubtitle,
-              itemBuilder: (p, isNarrow) {
-                final deletedTime = p.deletedAt != null
-                    ? _dateTimeFormat.format(p.deletedAt!)
-                    : 'Recently';
-                final meta = [
-                  if (p.phone.isNotEmpty) 'Phone: ${p.phone}',
-                  if (p.gstNumber.isNotEmpty) 'GST: ${p.gstNumber}',
-                  if (p.address.isNotEmpty) 'Address: ${p.address}',
-                ].join(' • ');
-                return _buildTrashItemTile(
-                  context: context,
-                  auth: auth,
-                  isMobile: isNarrow,
-                  leadingIcon: Icons.person_off_outlined,
-                  title: p.name,
-                  subtitle:
-                      '${meta.isNotEmpty ? "$meta\n" : ""}Deleted: $deletedTime',
-                  onRestore: () async {
-                    await provider.restoreParty(p.id);
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('${p.name} restored.')),
-                      );
-                    }
-                  },
-                  onDeleteForever: () => _confirmPermanentDeleteParty(p),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDeletedTab<T>({
-    required BuildContext context,
-    required List<T> items,
-    required String countText,
-    required IconData emptyIcon,
-    required String emptyTitle,
-    required String emptySubtitle,
-    required Widget Function(T item, bool isMobile) itemBuilder,
-  }) {
-    if (items.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: AppEmptyState(
-            icon: emptyIcon,
-            title: emptyTitle,
-            subtitle: emptySubtitle,
-          ),
-        ),
-      );
-    }
-
-    final isMobile = MediaQuery.of(context).size.width < 600;
-
-    return Column(
-      children: [
-        Container(
-          padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 20, vertical: 10),
-          color: Theme.of(context).cardColor,
-          child: Row(
-            children: [
-              Icon(Icons.info_outline, size: 16, color: AppColors.primary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(countText, style: const TextStyle(fontSize: 13)),
-              ),
-            ],
-          ),
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: ListView.separated(
-            padding: EdgeInsets.all(isMobile ? 10 : 16),
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
-            itemBuilder: (_, index) => itemBuilder(items[index], isMobile),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTrashItemTile({
-    required BuildContext context,
-    required AuthProvider auth,
-    required bool isMobile,
-    required IconData leadingIcon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onRestore,
-    required VoidCallback onDeleteForever,
-  }) {
-    return AppListTile(
-      leadingIcon: isMobile ? null : leadingIcon,
-      leadingColor: AppColors.grey,
-      title: title,
-      subtitle: subtitle,
-      titleTrailingBadge: const AppStatusBadge(
-        label: AppStrings.deletedTag,
-        color: AppColors.warningAccent,
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (auth.canRestoreFromBin)
-            isMobile
-                ? IconButton.filled(
-                    style: IconButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: AppColors.white,
-                      padding: const EdgeInsets.all(8),
-                      minimumSize: const Size(36, 36),
+            Padding(
+              padding: EdgeInsets.all(isMobile ? 10 : 16),
+              child: AppExcelDataGrid<ChallanEntry>(
+                items: deletedChallans,
+                minWidth: 720,
+                selectedIndex: _selectedChallanIdx,
+                onSelectIndex: (i) => setState(() => _selectedChallanIdx = i),
+                onActivate: auth.canRestoreFromBin
+                    ? (c) async {
+                        await provider.restoreChallan(c.id);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Challan #${c.challanNo} restored.'),
+                            ),
+                          );
+                        }
+                      }
+                    : null,
+                onDelete: auth.canPurgeRecycleBin
+                    ? _confirmPermanentDeleteChallan
+                    : null,
+                emptyMessage: AppStrings.recycleBinEmptyTitle,
+                columns: [
+                  AppExcelColumn<ChallanEntry>(
+                    label: '#',
+                    fixedWidth: 36,
+                    cellBuilder: (ctx, _, idx) => Text(
+                      '${idx + 1}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.mutedBodyText(ctx),
+                      ),
                     ),
-                    icon: const Icon(Icons.restore_from_trash, size: 18),
-                    tooltip: AppStrings.restore,
-                    onPressed: onRestore,
-                  )
-                : AppPrimaryButton(
-                    icon: Icons.restore_from_trash,
-                    label: AppStrings.restore,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    onPressed: onRestore,
                   ),
-          if (auth.canPurgeRecycleBin) ...[
-            SizedBox(width: isMobile ? 4 : 8),
-            IconButton(
-              icon: const Icon(
-                Icons.delete_forever,
-                color: AppColors.warningText,
-                size: 20,
+                  AppExcelColumn<ChallanEntry>(
+                    label: 'Challan #',
+                    flex: 2,
+                    cellBuilder: (_, c, _) => Text(
+                      '#${c.challanNo}',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  AppExcelColumn<ChallanEntry>(
+                    label: 'Party',
+                    flex: 4,
+                    cellBuilder: (_, c, _) => Text(
+                      c.partyName,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
+                  ),
+                  AppExcelColumn<ChallanEntry>(
+                    label: 'Date',
+                    flex: 2,
+                    cellBuilder: (_, c, _) => Text(
+                      _dateFormat.format(c.date),
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                  AppExcelColumn<ChallanEntry>(
+                    label: 'Final Amt',
+                    flex: 2,
+                    align: TextAlign.right,
+                    cellBuilder: (_, c, _) => Text(
+                      _currencyFormat.format(c.finalAmount),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  AppExcelColumn<ChallanEntry>(
+                    label: 'Deleted On',
+                    flex: 3,
+                    cellBuilder: (ctx, c, _) => Text(
+                      c.deletedAt != null
+                          ? _dateTimeFormat.format(c.deletedAt!)
+                          : 'Recently',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.mutedBodyText(ctx),
+                      ),
+                    ),
+                  ),
+                  AppExcelColumn<ChallanEntry>(
+                    label: 'Actions',
+                    fixedWidth: 104,
+                    align: TextAlign.right,
+                    cellBuilder: (_, c, _) => Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (auth.canRestoreFromBin)
+                          IconButton(
+                            tooltip: AppStrings.restore,
+                            icon: Icon(
+                              Icons.restore_from_trash,
+                              size: 17,
+                              color: AppColors.primary,
+                            ),
+                            constraints: const BoxConstraints(),
+                            padding: const EdgeInsets.all(4),
+                            onPressed: () async {
+                              await provider.restoreChallan(c.id);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Challan #${c.challanNo} restored.',
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                          ),
+                        if (auth.canPurgeRecycleBin)
+                          IconButton(
+                            tooltip: AppStrings.deletePermanently,
+                            icon: const Icon(
+                              Icons.delete_forever,
+                              size: 17,
+                              color: AppColors.warningText,
+                            ),
+                            constraints: const BoxConstraints(),
+                            padding: const EdgeInsets.all(4),
+                            onPressed: () => _confirmPermanentDeleteChallan(c),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              tooltip: AppStrings.deletePermanently,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-              onPressed: onDeleteForever,
+            ),
+            Padding(
+              padding: EdgeInsets.all(isMobile ? 10 : 16),
+              child: AppExcelDataGrid<Party>(
+                items: deletedParties,
+                minWidth: 680,
+                selectedIndex: _selectedPartyIdx,
+                onSelectIndex: (i) => setState(() => _selectedPartyIdx = i),
+                onActivate: auth.canRestoreFromBin
+                    ? (p) async {
+                        await provider.restoreParty(p.id);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('${p.name} restored.')),
+                          );
+                        }
+                      }
+                    : null,
+                onDelete: auth.canPurgeRecycleBin
+                    ? _confirmPermanentDeleteParty
+                    : null,
+                emptyMessage: AppStrings.noDeletedPartiesTitle,
+                columns: [
+                  AppExcelColumn<Party>(
+                    label: '#',
+                    fixedWidth: 36,
+                    cellBuilder: (ctx, _, idx) => Text(
+                      '${idx + 1}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.mutedBodyText(ctx),
+                      ),
+                    ),
+                  ),
+                  AppExcelColumn<Party>(
+                    label: 'Party Name',
+                    flex: 4,
+                    cellBuilder: (_, p, _) => Text(
+                      p.name,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  AppExcelColumn<Party>(
+                    label: 'Phone / GST',
+                    flex: 3,
+                    cellBuilder: (_, p, _) => Text(
+                      [
+                        if (p.phone.isNotEmpty) p.phone,
+                        if (p.gstNumber.isNotEmpty) p.gstNumber,
+                      ].join(' • ').isEmpty
+                          ? '-'
+                          : [
+                              if (p.phone.isNotEmpty) p.phone,
+                              if (p.gstNumber.isNotEmpty) p.gstNumber,
+                            ].join(' • '),
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                  AppExcelColumn<Party>(
+                    label: 'Deleted On',
+                    flex: 3,
+                    cellBuilder: (ctx, p, _) => Text(
+                      p.deletedAt != null
+                          ? _dateTimeFormat.format(p.deletedAt!)
+                          : 'Recently',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.mutedBodyText(ctx),
+                      ),
+                    ),
+                  ),
+                  AppExcelColumn<Party>(
+                    label: 'Actions',
+                    fixedWidth: 104,
+                    align: TextAlign.right,
+                    cellBuilder: (_, p, _) => Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (auth.canRestoreFromBin)
+                          IconButton(
+                            tooltip: AppStrings.restore,
+                            icon: Icon(
+                              Icons.restore_from_trash,
+                              size: 17,
+                              color: AppColors.primary,
+                            ),
+                            constraints: const BoxConstraints(),
+                            padding: const EdgeInsets.all(4),
+                            onPressed: () async {
+                              await provider.restoreParty(p.id);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('${p.name} restored.')),
+                                );
+                              }
+                            },
+                          ),
+                        if (auth.canPurgeRecycleBin)
+                          IconButton(
+                            tooltip: AppStrings.deletePermanently,
+                            icon: const Icon(
+                              Icons.delete_forever,
+                              size: 17,
+                              color: AppColors.warningText,
+                            ),
+                            constraints: const BoxConstraints(),
+                            padding: const EdgeInsets.all(4),
+                            onPressed: () => _confirmPermanentDeleteParty(p),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
-        ],
+        ),
       ),
     );
   }
+
 }

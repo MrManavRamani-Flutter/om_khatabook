@@ -19,6 +19,7 @@ import 'package:om_khatabook/services/storage_service.dart';
 import 'package:om_khatabook/theme/app_colors.dart';
 import 'package:om_khatabook/utils/app_shortcuts.dart';
 import 'package:om_khatabook/utils/invoice_calculator.dart';
+import 'package:om_khatabook/utils/owner_conclusion_engine.dart';
 import 'package:om_khatabook/views/audit_log_view.dart';
 import 'package:om_khatabook/views/banks_view.dart';
 import 'package:om_khatabook/views/descriptions_view.dart';
@@ -1403,6 +1404,119 @@ void main() {
         provider.cashBookEntries.any((e) => e.id == 'challan_cash_${saved.id}'),
         isTrue,
       );
+    });
+
+    test('Phase 5: OwnerConclusionEngine computes aging buckets, GST prefix totals, and top designs', () {
+      final asOf = DateTime(2026, 12, 21);
+      final challans = [
+        ChallanEntry(
+          id: 'c1',
+          challanNo: '101',
+          partyId: 'p1',
+          partyName: 'PARTY A',
+          date: DateTime(2026, 8, 1), // > 90 days old & > 60d past due date
+          challanAmount: 10000,
+          finalAmount: 10500,
+          gstBillNo: 'JK-101',
+          gstAmount: 500,
+          designNo: '18012',
+          items: [
+            ChallanLineItem(
+              designNo: '18012',
+              description: 'TOP (24 TO 36)',
+              qty: 10,
+              rate: 1000,
+              amount: 10000,
+            ),
+          ],
+          paymentOption: PaymentOption.cash,
+          isCashPaid: false,
+          paidAmount: 0,
+          createdAt: asOf,
+        ),
+        ChallanEntry(
+          id: 'c2',
+          challanNo: '102',
+          partyId: 'p2',
+          partyName: 'PARTY B',
+          date: DateTime(2026, 12, 10), // 11 days old
+          challanAmount: 5000,
+          finalAmount: 5000,
+          designNo: '10179',
+          paymentOption: PaymentOption.cash,
+          isCashPaid: true,
+          paidAmount: 5000,
+          createdAt: asOf,
+        ),
+      ];
+
+      final report = OwnerConclusionEngine.analyze(
+        challans: challans,
+        cashbookBalance: 5000,
+        netProfitLoss: 3200,
+        asOfDate: asOf,
+      );
+
+      expect(report.totalBilled, 15500);
+      expect(report.totalReceived, 5000);
+      expect(report.totalPending, 10500);
+      expect(report.gstChallanCount, 1);
+      expect(report.nonGstChallanCount, 1);
+      expect(report.gstPrefixTotals['JK'], 10500);
+      expect(report.topRiskPartyName, 'PARTY A');
+      expect(report.partyAgingRows.first.bucket90Plus, 10500);
+      expect(report.topDesigns.first.designNo, '18012');
+      expect(report.overdue60PlusCount, 1);
+      expect(report.executiveHeadline.contains('PARTY A'), isTrue);
+    });
+
+    test('Phase 4D/5: Indexed SQLite query & 1,00,000-entry OwnerConclusionEngine benchmark stay fast', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService(useInMemoryDb: true);
+      await storage.init();
+
+      final baseDate = DateTime(2026, 12, 1);
+      final batch10k = List<ChallanEntry>.generate(
+        10000,
+        (i) => ChallanEntry(
+          id: 'bench_$i',
+          challanNo: '${i + 1}',
+          partyId: 'p_${i % 20}',
+          partyName: 'PARTY ${i % 20}',
+          date: baseDate.add(Duration(minutes: i)),
+          challanAmount: 1000,
+          finalAmount: 1000,
+          paymentOption: PaymentOption.cash,
+          isCashPaid: i % 2 == 0,
+          paidAmount: i % 2 == 0 ? 1000 : 0,
+          createdAt: baseDate,
+        ),
+      );
+      await storage.saveChallans(batch10k);
+
+      final swSql = Stopwatch()..start();
+      final page = await storage.db.queryChallansFiltered(
+        partyId: 'p_5',
+        limit: 50,
+        offset: 0,
+      );
+      swSql.stop();
+      expect(page.length, 50);
+      expect(swSql.elapsedMilliseconds < 1000, isTrue);
+
+      // 1,00,000-entry OwnerConclusionEngine single-pass benchmark
+      final entries100k = List<ChallanEntry>.generate(
+        100000,
+        (i) => batch10k[i % 10000],
+      );
+      final swEngine = Stopwatch()..start();
+      final report = OwnerConclusionEngine.analyze(
+        challans: entries100k,
+        asOfDate: DateTime(2026, 12, 21),
+      );
+      swEngine.stop();
+      expect(report.totalBilled, 100000000);
+      expect(swEngine.elapsedMilliseconds < 2500, isTrue);
     });
   });
 }

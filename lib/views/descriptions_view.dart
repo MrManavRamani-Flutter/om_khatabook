@@ -22,6 +22,8 @@ class _DescriptionsViewState extends State<DescriptionsView> {
   final TextEditingController _newDescController = TextEditingController();
   final TextEditingController _newSizeController = TextEditingController();
   String _searchQuery = '';
+  int _selectedDescIndex = -1;
+  int _selectedSizeIndex = -1;
 
   @override
   void dispose() {
@@ -203,107 +205,120 @@ class _DescriptionsViewState extends State<DescriptionsView> {
               },
             ),
             const SizedBox(height: 14),
-            Expanded(
-              child: isMobile
-                  ? ListView(
-                      children: [
-                        _buildSectionPanel(
-                          context: context,
-                          title: '1. Descriptions (${descriptions.length})',
-                          icon: Icons.short_text_rounded,
-                          accentColor: AppColors.primary,
-                          hintText: 'Add description (e.g. TOP, KALLI, SLEEV)',
-                          controller: _newDescController,
-                          onAdd: () => _addDescription(provider),
-                          items: filteredDescriptions,
-                          onEdit: (idx, current) => _showRenameDialog(
-                            title: 'Edit Description',
-                            initialValue: current,
-                            onSave: (v) => provider.updateChallanDescription(idx, v),
-                          ),
-                          onDelete: (idx) => _confirmDeleteDescription(
-                            provider,
-                            idx,
-                            descriptions[idx],
-                          ),
-                          shrinkWrap: true,
-                        ),
-                        const SizedBox(height: 14),
-                        _buildSectionPanel(
-                          context: context,
-                          title: '2. Sizes (${sizes.length})',
-                          icon: Icons.straighten_rounded,
-                          accentColor: AppColors.cashInGreen,
-                          hintText: 'Add size (e.g. 18, 20, 22, ..., 42, 44)',
-                          controller: _newSizeController,
-                          onAdd: () => _addSize(provider),
-                          items: filteredSizes,
-                          onEdit: (idx, current) => _showRenameDialog(
-                            title: 'Edit Size',
-                            initialValue: current,
-                            onSave: (v) => provider.updateChallanSize(idx, v),
-                          ),
-                          onDelete: (idx) => _confirmDeleteSize(
-                            provider,
-                            idx,
-                            sizes[idx],
-                          ),
-                          shrinkWrap: true,
-                        ),
-                      ],
-                    )
-                  : Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: _buildSectionPanel(
-                            context: context,
-                            title: '1. Descriptions (${descriptions.length})',
-                            icon: Icons.short_text_rounded,
-                            accentColor: AppColors.primary,
-                            hintText: 'Add description (e.g. TOP, KALLI, SLEEV)',
-                            controller: _newDescController,
-                            onAdd: () => _addDescription(provider),
-                            items: filteredDescriptions,
-                            onEdit: (idx, current) => _showRenameDialog(
-                              title: 'Edit Description',
-                              initialValue: current,
-                              onSave: (v) =>
-                                  provider.updateChallanDescription(idx, v),
+                Expanded(
+                  child: isMobile
+                      ? ListView(
+                          children: [
+                            _buildSectionPanel(
+                              context: context,
+                              title: '1. Descriptions (${descriptions.length})',
+                              icon: Icons.short_text_rounded,
+                              accentColor: AppColors.primary,
+                              hintText: 'Add description (e.g. TOP, KALLI, SLEEV)',
+                              controller: _newDescController,
+                              onAdd: () => _addDescription(provider),
+                              items: filteredDescriptions,
+                              selectedIndex: _selectedDescIndex,
+                              onSelectIndex: (idx) =>
+                                  setState(() => _selectedDescIndex = idx),
+                              onEdit: (idx, current) => _showRenameDialog(
+                                title: 'Edit Description',
+                                initialValue: current,
+                                onSave: (v) =>
+                                    provider.updateChallanDescription(idx, v),
+                              ),
+                              onDelete: (idx) => _confirmDeleteDescription(
+                                provider,
+                                idx,
+                                descriptions[idx],
+                              ),
+                              fixedGridHeight: 280,
                             ),
-                            onDelete: (idx) => _confirmDeleteDescription(
-                              provider,
-                              idx,
-                              descriptions[idx],
+                            const SizedBox(height: 14),
+                            _buildSectionPanel(
+                              context: context,
+                              title: '2. Sizes (${sizes.length})',
+                              icon: Icons.straighten_rounded,
+                              accentColor: AppColors.cashInGreen,
+                              hintText: 'Add size (e.g. 18, 20, 22, ..., 42, 44)',
+                              controller: _newSizeController,
+                              onAdd: () => _addSize(provider),
+                              items: filteredSizes,
+                              selectedIndex: _selectedSizeIndex,
+                              onSelectIndex: (idx) =>
+                                  setState(() => _selectedSizeIndex = idx),
+                              onEdit: (idx, current) => _showRenameDialog(
+                                title: 'Edit Size',
+                                initialValue: current,
+                                onSave: (v) => provider.updateChallanSize(idx, v),
+                              ),
+                              onDelete: (idx) => _confirmDeleteSize(
+                                provider,
+                                idx,
+                                sizes[idx],
+                              ),
+                              fixedGridHeight: 280,
                             ),
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: _buildSectionPanel(
-                            context: context,
-                            title: '2. Sizes (${sizes.length})',
-                            icon: Icons.straighten_rounded,
-                            accentColor: AppColors.cashInGreen,
-                            hintText: 'Add size (e.g. 18, 20, 22, ..., 42, 44)',
-                            controller: _newSizeController,
-                            onAdd: () => _addSize(provider),
-                            items: filteredSizes,
-                            onEdit: (idx, current) => _showRenameDialog(
-                              title: 'Edit Size',
-                              initialValue: current,
-                              onSave: (v) => provider.updateChallanSize(idx, v),
+                          ],
+                        )
+                      : Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: _buildSectionPanel(
+                                context: context,
+                                title: '1. Descriptions (${descriptions.length})',
+                                icon: Icons.short_text_rounded,
+                                accentColor: AppColors.primary,
+                                hintText: 'Add description (e.g. TOP, KALLI, SLEEV)',
+                                controller: _newDescController,
+                                onAdd: () => _addDescription(provider),
+                                items: filteredDescriptions,
+                                selectedIndex: _selectedDescIndex,
+                                onSelectIndex: (idx) =>
+                                    setState(() => _selectedDescIndex = idx),
+                                onEdit: (idx, current) => _showRenameDialog(
+                                  title: 'Edit Description',
+                                  initialValue: current,
+                                  onSave: (v) =>
+                                      provider.updateChallanDescription(idx, v),
+                                ),
+                                onDelete: (idx) => _confirmDeleteDescription(
+                                  provider,
+                                  idx,
+                                  descriptions[idx],
+                                ),
+                              ),
                             ),
-                            onDelete: (idx) => _confirmDeleteSize(
-                            provider,
-                            idx,
-                            sizes[idx],
-                          ),
-                          ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: _buildSectionPanel(
+                                context: context,
+                                title: '2. Sizes (${sizes.length})',
+                                icon: Icons.straighten_rounded,
+                                accentColor: AppColors.cashInGreen,
+                                hintText: 'Add size (e.g. 18, 20, 22, ..., 42, 44)',
+                                controller: _newSizeController,
+                                onAdd: () => _addSize(provider),
+                                items: filteredSizes,
+                                selectedIndex: _selectedSizeIndex,
+                                onSelectIndex: (idx) =>
+                                    setState(() => _selectedSizeIndex = idx),
+                                onEdit: (idx, current) => _showRenameDialog(
+                                  title: 'Edit Size',
+                                  initialValue: current,
+                                  onSave: (v) => provider.updateChallanSize(idx, v),
+                                ),
+                                onDelete: (idx) => _confirmDeleteSize(
+                                  provider,
+                                  idx,
+                                  sizes[idx],
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-            ),
+                ),
             const SizedBox(height: 12),
             AppCard(
               padding: const EdgeInsets.all(14),
@@ -369,85 +384,76 @@ class _DescriptionsViewState extends State<DescriptionsView> {
     required TextEditingController controller,
     required VoidCallback onAdd,
     required List<MapEntry<int, String>> items,
+    required int selectedIndex,
+    required ValueChanged<int> onSelectIndex,
     required void Function(int index, String current) onEdit,
     required ValueChanged<int> onDelete,
-    bool shrinkWrap = false,
+    double? fixedGridHeight,
   }) {
     final casingStyle = context.read<ChallanProvider>().textCasingStyle;
-    final listWidget = items.isEmpty
-        ? Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20),
-            child: Center(
-              child: Text(
-                'No items found',
-                style: TextStyle(color: AppColors.mutedBodyText(context)),
+    final gridWidget = AppExcelDataGrid<MapEntry<int, String>>(
+      items: items,
+      minWidth: 320,
+      selectedIndex: selectedIndex,
+      onSelectIndex: onSelectIndex,
+      onActivate: (entry) => onEdit(entry.key, entry.value),
+      onEdit: (entry) => onEdit(entry.key, entry.value),
+      onDelete: (entry) => onDelete(entry.key),
+      emptyMessage: 'No items found',
+      columns: [
+        AppExcelColumn<MapEntry<int, String>>(
+          label: '#',
+          fixedWidth: 36,
+          cellBuilder: (ctx, _, idx) => Text(
+            '${idx + 1}',
+            style: TextStyle(
+              fontSize: 11,
+              color: AppColors.mutedBodyText(ctx),
+            ),
+          ),
+        ),
+        AppExcelColumn<MapEntry<int, String>>(
+          label: 'Preset Value',
+          flex: 4,
+          cellBuilder: (_, entry, _) => Text(
+            entry.value,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        AppExcelColumn<MapEntry<int, String>>(
+          label: 'Actions',
+          fixedWidth: 100,
+          align: TextAlign.right,
+          cellBuilder: (ctx, entry, _) => Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              IconButton(
+                tooltip: AppStrings.edit,
+                icon: const Icon(Icons.edit_outlined, size: 15),
+                constraints: const BoxConstraints(),
+                padding: const EdgeInsets.all(4),
+                onPressed: () => onEdit(entry.key, entry.value),
               ),
-            ),
-          )
-        : SingleChildScrollView(
-            physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: items.map((entry) {
-                return Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.07),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: accentColor.withValues(alpha: 0.28),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      InkWell(
-                        borderRadius: BorderRadius.circular(4),
-                        onTap: () => onEdit(entry.key, entry.value),
-                        child: Text(
-                          entry.value,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(4),
-                        onTap: () => onEdit(entry.key, entry.value),
-                        child: Padding(
-                          padding: const EdgeInsets.all(2),
-                          child: Icon(
-                            Icons.edit_outlined,
-                            size: 14,
-                            color: AppColors.mutedBodyText(context),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 2),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(4),
-                        onTap: () => onDelete(entry.key),
-                        child: const Padding(
-                          padding: EdgeInsets.all(2),
-                          child: Icon(
-                            Icons.close_rounded,
-                            size: 14,
-                            color: AppColors.warningAccent,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
-            ),
-          );
+              IconButton(
+                tooltip: AppStrings.delete,
+                icon: const Icon(
+                  Icons.delete_outline,
+                  size: 15,
+                  color: AppColors.warningAccent,
+                ),
+                constraints: const BoxConstraints(),
+                padding: const EdgeInsets.all(4),
+                onPressed: () => onDelete(entry.key),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
 
     return AppCard(
       padding: const EdgeInsets.all(12),
@@ -497,7 +503,10 @@ class _DescriptionsViewState extends State<DescriptionsView> {
             ],
           ),
           const SizedBox(height: 10),
-          if (shrinkWrap) listWidget else Expanded(child: listWidget),
+          if (fixedGridHeight != null)
+            SizedBox(height: fixedGridHeight, child: gridWidget)
+          else
+            Expanded(child: gridWidget),
         ],
       ),
     );

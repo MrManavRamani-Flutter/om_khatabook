@@ -566,17 +566,28 @@ class ChallanProvider extends ChangeNotifier {
     _adminRole = _storage.adminRole;
     _isSidebarCollapsed = _storage.isSidebarCollapsed;
 
-    _parties = await _storage.loadParties();
-    _challans = await _storage.loadChallans();
+    final loaded = await Future.wait([
+      _storage.loadParties(),
+      _storage.loadChallans(),
+      _storage.loadAuditLogs(),
+      _storage.loadIncomeExpenseEntries(),
+      _storage.loadLedgerCategoryItems(),
+      _storage.loadChallanDescriptions(),
+      _storage.loadChallanSizes(),
+      _storage.loadBankAccounts(),
+      _storage.loadCashBookEntries(),
+    ]);
+    _parties = loaded[0] as List<Party>;
+    _challans = loaded[1] as List<ChallanEntry>;
     _challans.sort((a, b) => b.date.compareTo(a.date));
-    _auditLogs = await _storage.loadAuditLogs();
-    _incomeExpenseEntries = await _storage.loadIncomeExpenseEntries();
-    _ledgerCategoryItems = await _storage.loadLedgerCategoryItems();
-    _challanDescriptions = await _storage.loadChallanDescriptions();
-    _challanSizes = await _storage.loadChallanSizes();
-    _bankAccounts = await _storage.loadBankAccounts();
+    _auditLogs = loaded[2] as List<AuditLogEntry>;
+    _incomeExpenseEntries = loaded[3] as List<IncomeExpenseEntry>;
+    _ledgerCategoryItems = loaded[4] as List<LedgerCategoryItem>;
+    _challanDescriptions = loaded[5] as List<String>;
+    _challanSizes = loaded[6] as List<String>;
+    _bankAccounts = loaded[7] as List<BankAccount>;
     _lastUsedChallanDate = _storage.loadLastUsedChallanDate();
-    _cashBookEntries = await _storage.loadCashBookEntries();
+    _cashBookEntries = loaded[8] as List<CashBookEntry>;
     _cashBookEntries.sort((a, b) => b.date.compareTo(a.date));
     _cashBookAlertLimit = _storage.cashBookAlertLimit;
 
@@ -591,6 +602,12 @@ class ChallanProvider extends ChangeNotifier {
 
     _isLoading = false;
     notifyListeners();
+
+    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+      Future.delayed(const Duration(seconds: 4), () {
+        _storage.runAutoDailyBackup();
+      });
+    }
   }
 
   // --- FILTER SETTERS ---
@@ -2259,7 +2276,9 @@ class ChallanProvider extends ChangeNotifier {
         if (item is Map) {
           try {
             parsedEntries.add(IncomeExpenseEntry.fromJson(Map<String, dynamic>.from(item)));
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('Backup skipped invalid IncomeExpenseEntry: $e');
+          }
         }
       }
 
@@ -2268,7 +2287,9 @@ class ChallanProvider extends ChangeNotifier {
         if (item is Map) {
           try {
             parsedCategoryItems.add(LedgerCategoryItem.fromJson(Map<String, dynamic>.from(item)));
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('Backup skipped invalid LedgerCategoryItem: $e');
+          }
         }
       }
 
@@ -2286,7 +2307,9 @@ class ChallanProvider extends ChangeNotifier {
               try {
                 final b = BankAccount.fromJson(Map<String, dynamic>.from(item));
                 if (b.bankName.trim().isNotEmpty) parsedBanks.add(b);
-              } catch (_) {}
+              } catch (e) {
+                debugPrint('Backup skipped invalid BankAccount: $e');
+              }
             }
           }
         }
@@ -2310,7 +2333,9 @@ class ChallanProvider extends ChangeNotifier {
             if (item is Map) {
               try {
                 parsedCashBook.add(CashBookEntry.fromJson(Map<String, dynamic>.from(item)));
-              } catch (_) {}
+              } catch (e) {
+                debugPrint('Backup skipped invalid CashBookEntry: $e');
+              }
             }
           }
         }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 
@@ -539,7 +540,9 @@ class ChallanEntry {
         if (rawItem is Map) {
           try {
             parsedItems.add(ChallanLineItem.fromJson(Map<String, dynamic>.from(rawItem)));
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('Skipped invalid ChallanLineItem: $e');
+          }
         }
       }
     }
