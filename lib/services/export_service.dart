@@ -12,6 +12,7 @@ import '../models/challan_entry.dart';
 import '../models/party.dart';
 import '../providers/challan_provider.dart';
 import '../utils/formatters.dart';
+import '../utils/invoice_calculator.dart';
 
 class ExportService {
   static String formatDesignSummary(ChallanEntry c) {
@@ -201,40 +202,13 @@ class ExportService {
         ? party.gstNumber
         : 'URP (Unregistered)';
 
-    final baseAmount =
-        entry.finalAmount > 0 ? entry.finalAmount : entry.challanAmount;
-    final gstAmount = entry.gstAmount;
-    final hasGst = gstAmount > 0 || entry.gstBillNo.isNotEmpty;
-
-    // Detect whether entry.finalAmount already includes GST (new entries)
-    // vs pre-GST amount (legacy entries saved before GST auto-addition).
-    final netAfterDiscount =
-        (entry.challanAmount - entry.discountAmount).clamp(0.0, double.infinity);
-    final finalAlreadyIncludesGst = hasGst &&
-        gstAmount > 0 &&
-        entry.finalAmount > gstAmount &&
-        (entry.challanAmount <= 0 || entry.finalAmount > netAfterDiscount + 0.5) &&
-        (entry.challanAmount > 0
-            ? (entry.finalAmount - (netAfterDiscount + gstAmount)).abs() <
-                (entry.finalAmount - netAfterDiscount).abs()
-            : false);
-
-    final taxableValue = finalAlreadyIncludesGst
-        ? (entry.finalAmount - gstAmount).clamp(0.0, double.infinity)
-        : baseAmount;
-
-    // Determine GST rate %
-    double effectiveGstRate = 0.0;
-    if (taxableValue > 0 && gstAmount > 0) {
-      effectiveGstRate = (gstAmount / taxableValue) * 100.0;
-    }
-
-    final totalInvoiceAmount = finalAlreadyIncludesGst
-        ? entry.finalAmount
-        : taxableValue + (hasGst ? gstAmount : 0.0);
-    final paidAmount = entry.paidAmount;
-    final remainingDue =
-        (totalInvoiceAmount - paidAmount).clamp(0.0, double.infinity);
+    final breakdown = InvoiceCalculator.computeBreakdown(entry);
+    final gstAmount = breakdown.gstAmount;
+    final hasGst = breakdown.hasGst;
+    final taxableValue = breakdown.taxableValue;
+    final totalInvoiceAmount = breakdown.finalAmount;
+    final paidAmount = breakdown.paidAmount;
+    final remainingDue = breakdown.remainingDue;
     final amountInWords = Formatters.numberToWords(totalInvoiceAmount);
     final invoiceNumber = entry.gstBillNo.isNotEmpty
         ? entry.gstBillNo
@@ -283,9 +257,7 @@ class ExportService {
               entry.designNo.trim().isNotEmpty ? entry.designNo : '-';
           final descDisplay =
               entry.description.trim().isNotEmpty ? entry.description : '-';
-          final totalQty = entry.items.length > 1
-              ? entry.effectiveItems.fold<double>(0.0, (s, it) => s + it.qty)
-              : entry.qty;
+          final totalQty = breakdown.totalQty;
           final qtyDisplay = totalQty > 0
               ? (totalQty % 1 == 0
                   ? totalQty.toStringAsFixed(0)
@@ -294,17 +266,8 @@ class ExportService {
           final rateDisplay = entry.rate > 0
               ? Formatters.currencyPdf(entry.rate)
               : '-';
-          final discPct = entry.discountPercent > 0
-              ? entry.discountPercent
-              : (entry.discountAmount > 0 && entry.challanAmount > 0
-                  ? (entry.discountAmount / entry.challanAmount) * 100.0
-                  : 0.0);
-          final discPctStr = discPct > 0
-              ? '${discPct.toStringAsFixed(discPct % 1 == 0 ? 0 : 1)}%'
-              : '0%';
-          final gstPctStr = effectiveGstRate > 0
-              ? '${effectiveGstRate.toStringAsFixed(effectiveGstRate % 1 == 0 ? 0 : 1)}%'
-              : '0%';
+          final discPctStr = breakdown.discountPercentLabel;
+          final gstPctStr = breakdown.gstPercentLabel;
 
           pw.Widget kvLine(String label, String val, {bool boldVal = false}) {
             return pw.Padding(

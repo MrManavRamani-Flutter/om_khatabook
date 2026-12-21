@@ -8,6 +8,7 @@ import '../providers/auth_provider.dart';
 import '../providers/challan_provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
+import '../utils/invoice_calculator.dart';
 import 'add_edit_challan_dialog.dart';
 import 'branding_dialogs.dart';
 import 'challan/challan_status_badge.dart';
@@ -581,30 +582,14 @@ class ViewChallanDialog extends StatelessWidget {
   }) {
     final items = entry.effectiveItems;
     final isMultiItem = items.length > 1;
-    final totalQty = isMultiItem
-        ? items.fold<double>(0.0, (s, it) => s + it.qty)
-        : entry.qty;
+    final breakdown = InvoiceCalculator.computeBreakdown(entry);
+    final totalQty = breakdown.totalQty;
     String fmtQty(double q) => q > 0
         ? (q % 1 == 0 ? q.toStringAsFixed(0) : q.toStringAsFixed(2))
         : '-';
 
-    final discPct = entry.discountPercent > 0
-        ? entry.discountPercent
-        : (entry.discountAmount > 0 && entry.challanAmount > 0
-            ? (entry.discountAmount / entry.challanAmount) * 100.0
-            : 0.0);
-    final discPctStr = discPct > 0
-        ? '${discPct.toStringAsFixed(discPct % 1 == 0 ? 0 : 1)}%'
-        : '0%';
-
-    final afterDisc = (entry.challanAmount - entry.discountAmount)
-        .clamp(0.0, double.infinity);
-    final gstPct = (entry.gstAmount > 0 && afterDisc > 0)
-        ? (entry.gstAmount / afterDisc) * 100.0
-        : 0.0;
-    final gstPctStr = gstPct > 0
-        ? '${gstPct.toStringAsFixed(gstPct % 1 == 0 ? 0 : 1)}%'
-        : '0%';
+    final discPctStr = breakdown.discountPercentLabel;
+    final gstPctStr = breakdown.gstPercentLabel;
 
     return Container(
       decoration: BoxDecoration(
@@ -821,7 +806,7 @@ class ViewChallanDialog extends StatelessWidget {
           ),
           _summaryRow(
             'After Discount (Taxable Value):',
-            Formatters.currency(afterDisc),
+            Formatters.currency(breakdown.taxableValue),
             borderCol: softBorder,
             ink: ink,
             mutedInk: mutedInk,

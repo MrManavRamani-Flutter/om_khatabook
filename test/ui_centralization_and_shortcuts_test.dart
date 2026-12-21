@@ -18,6 +18,7 @@ import 'package:om_khatabook/services/export_service.dart';
 import 'package:om_khatabook/services/storage_service.dart';
 import 'package:om_khatabook/theme/app_colors.dart';
 import 'package:om_khatabook/utils/app_shortcuts.dart';
+import 'package:om_khatabook/utils/invoice_calculator.dart';
 import 'package:om_khatabook/views/audit_log_view.dart';
 import 'package:om_khatabook/views/banks_view.dart';
 import 'package:om_khatabook/views/descriptions_view.dart';
@@ -570,7 +571,7 @@ void main() {
       expect(bank.displayLabel, 'HDFC BANK • OM MAVTAR GROUP (A/c 502000123456)');
 
       final chequeChallan = await provider.addChallan(
-        date: DateTime(2026, 12, 18),
+        date: DateTime.now(),
         challanNo: '601',
         partyId: provider.parties.first.id,
         partyName: provider.parties.first.name,
@@ -1289,6 +1290,68 @@ void main() {
       );
       expect(amtField.readOnly, isTrue);
       expect(amtField.controller?.text, '3000.00');
+    });
+
+    testWidgets('Phase 1: InvoiceCalculator & AppExcelDataGrid work uniformly', (tester) async {
+      // InvoiceCalculator half-up rounding & breakdown
+      expect(InvoiceCalculator.roundHalfUp(100.49), 100.0);
+      expect(InvoiceCalculator.roundHalfUp(100.50), 101.0);
+      expect(InvoiceCalculator.computeDiscountAmount(1000, 10), 100.0);
+
+      final gstMulti = ChallanEntry(
+        id: 'calc_1',
+        date: DateTime(2026, 12, 21),
+        challanNo: '888',
+        partyId: 'p1',
+        partyName: 'TEST',
+        challanAmount: 10000,
+        discountPercent: 10,
+        discountAmount: 1000,
+        gstBillNo: 'OM-888',
+        gstAmount: 450,
+        finalAmount: 9450,
+        paidAmount: 4000,
+        paymentOption: PaymentOption.cash,
+        createdAt: DateTime(2026, 12, 21),
+        items: const [
+          ChallanLineItem(designNo: 'D1', description: 'TOP', qty: 12, rate: 500, amount: 6000),
+          ChallanLineItem(designNo: 'D2', description: 'KALLI', qty: 8, rate: 500, amount: 4000),
+        ],
+      );
+      final b = InvoiceCalculator.computeBreakdown(gstMulti);
+      expect(b.grossChallanAmount, 10000);
+      expect(b.discountAmount, 1000);
+      expect(b.taxableValue, 9000);
+      expect(b.gstAmount, 450);
+      expect(b.finalAmount, 9450);
+      expect(b.remainingDue, 5450);
+      expect(b.totalQty, 20);
+      expect(b.discountPercentLabel, '10%');
+      expect(b.gstPercentLabel, '5%');
+
+      // AppExcelDataGrid renders columns, rows, and footer cleanly
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AppExcelDataGrid<String>(
+              items: const ['ROW A', 'ROW B'],
+              selectedIndex: 0,
+              columns: [
+                AppExcelColumn<String>(
+                  label: 'Item',
+                  cellBuilder: (_, s, _) => Text(s),
+                ),
+              ],
+              footer: const Text('2 Total'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('ITEM'), findsOneWidget);
+      expect(find.text('ROW A'), findsOneWidget);
+      expect(find.text('ROW B'), findsOneWidget);
+      expect(find.text('2 Total'), findsOneWidget);
     });
   });
 }
