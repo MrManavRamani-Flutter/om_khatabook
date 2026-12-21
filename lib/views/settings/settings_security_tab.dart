@@ -88,6 +88,26 @@ class SettingsSecurityTab extends StatelessWidget {
               ),
             );
           }),
+          const SizedBox(height: 8),
+          const Divider(height: 1),
+          const SizedBox(height: 8),
+          Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Auto-Sync Cash Challan Payments to Cashbook',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text(
+                'Automatically records Cash Paid / Partial Challans as Cash In entries in Cashbook.',
+                style: TextStyle(fontSize: 11.5, color: AppColors.mutedBodyText(context)),
+              ),
+              value: provider.autoSyncCashToCashbook,
+              onChanged: provider.setAutoSyncCashToCashbook,
+              secondary: Icon(Icons.sync_alt_rounded, color: AppColors.primary),
+            ),
+          ),
         ],
       ),
     );

@@ -219,6 +219,7 @@ class ChallanProvider extends ChangeNotifier {
   bool _pdfShowQrCode = true;
   bool _pdfShowTerms = true;
   String _pdfTermsText = StorageService.defaultPdfTerms;
+  bool _autoSyncCashToCashbook = true;
   String _companyName = 'OM Mavtar Group';
   String _companyTagline = 'Khata Book Desktop';
   String _companyAddress = 'Ring Road, Surat, Gujarat - 395002';
@@ -325,6 +326,14 @@ class ChallanProvider extends ChangeNotifier {
   bool get pdfShowQrCode => _pdfShowQrCode;
   bool get pdfShowTerms => _pdfShowTerms;
   String get pdfTermsText => _pdfTermsText;
+  bool get autoSyncCashToCashbook => _autoSyncCashToCashbook;
+
+  void setAutoSyncCashToCashbook(bool value) {
+    if (_autoSyncCashToCashbook == value) return;
+    _autoSyncCashToCashbook = value;
+    _storage.setAutoSyncCashToCashbook(value);
+    notifyListeners();
+  }
   String get companyName => _companyName;
   String get companyTagline => _companyTagline;
   String get adminName => _adminName;
@@ -542,6 +551,7 @@ class ChallanProvider extends ChangeNotifier {
     _pdfShowQrCode = _storage.pdfShowQrCode;
     _pdfShowTerms = _storage.pdfShowTerms;
     _pdfTermsText = _storage.pdfTermsText;
+    _autoSyncCashToCashbook = _storage.autoSyncCashToCashbook;
     _companyName = _storage.companyName;
     _companyTagline = _storage.companyTagline;
     _companyAddress = _storage.companyAddress;
@@ -1759,6 +1769,7 @@ class ChallanProvider extends ChangeNotifier {
     _lastAddedChallanNo = challanNo.trim();
     await _storage.saveLastUsedChallanDate(date);
     await _storage.saveChallans(_challans);
+    await _syncChallanCashbookEntry(entry);
 
     await logAction(
       action: AuditAction.create,
@@ -1783,6 +1794,7 @@ class ChallanProvider extends ChangeNotifier {
       );
       _challans[idx] = stamped;
       await _storage.saveChallans(_challans);
+      await _syncChallanCashbookEntry(stamped);
 
       await logAction(
         action: AuditAction.update,
@@ -1808,6 +1820,7 @@ class ChallanProvider extends ChangeNotifier {
         deletedBy: performedBy,
       );
       await _storage.saveChallans(_challans);
+      await _removeChallanCashbookEntry(c.id);
 
       await logAction(
         action: AuditAction.softDelete,
@@ -1827,11 +1840,13 @@ class ChallanProvider extends ChangeNotifier {
     final idx = _challans.indexWhere((c) => c.id == id);
     if (idx != -1) {
       final c = _challans[idx];
-      _challans[idx] = c.copyWith(
+      final restored = c.copyWith(
         isDeleted: false,
         clearDeletedAt: true,
       );
+      _challans[idx] = restored;
       await _storage.saveChallans(_challans);
+      await _syncChallanCashbookEntry(restored);
 
       await logAction(
         action: AuditAction.restore,
@@ -1852,6 +1867,7 @@ class ChallanProvider extends ChangeNotifier {
     final title = idx != -1 ? 'Challan #${_challans[idx].challanNo} (${_challans[idx].partyName})' : 'Challan ID $id';
     _challans.removeWhere((c) => c.id == id);
     await _storage.saveChallans(_challans);
+    await _removeChallanCashbookEntry(id);
 
     await logAction(
       action: AuditAction.permanentDelete,
@@ -1864,6 +1880,48 @@ class ChallanProvider extends ChangeNotifier {
     );
 
     notifyListeners();
+  }
+
+  Future<void> _syncChallanCashbookEntry(ChallanEntry entry) async {
+    if (!_autoSyncCashToCashbook) return;
+    final linkedId = 'challan_cash_${entry.id}';
+    final shouldExist = !entry.isDeleted &&
+        entry.paymentOption == PaymentOption.cash &&
+        entry.paidAmount > 0;
+    final existingIdx = _cashBookEntries.indexWhere((e) => e.id == linkedId);
+    if (!shouldExist) {
+      if (existingIdx != -1) {
+        _cashBookEntries.removeAt(existingIdx);
+        await _storage.saveCashBookEntries(_cashBookEntries);
+      }
+      return;
+    }
+
+    final synced = CashBookEntry(
+      id: linkedId,
+      type: CashBookType.cashIn,
+      date: entry.date,
+      description: 'Challan #${entry.challanNo} • ${entry.partyName}',
+      amount: entry.paidAmount,
+      notes: 'Auto-synced from Cash Challan',
+      createdAt: entry.createdAt,
+    );
+    if (existingIdx != -1) {
+      _cashBookEntries[existingIdx] = synced;
+    } else {
+      _cashBookEntries.insert(0, synced);
+    }
+    _cashBookEntries.sort((a, b) => b.date.compareTo(a.date));
+    await _storage.saveCashBookEntries(_cashBookEntries);
+  }
+
+  Future<void> _removeChallanCashbookEntry(String challanId) async {
+    final linkedId = 'challan_cash_$challanId';
+    final before = _cashBookEntries.length;
+    _cashBookEntries.removeWhere((e) => e.id == linkedId);
+    if (_cashBookEntries.length != before) {
+      await _storage.saveCashBookEntries(_cashBookEntries);
+    }
   }
 
   /// Backward compatibility: Deleting a challan moves it to the Recycle Bin
@@ -2739,6 +2797,10 @@ class ChallanProvider extends ChangeNotifier {
     if (b['pdfTermsText'] is String) {
       _pdfTermsText = b['pdfTermsText'] as String;
       await _storage.setPdfTermsText(_pdfTermsText);
+    }
+    if (b['autoSyncCashToCashbook'] is bool) {
+      _autoSyncCashToCashbook = b['autoSyncCashToCashbook'] as bool;
+      await _storage.setAutoSyncCashToCashbook(_autoSyncCashToCashbook);
     }
     if (b['textCasingStyle'] is String) {
       final savedCasing = b['textCasingStyle'] as String;

@@ -34,6 +34,7 @@ class StorageService {
   static const String _keyPdfShowQrCode = 'om_pdf_show_qr_v1';
   static const String _keyPdfShowTerms = 'om_pdf_show_terms_v1';
   static const String _keyPdfTermsText = 'om_pdf_terms_text_v1';
+  static const String _keyAutoSyncCashToCashbook = 'om_auto_sync_cash_cashbook_v1';
   static const String _keyCompanyName = 'om_company_name_v2';
   static const String _keyCompanyTagline = 'om_company_tagline_v2';
   static const String _keyCompanyAddress = 'om_company_address';
@@ -375,6 +376,12 @@ class StorageService {
       _prefs.getString(_keyPdfTermsText) ?? defaultPdfTerms;
   Future<void> setPdfTermsText(String text) async {
     await _prefs.setString(_keyPdfTermsText, text);
+  }
+
+  bool get autoSyncCashToCashbook =>
+      _prefs.getBool(_keyAutoSyncCashToCashbook) ?? true;
+  Future<void> setAutoSyncCashToCashbook(bool value) async {
+    await _prefs.setBool(_keyAutoSyncCashToCashbook, value);
   }
 
   String get profileLogoBase64 => _prefs.getString(_keyProfileLogoBase64) ?? '';
@@ -975,6 +982,7 @@ class StorageService {
         'pdfShowQrCode': pdfShowQrCode,
         'pdfShowTerms': pdfShowTerms,
         'pdfTermsText': pdfTermsText,
+        'autoSyncCashToCashbook': autoSyncCashToCashbook,
         'textCasingStyle': textCasingStyle,
         'ledgerViewMode': ledgerViewMode,
         'partyViewMode': partyViewMode,
@@ -1202,6 +1210,9 @@ class StorageService {
         if (b['pdfShowQrCode'] is bool) await setPdfShowQrCode(b['pdfShowQrCode'] as bool);
         if (b['pdfShowTerms'] is bool) await setPdfShowTerms(b['pdfShowTerms'] as bool);
         if (b['pdfTermsText'] is String) await setPdfTermsText(b['pdfTermsText'] as String);
+        if (b['autoSyncCashToCashbook'] is bool) {
+          await setAutoSyncCashToCashbook(b['autoSyncCashToCashbook'] as bool);
+        }
         if (b['textCasingStyle'] is String) await setTextCasingStyle(b['textCasingStyle'] as String);
         if (b['ledgerViewMode'] is String) await setLedgerViewMode(b['ledgerViewMode'] as String);
         if (b['partyViewMode'] is String) await setPartyViewMode(b['partyViewMode'] as String);

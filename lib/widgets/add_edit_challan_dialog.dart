@@ -7,7 +7,9 @@ import '../models/party.dart';
 import '../providers/challan_provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/app_shortcuts.dart';
+import '../utils/challan_form_helpers.dart';
 import '../utils/formatters.dart';
+import '../utils/invoice_calculator.dart';
 import 'add_edit_party_dialog.dart';
 import 'challan_form/challan_gst_section.dart';
 import 'challan_form/challan_party_autocomplete.dart';
@@ -16,47 +18,9 @@ import 'challan_form/description_multi_size_dialog.dart';
 import 'common/app_ui.dart';
 import 'password_confirmation_dialog.dart';
 
+export '../utils/challan_form_helpers.dart'
+    show combineDescriptionAndSize, splitDescriptionAndSize;
 export 'challan_form/challan_payment_section.dart' show CashPaymentMode;
-
-/// Combines separate [description] and [size] into a single display string
-/// (e.g. `TOP` + `24 TO 36` -> `TOP (24 TO 36)`).
-String combineDescriptionAndSize(String description, String size) {
-  final d = description.trim();
-  final s = size.trim();
-  if (d.isEmpty) return s;
-  if (s.isEmpty) return d;
-  return '$d ($s)';
-}
-
-/// Splits a combined display string (e.g. `TOP (24 TO 36)` or
-/// `BOTH SIDE DAMAN - 18 TO 22`) back into separate `description` and `size`
-/// for Add/Edit forms while preserving legacy multi-item strings intact.
-({String description, String size}) splitDescriptionAndSize(String combined) {
-  final raw = combined.trim();
-  if (raw.isEmpty) return (description: '', size: '');
-
-  final parenMatch = RegExp(r'^(.+?)\s*\(([^()]+)\)$').firstMatch(raw);
-  if (parenMatch != null) {
-    final left = parenMatch.group(1)!.trim();
-    final right = parenMatch.group(2)!.trim();
-    if (!left.contains('(') && !left.contains(')')) {
-      return (description: left, size: right);
-    }
-  }
-
-  final dashMatch = RegExp(
-    r'^(.+?)\s+-\s+(\d+(?:\s*(?:TO|\+|,|-)\s*\d+)*)$',
-    caseSensitive: false,
-  ).firstMatch(raw);
-  if (dashMatch != null) {
-    return (
-      description: dashMatch.group(1)!.trim(),
-      size: dashMatch.group(2)!.trim(),
-    );
-  }
-
-  return (description: raw, size: '');
-}
 
 class AddEditChallanDialog extends StatefulWidget {
   final ChallanEntry? entryToEdit;
@@ -89,7 +53,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   final _notesController = TextEditingController();
   final _customDaysController = TextEditingController();
   final _primaryItemAmountController = TextEditingController();
-  final List<_ExtraLineItemControllers> _extraItems = [];
+  final List<ExtraLineItemControllers> _extraItems = [];
   final _saveButtonFocusNode = FocusNode();
   final _challanNoFocusNode = FocusNode();
   final ValueNotifier<int> _calcVersion = ValueNotifier<int>(0);
@@ -185,7 +149,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         _primaryItemAmountController.text = _formatCleanAmount(first.amount);
       }
       for (final item in e.items.sublist(1)) {
-        _extraItems.add(_ExtraLineItemControllers.fromItem(item, _formatCleanAmount));
+        _extraItems.add(ExtraLineItemControllers.fromItem(item, _formatCleanAmount));
       }
     } else {
       final split = splitDescriptionAndSize(e.description);
@@ -326,14 +290,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   String _formatCleanAmount(double v) =>
       v % 1 == 0 ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 
-  /// Rounds positive amounts to nearest whole rupee:
-  /// `< 0.50` -> floor, `>= 0.50` -> ceil.
-  double _roundHalfUp(double value) {
-    if (value <= 0) return 0.0;
-    final floored = value.floorToDouble();
-    final frac = value - floored;
-    return frac >= 0.5 - 1e-9 ? floored + 1.0 : floored;
-  }
+  double _roundHalfUp(double value) => InvoiceCalculator.roundHalfUp(value);
 
   double _computeDiscountAmount(double challanAmt) {
     if (challanAmt <= 0) return 0.0;
@@ -632,7 +589,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         }
       }
       _extraItems.add(
-        _ExtraLineItemControllers(
+        ExtraLineItemControllers(
           designNo: _designNoController.text.trim(),
         ),
       );
@@ -701,7 +658,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     }
   }
 
-  void _onExtraItemQtyOrRateChanged(_ExtraLineItemControllers item) {
+  void _onExtraItemQtyOrRateChanged(ExtraLineItemControllers item) {
     final qty = double.tryParse(item.qtyController.text.trim()) ?? 0.0;
     final rate = double.tryParse(item.rateController.text.trim()) ?? 0.0;
     if (qty > 0 && rate > 0) {
@@ -2981,7 +2938,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
 
   Widget _buildExtraItemRow({
     required int index,
-    required _ExtraLineItemControllers item,
+    required ExtraLineItemControllers item,
     required bool isDark,
     required TextCasingStyle casingStyle,
     required List<String> masterDescs,
@@ -3293,55 +3250,5 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         ),
       ],
     );
-  }
-}
-
-class _ExtraLineItemControllers {
-  final TextEditingController designNoController;
-  final TextEditingController descriptionController;
-  final TextEditingController sizeController;
-  final TextEditingController qtyController;
-  final TextEditingController rateController;
-  final TextEditingController amountController;
-  TextEditingController? descTextController;
-  TextEditingController? sizeTextController;
-  String? lastAutoAmount;
-
-  _ExtraLineItemControllers({
-    String designNo = '',
-    String description = '',
-    String size = '',
-    String qty = '',
-    String rate = '',
-    String amount = '',
-  })  : designNoController = TextEditingController(text: designNo),
-        descriptionController = TextEditingController(text: description),
-        sizeController = TextEditingController(text: size),
-        qtyController = TextEditingController(text: qty),
-        rateController = TextEditingController(text: rate),
-        amountController = TextEditingController(text: amount);
-
-  factory _ExtraLineItemControllers.fromItem(
-    ChallanLineItem item,
-    String Function(double) formatClean,
-  ) {
-    final split = splitDescriptionAndSize(item.description);
-    return _ExtraLineItemControllers(
-      designNo: item.designNo,
-      description: split.description,
-      size: split.size,
-      qty: item.qty > 0 ? formatClean(item.qty) : '',
-      rate: item.rate > 0 ? formatClean(item.rate) : '',
-      amount: item.amount > 0 ? formatClean(item.amount) : '',
-    );
-  }
-
-  void dispose() {
-    designNoController.dispose();
-    descriptionController.dispose();
-    sizeController.dispose();
-    qtyController.dispose();
-    rateController.dispose();
-    amountController.dispose();
   }
 }

@@ -49,6 +49,7 @@ class _BanksViewState extends State<BanksView> {
   final _accountNumberController = TextEditingController();
   final _ifscController = TextEditingController();
   String _searchQuery = '';
+  int? _selectedIndex;
 
   @override
   void dispose() {
@@ -226,7 +227,6 @@ class _BanksViewState extends State<BanksView> {
   Widget build(BuildContext context) {
     final provider = context.watch<ChallanProvider>();
     final casing = provider.textCasingStyle;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isMobile = MediaQuery.of(context).size.width < 820;
     final q = _searchQuery.trim().toLowerCase();
 
@@ -421,256 +421,183 @@ class _BanksViewState extends State<BanksView> {
             const SizedBox(height: 10),
 
             Expanded(
-              child: accounts.isEmpty
-                  ? Center(
-                      child: Text(
-                        _searchQuery.isEmpty
-                            ? 'No bank accounts added yet. Add your first deposit bank above.'
-                            : 'No bank accounts match "$_searchQuery".',
-                        style: TextStyle(color: AppColors.mutedBodyText(context)),
-                      ),
-                    )
-                  : AppDataTableShell(
-                      minWidth: 920,
-                      header: const Row(
-                        children: [
-                          SizedBox(width: 34, child: AppTableHeaderCell('#')),
-                          Expanded(
-                            flex: 3,
-                            child: AppTableHeaderCell('BANK NAME'),
-                          ),
-                          Expanded(
-                            flex: 3,
-                            child: AppTableHeaderCell('ACCOUNT NAME'),
-                          ),
-                          Expanded(
-                            flex: 2,
-                            child: AppTableHeaderCell('ACCOUNT NO.'),
-                          ),
-                          Expanded(
-                            flex: 2,
-                            child: AppTableHeaderCell('IFSC'),
-                          ),
-                          Expanded(
-                            flex: 2,
-                            child: AppTableHeaderCell(
-                              'CHEQUES',
-                              alignment: Alignment.centerRight,
-                            ),
-                          ),
-                          Expanded(
-                            flex: 2,
-                            child: AppTableHeaderCell(
-                              'JAMA (CLEARED)',
-                              alignment: Alignment.centerRight,
-                            ),
-                          ),
-                          SizedBox(
-                            width: 72,
-                            child: AppTableHeaderCell(
-                              'ACTIONS',
-                              alignment: Alignment.centerRight,
-                            ),
-                          ),
-                        ],
-                      ),
-                      body: ListView.separated(
-                        shrinkWrap: true,
-                        itemCount: accounts.length,
-                        separatorBuilder: (_, _) => Divider(
-                          height: 1,
-                          color: AppColors.dividerLine(context, alpha: 0.12),
-                        ),
-                        itemBuilder: (_, index) {
-                          final acc = accounts[index];
-                          final matched = matchChallansForBankAccount(
-                            acc,
-                            provider.challans,
-                          );
-                          double clearedSum = 0;
-                          double pendingSum = 0;
-                          for (final c in matched) {
-                            final amt = c.chequeDetails?.chequeAmount ?? c.finalAmount;
-                            if (c.chequeDetails?.status == ChequeStatus.cleared) {
-                              clearedSum += amt;
-                            } else if (c.chequeDetails?.status == ChequeStatus.pending) {
-                              pendingSum += amt;
-                            }
-                          }
-
-                          return Material(
-                            color: AppColors.tableRowBg(isDark, index.isEven),
-                            child: InkWell(
-                              onTap: () => _openBankLedger(acc),
-                              hoverColor: AppColors.primary.withValues(alpha: 0.06),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 7,
-                                ),
-                                child: Row(
-                                  children: [
-                                    SizedBox(
-                                      width: 34,
-                                      child: Text(
-                                        '${index + 1}',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: AppColors.mutedBodyText(context),
-                                        ),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      flex: 3,
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            Icons.account_balance,
-                                            size: 14,
-                                            color: AppColors.primary,
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Expanded(
-                                            child: Text(
-                                              acc.bankName,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontSize: 12.5,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Expanded(
-                                      flex: 3,
-                                      child: Text(
-                                        acc.accountName.isNotEmpty
-                                            ? acc.accountName
-                                            : '-',
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 12.5),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      flex: 2,
-                                      child: Text(
-                                        acc.accountNumber.isNotEmpty
-                                            ? acc.accountNumber
-                                            : '-',
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.primary,
-                                        ),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      flex: 2,
-                                      child: Text(
-                                        acc.ifscCode.isNotEmpty
-                                            ? acc.ifscCode
-                                            : '-',
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: AppColors.mutedBodyText(context),
-                                        ),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      flex: 2,
-                                      child: Text(
-                                        matched.isEmpty
-                                            ? '0'
-                                            : '${matched.length} Chq',
-                                        textAlign: TextAlign.right,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: matched.isEmpty
-                                              ? AppColors.mutedBodyText(context)
-                                              : null,
-                                        ),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      flex: 2,
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.end,
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            Formatters.currency(clearedSum),
-                                            style: TextStyle(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.bold,
-                                              color: clearedSum > 0
-                                                  ? AppColors.successText
-                                                  : AppColors.mutedBodyText(context),
-                                            ),
-                                          ),
-                                          if (pendingSum > 0)
-                                            Text(
-                                              '+${Formatters.currency(pendingSum)} Pend.',
-                                              style: const TextStyle(
-                                                fontSize: 10,
-                                                color: AppColors.pendingText,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                    SizedBox(
-                                      width: 72,
-                                      child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.end,
-                                        children: [
-                                          SizedBox(
-                                            width: 28,
-                                            height: 28,
-                                            child: IconButton(
-                                              icon: const Icon(
-                                                Icons.edit_outlined,
-                                                size: 16,
-                                              ),
-                                              padding: EdgeInsets.zero,
-                                              tooltip: AppStrings.edit,
-                                              onPressed: () =>
-                                                  _showEditDialog(provider, acc),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          SizedBox(
-                                            width: 28,
-                                            height: 28,
-                                            child: IconButton(
-                                              icon: const Icon(
-                                                Icons.delete_outline,
-                                                size: 16,
-                                                color: AppColors.warningAccent,
-                                              ),
-                                              padding: EdgeInsets.zero,
-                                              tooltip: AppStrings.delete,
-                                              onPressed: () =>
-                                                  _confirmDeleteBank(provider, acc),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          );
-                        },
+              child: AppExcelDataGrid<BankAccount>(
+                items: accounts,
+                minWidth: 920,
+                selectedIndex: _selectedIndex,
+                onSelectIndex: (idx) => setState(() => _selectedIndex = idx),
+                onActivate: _openBankLedger,
+                onEdit: (acc) => _showEditDialog(provider, acc),
+                onDelete: (acc) => _confirmDeleteBank(provider, acc),
+                emptyMessage: _searchQuery.isEmpty
+                    ? 'No bank accounts added yet. Add your first deposit bank above.'
+                    : 'No bank accounts match "$_searchQuery".',
+                columns: [
+                  AppExcelColumn<BankAccount>(
+                    label: '#',
+                    fixedWidth: 34,
+                    cellBuilder: (ctx, acc, idx) => Text(
+                      '${idx + 1}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.mutedBodyText(ctx),
                       ),
                     ),
+                  ),
+                  AppExcelColumn<BankAccount>(
+                    label: 'Bank Name',
+                    flex: 3,
+                    cellBuilder: (_, acc, _) => Row(
+                      children: [
+                        Icon(
+                          Icons.account_balance,
+                          size: 14,
+                          color: AppColors.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            acc.bankName,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  AppExcelColumn<BankAccount>(
+                    label: 'Account Name',
+                    flex: 3,
+                    cellBuilder: (_, acc, _) => Text(
+                      acc.accountName.isNotEmpty ? acc.accountName : '-',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
+                  ),
+                  AppExcelColumn<BankAccount>(
+                    label: 'Account No.',
+                    flex: 2,
+                    cellBuilder: (_, acc, _) => Text(
+                      acc.accountNumber.isNotEmpty ? acc.accountNumber : '-',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                  AppExcelColumn<BankAccount>(
+                    label: 'IFSC',
+                    flex: 2,
+                    cellBuilder: (ctx, acc, _) => Text(
+                      acc.ifscCode.isNotEmpty ? acc.ifscCode : '-',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.mutedBodyText(ctx),
+                      ),
+                    ),
+                  ),
+                  AppExcelColumn<BankAccount>(
+                    label: 'Cheques',
+                    flex: 2,
+                    align: TextAlign.right,
+                    cellBuilder: (ctx, acc, _) {
+                      final matched = matchChallansForBankAccount(
+                        acc,
+                        provider.challans,
+                      );
+                      return Text(
+                        matched.isEmpty ? '0' : '${matched.length} Chq',
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: matched.isEmpty
+                              ? AppColors.mutedBodyText(ctx)
+                              : null,
+                        ),
+                      );
+                    },
+                  ),
+                  AppExcelColumn<BankAccount>(
+                    label: 'Jama (Cleared)',
+                    flex: 2,
+                    align: TextAlign.right,
+                    cellBuilder: (ctx, acc, _) {
+                      final matched = matchChallansForBankAccount(
+                        acc,
+                        provider.challans,
+                      );
+                      double clearedSum = 0;
+                      double pendingSum = 0;
+                      for (final c in matched) {
+                        final amt =
+                            c.chequeDetails?.chequeAmount ?? c.finalAmount;
+                        if (c.chequeDetails?.status == ChequeStatus.cleared) {
+                          clearedSum += amt;
+                        } else if (c.chequeDetails?.status ==
+                            ChequeStatus.pending) {
+                          pendingSum += amt;
+                        }
+                      }
+                      return Text(
+                        pendingSum > 0
+                            ? '${Formatters.currency(clearedSum)} (+${Formatters.currency(pendingSum)})'
+                            : Formatters.currency(clearedSum),
+                        textAlign: TextAlign.right,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: clearedSum > 0
+                              ? AppColors.successText
+                              : AppColors.mutedBodyText(ctx),
+                        ),
+                      );
+                    },
+                  ),
+                  AppExcelColumn<BankAccount>(
+                    label: 'Actions',
+                    fixedWidth: 72,
+                    align: TextAlign.right,
+                    cellBuilder: (_, acc, _) => Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: IconButton(
+                            icon: const Icon(Icons.edit_outlined, size: 16),
+                            padding: EdgeInsets.zero,
+                            tooltip: AppStrings.edit,
+                            onPressed: () => _showEditDialog(provider, acc),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: IconButton(
+                            icon: const Icon(
+                              Icons.delete_outline,
+                              size: 16,
+                              color: AppColors.warningAccent,
+                            ),
+                            padding: EdgeInsets.zero,
+                            tooltip: AppStrings.delete,
+                            onPressed: () => _confirmDeleteBank(provider, acc),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

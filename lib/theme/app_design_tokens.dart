@@ -47,3 +47,4 @@ class AppDesignTokens {
     letterSpacing: 0.3,
   );
 }
+

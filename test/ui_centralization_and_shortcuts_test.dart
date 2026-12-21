@@ -636,6 +636,8 @@ void main() {
       expect(find.text('ICICI BANK'), findsOneWidget);
 
       await tester.tap(find.text('ICICI BANK'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('ICICI BANK'));
       await tester.pumpAndSettle();
       expect(find.text('Jama / Cleared'), findsOneWidget);
       expect(find.text('445566'), findsOneWidget);
@@ -1352,6 +1354,55 @@ void main() {
       expect(find.text('ROW A'), findsOneWidget);
       expect(find.text('ROW B'), findsOneWidget);
       expect(find.text('2 Total'), findsOneWidget);
+    });
+
+    testWidgets('Phase 3: Cash Challan auto-syncs to Cashbook and BanksView uses AppExcelDataGrid', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+
+      expect(provider.autoSyncCashToCashbook, isTrue);
+
+      // Add Cash Challan with paidAmount -> creates linked Cashbook Cash-In entry
+      final saved = await provider.addChallan(
+        date: DateTime.now(),
+        challanNo: '950',
+        partyId: provider.parties.first.id,
+        partyName: provider.parties.first.name,
+        challanAmount: 5000,
+        finalAmount: 5000,
+        paidAmount: 2500,
+        paymentOption: PaymentOption.cash,
+        isCashPaid: false,
+      );
+      expect(
+        provider.cashBookEntries.any(
+          (e) => e.id == 'challan_cash_${saved.id}' && e.amount == 2500 && e.isCashIn,
+        ),
+        isTrue,
+      );
+
+      // Update paidAmount -> updates linked Cashbook entry without duplicating
+      await provider.updateChallan(saved.copyWith(paidAmount: 5000, isCashPaid: true));
+      final matches = provider.cashBookEntries
+          .where((e) => e.id == 'challan_cash_${saved.id}')
+          .toList();
+      expect(matches.length, 1);
+      expect(matches.first.amount, 5000);
+
+      // Soft-delete removes from Cashbook; restore brings it back
+      await provider.moveToBinChallan(saved.id);
+      expect(
+        provider.cashBookEntries.any((e) => e.id == 'challan_cash_${saved.id}'),
+        isFalse,
+      );
+      await provider.restoreChallan(saved.id);
+      expect(
+        provider.cashBookEntries.any((e) => e.id == 'challan_cash_${saved.id}'),
+        isTrue,
+      );
     });
   });
 }

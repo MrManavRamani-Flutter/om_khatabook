@@ -421,7 +421,7 @@ class ViewChallanDialog extends StatelessWidget {
               ),
               child: _labelValueInline(
                 'Total Amount in Words:',
-                _amountInWords(entry.finalAmount),
+                Formatters.numberToWords(entry.finalAmount),
                 ink: ink,
                 mutedInk: mutedInk,
                 valueColor: AppColors.primary,
@@ -1080,82 +1080,5 @@ class ViewChallanDialog extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  static String _amountInWords(double amount) {
-    if (amount <= 0) return 'Rupees Zero Only';
-    final rupees = amount.floor();
-    final paise = ((amount - rupees) * 100).round();
-    final rupeeWords = 'Rupees ${_numberToIndianWords(rupees)}';
-    if (paise > 0) {
-      return '$rupeeWords and ${_numberToIndianWords(paise)} Paise Only';
-    }
-    return '$rupeeWords Only';
-  }
-
-  static String _numberToIndianWords(int n) {
-    if (n == 0) return 'Zero';
-    const ones = [
-      '',
-      'One',
-      'Two',
-      'Three',
-      'Four',
-      'Five',
-      'Six',
-      'Seven',
-      'Eight',
-      'Nine',
-      'Ten',
-      'Eleven',
-      'Twelve',
-      'Thirteen',
-      'Fourteen',
-      'Fifteen',
-      'Sixteen',
-      'Seventeen',
-      'Eighteen',
-      'Nineteen',
-    ];
-    const tens = [
-      '',
-      '',
-      'Twenty',
-      'Thirty',
-      'Forty',
-      'Fifty',
-      'Sixty',
-      'Seventy',
-      'Eighty',
-      'Ninety',
-    ];
-
-    String twoDigits(int num) {
-      if (num < 20) return ones[num];
-      final t = tens[num ~/ 10];
-      final o = ones[num % 10];
-      return o.isEmpty ? t : '$t $o';
-    }
-
-    String threeDigits(int num) {
-      final h = num ~/ 100;
-      final rem = num % 100;
-      if (h == 0) return twoDigits(rem);
-      if (rem == 0) return '${ones[h]} Hundred';
-      return '${ones[h]} Hundred ${twoDigits(rem)}';
-    }
-
-    final parts = <String>[];
-    final crore = n ~/ 10000000;
-    final lakh = (n ~/ 100000) % 100;
-    final thousand = (n ~/ 1000) % 100;
-    final rest = n % 1000;
-
-    if (crore > 0) parts.add('${twoDigits(crore)} Crore');
-    if (lakh > 0) parts.add('${twoDigits(lakh)} Lakh');
-    if (thousand > 0) parts.add('${twoDigits(thousand)} Thousand');
-    if (rest > 0) parts.add(threeDigits(rest));
-
-    return parts.join(' ');
   }
 }
