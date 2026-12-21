@@ -2470,10 +2470,25 @@ class ChallanProvider extends ChangeNotifier {
         await _storage.saveLedgerCategoryItems(_ledgerCategoryItems);
       }
 
-      if (analysis.bankAccounts.isNotEmpty) {
-        _bankAccounts = List.from(analysis.bankAccounts);
-        await _storage.saveBankAccounts(_bankAccounts);
+      _bankAccounts = List.from(analysis.bankAccounts);
+      // Auto-seed bankAccounts from legacy Cheque entries if backup predates Banks feature
+      if (_bankAccounts.isEmpty && _challans.isNotEmpty) {
+        final existingNames = <String>{};
+        for (final c in _challans) {
+          final bName = c.chequeDetails?.bankName.trim() ?? '';
+          if (bName.isNotEmpty && existingNames.add(bName.toLowerCase())) {
+            _bankAccounts.add(BankAccount(
+              id: 'bank_${_uuid.v4()}',
+              bankName: bName,
+              accountName: '',
+              accountNumber: '',
+              createdAt: c.createdAt,
+            ));
+          }
+        }
       }
+      await _storage.saveBankAccounts(_bankAccounts);
+
       if (analysis.challanDescriptions.isNotEmpty) {
         _challanDescriptions = List.from(analysis.challanDescriptions);
         await _storage.saveChallanDescriptions(_challanDescriptions);
@@ -2488,31 +2503,10 @@ class ChallanProvider extends ChangeNotifier {
             : List.from(analysis.challanSizes);
         await _storage.saveChallanSizes(_challanSizes);
       }
-      // Auto-seed bankAccounts from legacy Cheque entries if backup predates Banks feature
-      if (analysis.bankAccounts.isEmpty && _challans.isNotEmpty) {
-        final existingNames = _bankAccounts.map((b) => b.bankName.toLowerCase()).toSet();
-        bool addedAny = false;
-        for (final c in _challans) {
-          final bName = c.chequeDetails?.bankName.trim() ?? '';
-          if (bName.isNotEmpty && !existingNames.contains(bName.toLowerCase())) {
-            existingNames.add(bName.toLowerCase());
-            _bankAccounts.add(BankAccount(
-              id: 'bank_${_uuid.v4()}',
-              bankName: bName,
-              accountName: '',
-              accountNumber: '',
-              createdAt: c.createdAt,
-            ));
-            addedAny = true;
-          }
-        }
-        if (addedAny) await _storage.saveBankAccounts(_bankAccounts);
-      }
-      if (analysis.cashBookEntries.isNotEmpty) {
-        _cashBookEntries = List.from(analysis.cashBookEntries);
-        _cashBookEntries.sort((a, b) => b.date.compareTo(a.date));
-        await _storage.saveCashBookEntries(_cashBookEntries);
-      }
+
+      _cashBookEntries = List.from(analysis.cashBookEntries);
+      _cashBookEntries.sort((a, b) => b.date.compareTo(a.date));
+      await _storage.saveCashBookEntries(_cashBookEntries);
       if (analysis.cashBookAlertLimit != null) {
         _cashBookAlertLimit = analysis.cashBookAlertLimit!;
         await _storage.setCashBookAlertLimit(_cashBookAlertLimit);

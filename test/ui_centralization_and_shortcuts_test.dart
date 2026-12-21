@@ -1553,5 +1553,80 @@ void main() {
       );
       expect(selfEdit, isNull);
     });
+
+    test('Legacy v1/v2 Backup Restore clears stale Cashbook/Banks on Replace and auto-seeds Banks from legacy Cheques', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService(useInMemoryDb: true);
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+
+      // Seed current session with a CashBook entry and a Bank
+      await provider.addCashBookEntry(CashBookEntry(
+        id: 'stale_cb',
+        type: CashBookType.cashIn,
+        date: DateTime(2026, 12, 1),
+        description: 'Stale Cash Entry',
+        amount: 999,
+        createdAt: DateTime(2026, 12, 1),
+      ));
+      await provider.addBankAccount(
+        bankName: 'STALE BANK',
+        accountName: 'OLD',
+        accountNumber: '000',
+      );
+      expect(provider.cashBookEntries.length, 1);
+      expect(provider.bankAccounts.length, 1);
+
+      // Legacy backup JSON (v1.0/v2.0 style: customers, transactions + cheque entry without bankAccounts, dayEntries, legacy sizes)
+      final legacyBackup = jsonEncode({
+        'customers': [
+          {'id': 'leg_p1', 'name': 'LEGACY SILK', 'phone': '9876543210'},
+        ],
+        'challans': [
+          {
+            'id': 'leg_c1',
+            'challanNo': '101',
+            'partyId': 'leg_p1',
+            'partyName': 'LEGACY SILK',
+            'date': '2025-11-10T00:00:00.000',
+            'challanAmount': 12000,
+            'finalAmount': 12000,
+            'paymentOption': 'cheque',
+            'chequeNumber': '889900',
+            'bankName': 'SBI LEGACY',
+            'chequeStatus': 'pending',
+          }
+        ],
+        'dayEntries': [
+          {
+            'id': 'leg_de1',
+            'type': 'expense',
+            'date': '2025-11-10T00:00:00.000',
+            'description': 'Tea & Snacks',
+            'amount': '₹ 250',
+          }
+        ],
+        'challanSizes': ['S', 'M', 'L', 'XL', 'XXL', '3XL', 'FREE SIZE', '3.5', '4.0'],
+      });
+
+      final summary = await provider.importBackupWithStrategy(
+        jsonString: legacyBackup,
+        mode: BackupImportMode.replace,
+      );
+      expect(summary.success, isTrue);
+      expect(provider.parties.length, 1);
+      expect(provider.parties.first.name, 'LEGACY SILK');
+      expect(provider.challans.length, 1);
+      expect(provider.challans.first.chequeDetails?.bankName, 'SBI LEGACY');
+      // Stale CashBook cleared on Replace
+      expect(provider.cashBookEntries, isEmpty);
+      // Stale Bank replaced and auto-seeded from legacy Cheque bankName
+      expect(provider.bankAccounts.length, 1);
+      expect(provider.bankAccounts.first.bankName, 'SBI LEGACY');
+      // Legacy sizes upgraded to Farma 18-42
+      expect(provider.challanSizes.contains('18'), isTrue);
+      expect(provider.incomeExpenseEntries.any((e) => e.particular == 'Tea & Snacks' && e.amount == 250), isTrue);
+    });
   });
 }
