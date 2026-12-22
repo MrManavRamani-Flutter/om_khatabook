@@ -14,65 +14,97 @@ import 'export_service.dart';
 import '../widgets/app_snack_bar.dart';
 
 class WhatsAppShareService {
-  /// Opens WhatsApp with pre-filled text and copies text to clipboard as safety fallback
-  static Future<bool> launchWhatsAppText(
-    BuildContext context,
-    String text, {
-    String? successMessage,
-  }) async {
-    // 1. Always copy to clipboard as reliable fallback
-    await Clipboard.setData(ClipboardData(text: text));
-
-    // 2. Launch WhatsApp URL
-    final encoded = Uri.encodeComponent(text);
-    final whatsappUri = Uri.parse('https://api.whatsapp.com/send?text=$encoded');
-
+  static Future<bool> _openExternalUrl(Uri uri) async {
     bool opened = false;
     try {
-      if (await canLaunchUrl(whatsappUri)) {
-        opened = await launchUrl(whatsappUri, mode: LaunchMode.externalApplication);
+      if (await canLaunchUrl(uri)) {
+        opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('canLaunchUrl warning: $e');
       opened = false;
     }
 
     if (!opened) {
       try {
         if (Platform.isMacOS) {
-          await Process.run('open', [whatsappUri.toString()]);
+          await Process.run('open', [uri.toString()]);
           opened = true;
         } else if (Platform.isWindows) {
-          await Process.run('cmd', ['/c', 'start', '', whatsappUri.toString()], runInShell: true);
+          await Process.run('cmd', ['/c', 'start', '', uri.toString()], runInShell: true);
           opened = true;
         } else if (Platform.isLinux) {
-          await Process.run('xdg-open', [whatsappUri.toString()]);
+          await Process.run('xdg-open', [uri.toString()]);
           opened = true;
         }
-      } catch (_) {
+      } catch (e) {
+        debugPrint('Process open fallback warning: $e');
         opened = false;
       }
     }
+    return opened;
+  }
+
+  static Future<bool> sendWhatsAppDirect(String text) {
+    final encoded = Uri.encodeComponent(text);
+    return _openExternalUrl(
+      Uri.parse('https://api.whatsapp.com/send?text=$encoded'),
+    );
+  }
+
+  static Future<bool> sendTelegramDirect(String text) {
+    final encoded = Uri.encodeComponent(text);
+    return _openExternalUrl(
+      Uri.parse('https://t.me/share/url?url=%20&text=$encoded'),
+    );
+  }
+
+  /// Opens an **Editable Message Dialog** so the user can edit the message
+  /// before sending via WhatsApp, Telegram, or Both (WhatsApp + Telegram).
+  static Future<bool> launchWhatsAppText(
+    BuildContext context,
+    String text, {
+    String? successMessage,
+    String title = 'Edit & Send Message',
+  }) async {
+    final result = await showDialog<({String choice, String text})>(
+      context: context,
+      builder: (ctx) => _EditableShareMessageDialog(
+        initialText: text,
+        title: title,
+      ),
+    );
+
+    if (result == null) return false;
+    final choice = result.choice;
+    final finalMsg = result.text.trim();
+    if (finalMsg.isEmpty) return false;
+
+    await Clipboard.setData(ClipboardData(text: finalMsg));
+
+    bool opened = false;
+    String statusMsg = 'Message copied to clipboard!';
+    if (choice == 'whatsapp') {
+      opened = await sendWhatsAppDirect(finalMsg);
+      statusMsg = successMessage ?? 'WhatsApp opened & message copied!';
+    } else if (choice == 'telegram') {
+      opened = await sendTelegramDirect(finalMsg);
+      statusMsg = 'Telegram opened & message copied!';
+    } else if (choice == 'both') {
+      final w = await sendWhatsAppDirect(finalMsg);
+      final t = await sendTelegramDirect(finalMsg);
+      opened = w || t;
+      statusMsg = 'WhatsApp & Telegram opened! Message copied.';
+    } else if (choice == 'copy') {
+      opened = true;
+    }
 
     if (context.mounted) {
-      AppSnackBar.showRaw(context, 
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.check_circle, color: Colors.white, size: 18),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  successMessage ??
-                      'WhatsApp opened! Details also copied to clipboard.',
-                  style: const TextStyle(fontWeight: FontWeight.w500),
-                ),
-              ),
-            ],
-          ),
-          backgroundColor: AppColors.excelDark,
-          duration: const Duration(seconds: 3),
-          behavior: SnackBarBehavior.floating,
-        ),
+      AppSnackBar.show(
+        context,
+        message: statusMsg,
+        icon: Icons.check_circle,
+        backgroundColor: AppColors.excelDark,
       );
     }
 
@@ -344,6 +376,133 @@ class WhatsAppShareService {
           ],
         );
       },
+    );
+  }
+}
+
+class _EditableShareMessageDialog extends StatefulWidget {
+  final String initialText;
+  final String title;
+
+  const _EditableShareMessageDialog({
+    required this.initialText,
+    required this.title,
+  });
+
+  @override
+  State<_EditableShareMessageDialog> createState() =>
+      _EditableShareMessageDialogState();
+}
+
+class _EditableShareMessageDialogState
+    extends State<_EditableShareMessageDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialText);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      title: Row(
+        children: [
+          Icon(Icons.chat_outlined, color: AppColors.cashInGreen),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              widget.title,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: 480,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Edit message below before sending to WhatsApp, Telegram, or Both:',
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.mutedBodyText(context),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _controller,
+              maxLines: 7,
+              minLines: 4,
+              validator: (_) => null,
+              style: const TextStyle(fontSize: 12.5, height: 1.4),
+              decoration: InputDecoration(
+                labelText: 'Message Text',
+                alignLabelWithHint: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).pop(
+            (choice: 'copy', text: _controller.text),
+          ),
+          icon: const Icon(Icons.copy, size: 15),
+          label: const Text('Copy'),
+        ),
+        ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.excelDark,
+            foregroundColor: AppColors.white,
+          ),
+          onPressed: () => Navigator.of(context).pop(
+            (choice: 'whatsapp', text: _controller.text),
+          ),
+          icon: const Icon(Icons.chat, size: 15),
+          label: const Text('WhatsApp'),
+        ),
+        ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.infoBlue,
+            foregroundColor: AppColors.white,
+          ),
+          onPressed: () => Navigator.of(context).pop(
+            (choice: 'telegram', text: _controller.text),
+          ),
+          icon: const Icon(Icons.send_rounded, size: 15),
+          label: const Text('Telegram'),
+        ),
+        ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: AppColors.white,
+          ),
+          onPressed: () => Navigator.of(context).pop(
+            (choice: 'both', text: _controller.text),
+          ),
+          icon: const Icon(Icons.all_inclusive_rounded, size: 15),
+          label: const Text('Send Both'),
+        ),
+      ],
     );
   }
 }

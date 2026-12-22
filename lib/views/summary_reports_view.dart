@@ -454,7 +454,7 @@ class SummaryReportsView extends StatelessWidget {
                         ],
                         const SizedBox(width: 6),
                         IconButton(
-                          tooltip: 'Send WhatsApp Payment Reminder',
+                          tooltip: 'Send WhatsApp / Telegram Reminder',
                           icon: const Icon(
                             Icons.chat_outlined,
                             size: 16,

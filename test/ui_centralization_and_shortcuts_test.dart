@@ -16,6 +16,7 @@ import 'package:om_khatabook/providers/auth_provider.dart';
 import 'package:om_khatabook/providers/challan_provider.dart';
 import 'package:om_khatabook/services/export_service.dart';
 import 'package:om_khatabook/services/storage_service.dart';
+import 'package:om_khatabook/services/whatsapp_share_service.dart';
 import 'package:om_khatabook/theme/app_colors.dart';
 import 'package:om_khatabook/utils/app_shortcuts.dart';
 import 'package:om_khatabook/utils/invoice_calculator.dart';
@@ -23,6 +24,7 @@ import 'package:om_khatabook/utils/owner_conclusion_engine.dart';
 import 'package:om_khatabook/widgets/app_snack_bar.dart';
 import 'package:om_khatabook/views/audit_log_view.dart';
 import 'package:om_khatabook/views/banks_view.dart';
+import 'package:om_khatabook/views/cash_book_view.dart';
 import 'package:om_khatabook/views/net_profit_loss_view.dart';
 import 'package:om_khatabook/views/pdf_bill_studio_view.dart';
 import 'package:om_khatabook/views/settings_view.dart';
@@ -1678,6 +1680,143 @@ void main() {
       await tester.tap(find.text('OM Classic Emblem'));
       await tester.pumpAndSettle();
       expect(provider.selectedLogoPreset, StorageService.classicLogoAsset);
+    });
+
+    testWidgets('WhatsAppShareService opens Editable Message Dialog with WhatsApp, Telegram & Send Both options', (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      String? copiedText;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copiedText = (call.arguments as Map?)?['text'] as String?;
+        }
+        return null;
+      });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+
+      bool? shareResult;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => Center(
+                child: ElevatedButton(
+                  onPressed: () async {
+                    shareResult = await WhatsAppShareService.launchWhatsAppText(
+                      ctx,
+                      'Initial Reminder',
+                    );
+                  },
+                  child: const Text('Share'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Share'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit & Send Message'), findsOneWidget);
+      expect(find.text('Initial Reminder'), findsOneWidget);
+      expect(find.text('WhatsApp'), findsOneWidget);
+      expect(find.text('Telegram'), findsOneWidget);
+      expect(find.text('Send Both'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextFormField), 'Edited Custom Msg');
+      await tester.tap(find.text('Copy'));
+      await tester.pumpAndSettle();
+      expect(shareResult, isTrue);
+      expect(copiedText, 'Edited Custom Msg');
+      expect(find.text('Message copied to clipboard!'), findsOneWidget);
+    });
+
+    testWidgets('CashBookView calculates separate section-wise Green/Red/Blue balances and restores sections', (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService(useInMemoryDb: true);
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+
+      await provider.addCashBookSection('FACTORY');
+      await provider.addCashBookSection('HOME');
+
+      await provider.addCashBookEntry(CashBookEntry(
+        id: 'sec_1',
+        type: CashBookType.cashIn,
+        date: DateTime(2026, 12, 20),
+        description: 'Main In',
+        amount: 30000,
+        sectionName: CashBookEntry.defaultSection,
+        createdAt: DateTime(2026, 12, 20),
+      ));
+      await provider.addCashBookEntry(CashBookEntry(
+        id: 'sec_2',
+        type: CashBookType.cashIn,
+        date: DateTime(2026, 12, 21),
+        description: 'Factory In',
+        amount: 40000,
+        sectionName: 'FACTORY',
+        createdAt: DateTime(2026, 12, 21),
+      ));
+      await provider.addCashBookEntry(CashBookEntry(
+        id: 'sec_3',
+        type: CashBookType.cashIn,
+        date: DateTime(2026, 12, 22),
+        description: 'Home In',
+        amount: 30000,
+        sectionName: 'HOME',
+        createdAt: DateTime(2026, 12, 22),
+      ));
+      await provider.addCashBookEntry(CashBookEntry(
+        id: 'sec_4',
+        type: CashBookType.cashOut,
+        date: DateTime(2026, 12, 22),
+        description: 'Factory Exp',
+        amount: 5000,
+        sectionName: 'FACTORY',
+        createdAt: DateTime(2026, 12, 22),
+      ));
+
+      final summaries = provider.cashBookSectionSummaries;
+      expect(summaries.length, 3);
+      final factorySum = summaries.firstWhere((s) => s.sectionName == 'FACTORY');
+      expect(factorySum.totalIn, 40000);
+      expect(factorySum.totalOut, 5000);
+      expect(factorySum.balance, 35000);
+      expect(provider.cashBookBalance, 95000);
+
+      // Backup & Restore roundtrip preserves sections
+      final backupJson = await storage.exportBackupJson();
+      await storage.clearAllData();
+      final res = await provider.importBackupWithStrategy(
+        jsonString: backupJson,
+        mode: BackupImportMode.replace,
+      );
+      expect(res.success, isTrue);
+      expect(provider.cashBookSections, containsAll(['MAIN CASH', 'FACTORY', 'HOME']));
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<ChallanProvider>.value(
+          value: provider,
+          child: const MaterialApp(home: CashBookView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Section-Wise Cash Split (Green | Red | Blue)'), findsOneWidget);
+      expect(find.text('ALL SECTIONS TOTAL'), findsOneWidget);
     });
   });
 }

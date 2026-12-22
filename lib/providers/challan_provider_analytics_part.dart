@@ -75,6 +75,103 @@ extension ChallanProviderAnalyticsExt on ChallanProvider {
 
   // --- CASH BOOK (GREEN-RED LEDGER) ---
   List<CashBookEntry> get cashBookEntries => List.unmodifiable(_cashBookEntries);
+  List<String> get cashBookSections => List.unmodifiable(_cashBookSections);
+
+  List<CashBookSectionSummary> get cashBookSectionSummaries {
+    final map = <String, _MutableSectionAcc>{};
+    for (final sec in _cashBookSections) {
+      map[sec] = _MutableSectionAcc(sec);
+    }
+    for (final e in _cashBookEntries) {
+      final sec = e.effectiveSection;
+      final acc = map.putIfAbsent(sec, () => _MutableSectionAcc(sec));
+      acc.count++;
+      if (e.isCashIn) {
+        acc.totalIn += e.amount;
+        if (acc.firstIn == null || e.date.isBefore(acc.firstIn!)) {
+          acc.firstIn = e.date;
+        }
+      } else {
+        acc.totalOut += e.amount;
+        if (acc.lastOut == null || e.date.isAfter(acc.lastOut!)) {
+          acc.lastOut = e.date;
+        }
+      }
+    }
+    return map.values
+        .map(
+          (a) => CashBookSectionSummary(
+            sectionName: a.name,
+            totalIn: a.totalIn,
+            totalOut: a.totalOut,
+            firstInDate: a.firstIn,
+            lastOutDate: a.lastOut,
+            entryCount: a.count,
+          ),
+        )
+        .toList();
+  }
+
+  Future<void> addCashBookSection(String name) async {
+    final clean = formatCasedText(name.trim());
+    if (clean.isEmpty) return;
+    if (_cashBookSections.any((s) => s.toLowerCase() == clean.toLowerCase())) {
+      return;
+    }
+    _cashBookSections.add(clean);
+    await _storage.saveCashBookSections(_cashBookSections);
+    notifyListeners();
+  }
+
+  Future<void> renameCashBookSection(String oldName, String newName) async {
+    final cleanNew = formatCasedText(newName.trim());
+    if (cleanNew.isEmpty || oldName == cleanNew) return;
+    final idx = _cashBookSections.indexWhere(
+      (s) => s.toLowerCase() == oldName.toLowerCase(),
+    );
+    if (idx != -1) {
+      _cashBookSections[idx] = cleanNew;
+      await _storage.saveCashBookSections(_cashBookSections);
+    }
+    bool changed = false;
+    for (int i = 0; i < _cashBookEntries.length; i++) {
+      if (_cashBookEntries[i].effectiveSection.toLowerCase() ==
+          oldName.toLowerCase()) {
+        _cashBookEntries[i] =
+            _cashBookEntries[i].copyWith(sectionName: cleanNew);
+        changed = true;
+      }
+    }
+    if (changed) {
+      await _storage.saveCashBookEntries(_cashBookEntries);
+    }
+    notifyListeners();
+  }
+
+  Future<void> deleteCashBookSection(String name) async {
+    if (_cashBookSections.length <= 1) return;
+    _cashBookSections.removeWhere(
+      (s) => s.toLowerCase() == name.toLowerCase(),
+    );
+    if (_cashBookSections.isEmpty) {
+      _cashBookSections.add(CashBookEntry.defaultSection);
+    }
+    await _storage.saveCashBookSections(_cashBookSections);
+    final fallback = _cashBookSections.first;
+    bool changed = false;
+    for (int i = 0; i < _cashBookEntries.length; i++) {
+      if (_cashBookEntries[i].effectiveSection.toLowerCase() ==
+          name.toLowerCase()) {
+        _cashBookEntries[i] =
+            _cashBookEntries[i].copyWith(sectionName: fallback);
+        changed = true;
+      }
+    }
+    if (changed) {
+      await _storage.saveCashBookEntries(_cashBookEntries);
+    }
+    notifyListeners();
+  }
   List<CashBookEntry> get cashBookInEntries =>
       _cashBookEntries.where((e) => e.isCashIn).toList();
   List<CashBookEntry> get cashBookOutEntries =>
@@ -90,6 +187,11 @@ extension ChallanProviderAnalyticsExt on ChallanProvider {
       cashBookBalance < 0;
 
   Future<void> addCashBookEntry(CashBookEntry entry) async {
+    final sec = entry.effectiveSection;
+    if (!_cashBookSections.any((s) => s.toLowerCase() == sec.toLowerCase())) {
+      _cashBookSections.add(sec);
+      await _storage.saveCashBookSections(_cashBookSections);
+    }
     _cashBookEntries.insert(0, entry);
     _cashBookEntries.sort((a, b) => b.date.compareTo(a.date));
     await _storage.saveCashBookEntries(_cashBookEntries);
@@ -106,6 +208,11 @@ extension ChallanProviderAnalyticsExt on ChallanProvider {
   }
 
   Future<void> updateCashBookEntry(CashBookEntry updated) async {
+    final sec = updated.effectiveSection;
+    if (!_cashBookSections.any((s) => s.toLowerCase() == sec.toLowerCase())) {
+      _cashBookSections.add(sec);
+      await _storage.saveCashBookSections(_cashBookSections);
+    }
     final idx = _cashBookEntries.indexWhere((e) => e.id == updated.id);
     if (idx != -1) {
       _cashBookEntries[idx] = updated;

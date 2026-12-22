@@ -17,17 +17,20 @@ import '../../widgets/app_snack_bar.dart';
 class CashBookEntryDialog extends StatefulWidget {
   final CashBookType initialType;
   final CashBookEntry? entryToEdit;
+  final String? initialSection;
 
   const CashBookEntryDialog({
     super.key,
     required this.initialType,
     this.entryToEdit,
+    this.initialSection,
   });
 
   static Future<void> show(
     BuildContext context, {
     required CashBookType initialType,
     CashBookEntry? entryToEdit,
+    String? initialSection,
   }) {
     return showDialog<void>(
       context: context,
@@ -35,6 +38,7 @@ class CashBookEntryDialog extends StatefulWidget {
       builder: (_) => CashBookEntryDialog(
         initialType: initialType,
         entryToEdit: entryToEdit,
+        initialSection: initialSection,
       ),
     );
   }
@@ -47,6 +51,7 @@ class _CashBookEntryDialogState extends State<CashBookEntryDialog> {
   final _formKey = GlobalKey<FormState>();
   late CashBookType _type;
   late DateTime _selectedDate;
+  late String _selectedSection;
   late final TextEditingController _descController;
   late final TextEditingController _amtController;
   late final TextEditingController _notesController;
@@ -60,6 +65,10 @@ class _CashBookEntryDialogState extends State<CashBookEntryDialog> {
     final e = widget.entryToEdit;
     _type = e?.type ?? widget.initialType;
     _selectedDate = e?.date ?? DateTime.now();
+    _selectedSection = e?.effectiveSection ??
+        (widget.initialSection?.trim().isNotEmpty == true
+            ? widget.initialSection!.trim()
+            : CashBookEntry.defaultSection);
     _descController = TextEditingController(text: e?.description ?? '');
     _amtController = TextEditingController(
       text: e != null
@@ -105,6 +114,7 @@ class _CashBookEntryDialogState extends State<CashBookEntryDialog> {
           description: desc,
           amount: amt,
           notes: notes,
+          sectionName: _selectedSection,
         ),
       );
       if (mounted) Navigator.of(context).pop();
@@ -119,6 +129,7 @@ class _CashBookEntryDialogState extends State<CashBookEntryDialog> {
         description: desc,
         amount: amt,
         notes: notes,
+        sectionName: _selectedSection,
         createdAt: DateTime.now(),
       ),
     );
@@ -198,6 +209,10 @@ class _CashBookEntryDialogState extends State<CashBookEntryDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final sections = context.read<ChallanProvider>().cashBookSections;
+    if (!sections.contains(_selectedSection) && sections.isNotEmpty) {
+      _selectedSection = sections.first;
+    }
     final isIn = _type == CashBookType.cashIn;
     final accentColor = isIn ? AppColors.cashInGreen : AppColors.warningAccent;
     final isDesktop = MediaQuery.of(context).size.width >= 820;
@@ -278,6 +293,40 @@ class _CashBookEntryDialogState extends State<CashBookEntryDialog> {
                                 ],
                                 selected: {_type},
                                 onSelectionChanged: (s) => setState(() => _type = s.first),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: AppColors.dividerLine(context, alpha: 0.35),
+                                  ),
+                                ),
+                                child: DropdownButtonHideUnderline(
+                                  child: DropdownButton<String>(
+                                    value: _selectedSection,
+                                    isDense: true,
+                                    items: sections
+                                        .map(
+                                          (sec) => DropdownMenuItem(
+                                            value: sec,
+                                            child: Text(
+                                              'Section: $sec',
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        )
+                                        .toList(),
+                                    onChanged: (val) {
+                                      if (val != null) {
+                                        setState(() => _selectedSection = val);
+                                      }
+                                    },
+                                  ),
+                                ),
                               ),
                               Text(
                                 'Alt+1/2 switch • Ctrl/⌘+S save • Ctrl/⌘+Shift+S save & next',

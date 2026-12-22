@@ -64,6 +64,7 @@ class BackupAnalysisResult {
   final List<String> challanDescriptions;
   final List<String> challanSizes;
   final List<CashBookEntry> cashBookEntries;
+  final List<String> cashBookSections;
   final double? cashBookAlertLimit;
   final Map<String, dynamic>? branding;
   final bool isPartialOrLegacy;
@@ -81,6 +82,7 @@ class BackupAnalysisResult {
     this.challanDescriptions = const [],
     this.challanSizes = const [],
     this.cashBookEntries = const [],
+    this.cashBookSections = const [],
     this.cashBookAlertLimit,
     this.branding,
     this.isPartialOrLegacy = false,
@@ -111,5 +113,36 @@ class BackupImportSummary {
     this.totalActiveParties = 0,
     required this.message,
   });
+}
+
+class CashBookSectionSummary {
+  final String sectionName;
+  final double totalIn;
+  final double totalOut;
+  final DateTime? firstInDate;
+  final DateTime? lastOutDate;
+  final int entryCount;
+
+  const CashBookSectionSummary({
+    required this.sectionName,
+    required this.totalIn,
+    required this.totalOut,
+    this.firstInDate,
+    this.lastOutDate,
+    required this.entryCount,
+  });
+
+  double get balance => totalIn - totalOut;
+}
+
+class _MutableSectionAcc {
+  final String name;
+  double totalIn = 0.0;
+  double totalOut = 0.0;
+  DateTime? firstIn;
+  DateTime? lastOut;
+  int count = 0;
+
+  _MutableSectionAcc(this.name);
 }
 

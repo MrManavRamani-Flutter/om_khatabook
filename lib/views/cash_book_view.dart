@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../constants/app_strings.dart';
 import '../models/cash_book_entry.dart';
+import '../models/challan_entry.dart';
 import '../providers/challan_provider.dart';
 import '../services/export_service.dart';
 import '../theme/app_colors.dart';
@@ -23,6 +24,7 @@ class _CashBookViewState extends State<CashBookView> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   String _dateFilter = 'all';
+  String? _selectedSection; // null = All Sections (Combined)
 
   @override
   void dispose() {
@@ -34,6 +36,10 @@ class _CashBookViewState extends State<CashBookView> {
     final now = DateTime.now();
     final q = _searchQuery.trim().toLowerCase();
     return entries.where((e) {
+      if (_selectedSection != null &&
+          e.effectiveSection.toLowerCase() != _selectedSection!.toLowerCase()) {
+        return false;
+      }
       if (_dateFilter == 'today') {
         if (e.date.year != now.year || e.date.month != now.month || e.date.day != now.day) {
           return false;
@@ -45,10 +51,55 @@ class _CashBookViewState extends State<CashBookView> {
         final matchDesc = e.description.toLowerCase().contains(q);
         final matchNotes = e.notes.toLowerCase().contains(q);
         final matchAmt = e.amount.toString().contains(q);
-        if (!matchDesc && !matchNotes && !matchAmt) return false;
+        final matchSec = e.effectiveSection.toLowerCase().contains(q);
+        if (!matchDesc && !matchNotes && !matchAmt && !matchSec) return false;
       }
       return true;
     }).toList();
+  }
+
+  Future<void> _openAddSectionDialog(
+    BuildContext context,
+    ChallanProvider provider,
+  ) async {
+    final ctrl = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        title: const Text('New Cash Book Section'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          inputFormatters: [
+            DynamicCaseTextInputFormatter(provider.textCasingStyle),
+          ],
+          decoration: const InputDecoration(
+            labelText: 'Section / Khata Name *',
+            hintText: 'e.g. FACTORY, HOME, SHOP CASH',
+            border: OutlineInputBorder(),
+          ),
+          onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text(AppStrings.cancel),
+          ),
+          AppPrimaryButton(
+            label: 'Add Section',
+            onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (name != null && name.isNotEmpty) {
+      await provider.addCashBookSection(name);
+      if (mounted) {
+        setState(() => _selectedSection = provider.formatCasedText(name));
+      }
+    }
   }
 
   void _openViewDialog(BuildContext context, CashBookEntry entry) {
@@ -260,6 +311,7 @@ class _CashBookViewState extends State<CashBookView> {
                   onPressed: () => CashBookEntryDialog.show(
                     context,
                     initialType: CashBookType.cashIn,
+                    initialSection: _selectedSection,
                   ),
                 ),
                 AppPrimaryButton(
@@ -269,7 +321,13 @@ class _CashBookViewState extends State<CashBookView> {
                   onPressed: () => CashBookEntryDialog.show(
                     context,
                     initialType: CashBookType.cashOut,
+                    initialSection: _selectedSection,
                   ),
+                ),
+                AppSecondaryButton(
+                  label: '+ Section',
+                  icon: Icons.create_new_folder_outlined,
+                  onPressed: () => _openAddSectionDialog(context, provider),
                 ),
                 AppSecondaryButton(
                   label: alertLimit > 0
@@ -339,6 +397,10 @@ class _CashBookViewState extends State<CashBookView> {
                 ),
               ],
             ),
+            const SizedBox(height: 16),
+
+            // SECTION-WISE SEPARATE CASH SUMMARY (GREEN | RED | BLUE | +)
+            _buildSectionSplitCard(context, provider, isDark),
             const SizedBox(height: 16),
 
             AppCard(
@@ -478,6 +540,262 @@ class _CashBookViewState extends State<CashBookView> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildSectionSplitCard(
+    BuildContext context,
+    ChallanProvider provider,
+    bool isDark,
+  ) {
+    final summaries = provider.cashBookSectionSummaries;
+    final grandIn = summaries.fold<double>(0.0, (s, e) => s + e.totalIn);
+    final grandOut = summaries.fold<double>(0.0, (s, e) => s + e.totalOut);
+    final grandBal = grandIn - grandOut;
+
+    return AppCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.account_tree_outlined, size: 17, color: AppColors.primary),
+                  const SizedBox(width: 6),
+                  const Text(
+                    'Section-Wise Cash Split (Green | Red | Blue)',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+              AppFilterChip(
+                label: 'All Sections (${summaries.length})',
+                selected: _selectedSection == null,
+                onSelected: (_) => setState(() => _selectedSection = null),
+              ),
+              for (final s in summaries)
+                AppFilterChip(
+                  label: '${s.sectionName} (${Formatters.currency(s.balance)})',
+                  selected: _selectedSection?.toLowerCase() ==
+                      s.sectionName.toLowerCase(),
+                  onSelected: (_) => setState(() {
+                    _selectedSection = _selectedSection?.toLowerCase() ==
+                            s.sectionName.toLowerCase()
+                        ? null
+                        : s.sectionName;
+                  }),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: AppColors.tableHeaderBg(isDark),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              children: [
+                const Expanded(
+                  flex: 3,
+                  child: Text(
+                    'SECTION / KHATA',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const Expanded(
+                  flex: 3,
+                  child: Text(
+                    'GREEN (1ST / IN)',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.cashInGreen,
+                    ),
+                  ),
+                ),
+                const Expanded(
+                  flex: 3,
+                  child: Text(
+                    'RED (LAST / OUT)',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.warningAccent,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    'BLUE (TOTAL BALANCE)',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 44),
+              ],
+            ),
+          ),
+          for (final s in summaries)
+            InkWell(
+              onTap: () => setState(() {
+                _selectedSection = _selectedSection?.toLowerCase() ==
+                        s.sectionName.toLowerCase()
+                    ? null
+                    : s.sectionName;
+              }),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(
+                  color: _selectedSection?.toLowerCase() ==
+                          s.sectionName.toLowerCase()
+                      ? AppColors.primary.withValues(alpha: 0.08)
+                      : null,
+                  border: Border(
+                    bottom: BorderSide(
+                      color: AppColors.dividerLine(context, alpha: 0.14),
+                    ),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: Text(
+                        '${s.sectionName} (${s.entryCount})',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 3,
+                      child: Text(
+                        '${s.firstInDate != null ? "${Formatters.shortDate(s.firstInDate!)} • " : ""}${Formatters.currency(s.totalIn)}',
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.cashInGreen,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 3,
+                      child: Text(
+                        '${s.lastOutDate != null ? "${Formatters.shortDate(s.lastOutDate!)} • " : ""}${Formatters.currency(s.totalOut)}',
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.warningAccent,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 3,
+                      child: Text(
+                        Formatters.currency(s.balance),
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 44,
+                      child: IconButton(
+                        tooltip: 'Add entry to ${s.sectionName}',
+                        icon: Icon(
+                          Icons.add_box_outlined,
+                          size: 18,
+                          color: AppColors.primary,
+                        ),
+                        constraints: const BoxConstraints(),
+                        padding: const EdgeInsets.all(4),
+                        onPressed: () => CashBookEntryDialog.show(
+                          context,
+                          initialType: CashBookType.cashIn,
+                          initialSection: s.sectionName,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (summaries.length > 1)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              color: AppColors.primary.withValues(alpha: 0.06),
+              child: Row(
+                children: [
+                  const Expanded(
+                    flex: 3,
+                    child: Text(
+                      'ALL SECTIONS TOTAL',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 3,
+                    child: Text(
+                      Formatters.currency(grandIn),
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.cashInGreen,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 3,
+                    child: Text(
+                      Formatters.currency(grandOut),
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.warningAccent,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 3,
+                    child: Text(
+                      Formatters.currency(grandBal),
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 44),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

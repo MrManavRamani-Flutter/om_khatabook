@@ -136,6 +136,7 @@ class ChallanProvider extends ChangeNotifier {
   DateTime? _lastUsedChallanDate;
   String? _lastAddedChallanNo;
   List<CashBookEntry> _cashBookEntries = [];
+  List<String> _cashBookSections = [CashBookEntry.defaultSection];
   double _cashBookAlertLimit = 0.0;
 
   ChallanProvider(this._storage);
@@ -490,6 +491,12 @@ class ChallanProvider extends ChangeNotifier {
     _lastUsedChallanDate = _storage.loadLastUsedChallanDate();
     _cashBookEntries = loaded[8] as List<CashBookEntry>;
     _cashBookEntries.sort((a, b) => b.date.compareTo(a.date));
+    _cashBookSections = _storage.loadCashBookSections();
+    for (final e in _cashBookEntries) {
+      if (!_cashBookSections.any((s) => s.toLowerCase() == e.effectiveSection.toLowerCase())) {
+        _cashBookSections.add(e.effectiveSection);
+      }
+    }
     _cashBookAlertLimit = _storage.cashBookAlertLimit;
 
     if (!_storage.isCleanDataMigrated) {

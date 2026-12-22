@@ -134,19 +134,26 @@ class _CashBookColumnCardState extends State<CashBookColumnCard> {
                   align: TextAlign.right,
                   cellBuilder: (_, item, _) => Row(
                     mainAxisAlignment: MainAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
                         tooltip: 'View',
                         icon: const Icon(Icons.visibility_outlined, size: 16),
-                        constraints: const BoxConstraints(),
-                        padding: const EdgeInsets.all(4),
+                        style: IconButton.styleFrom(
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          minimumSize: const Size(28, 28),
+                          padding: const EdgeInsets.all(4),
+                        ),
                         onPressed: () => widget.onView(item),
                       ),
                       IconButton(
                         tooltip: 'Edit',
                         icon: const Icon(Icons.edit_outlined, size: 16),
-                        constraints: const BoxConstraints(),
-                        padding: const EdgeInsets.all(4),
+                        style: IconButton.styleFrom(
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          minimumSize: const Size(28, 28),
+                          padding: const EdgeInsets.all(4),
+                        ),
                         onPressed: () => widget.onEdit(item),
                       ),
                       IconButton(
@@ -156,8 +163,11 @@ class _CashBookColumnCardState extends State<CashBookColumnCard> {
                           size: 16,
                           color: AppColors.warningText,
                         ),
-                        constraints: const BoxConstraints(),
-                        padding: const EdgeInsets.all(4),
+                        style: IconButton.styleFrom(
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          minimumSize: const Size(28, 28),
+                          padding: const EdgeInsets.all(4),
+                        ),
                         onPressed: () => widget.onDelete(item),
                       ),
                     ],

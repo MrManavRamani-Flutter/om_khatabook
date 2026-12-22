@@ -61,6 +61,7 @@ class StorageService {
   static const String _keyBankAccounts = 'om_bank_accounts_v1';
   static const String _keyLastUsedChallanDate = 'om_last_used_challan_date_v1';
   static const String _keyCashBookEntries = 'om_cash_book_entries_v1';
+  static const String _keyCashBookSections = 'om_cash_book_sections_v1';
   static const String _keyCashBookAlertLimit = 'om_cash_book_alert_limit_v1';
   static const String _keyUiScale = 'om_ui_scale_v1';
 
@@ -841,6 +842,30 @@ class StorageService {
   double get cashBookAlertLimit => _prefs.getDouble(_keyCashBookAlertLimit) ?? 0.0;
   Future<void> setCashBookAlertLimit(double limit) =>
       _prefs.setDouble(_keyCashBookAlertLimit, limit);
+
+  List<String> loadCashBookSections() {
+    final raw = _prefs.getString(_keyCashBookSections);
+    if (raw == null || raw.isEmpty) {
+      return [CashBookEntry.defaultSection];
+    }
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        final list = decoded
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+        if (list.isNotEmpty) return list;
+      }
+    } catch (e) {
+      debugPrint('Error loading cash book sections: $e');
+    }
+    return [CashBookEntry.defaultSection];
+  }
+
+  Future<void> saveCashBookSections(List<String> sections) async {
+    await _prefs.setString(_keyCashBookSections, jsonEncode(sections));
+  }
 
   // --- LEDGER CATEGORY ITEMS (EXPENSE & INCOME PRESETS) ---
   Future<List<LedgerCategoryItem>> loadLedgerCategoryItems() async {

@@ -54,6 +54,7 @@ extension StorageServiceBackupExt on StorageService {
       'challanSizes': safeDecode(challanSizesStr, []),
       'bankAccounts': banks.map((e) => e.toJson()).toList(),
       'cashBookEntries': cashBook.map((e) => e.toJson()).toList(),
+      'cashBookSections': loadCashBookSections(),
       'cashBookAlertLimit': cashBookAlertLimit,
       'branding': {
         'companyName': companyName,
@@ -312,6 +313,14 @@ extension StorageServiceBackupExt on StorageService {
       }
       if (data.containsKey('cashBookEntries')) {
         await _prefs.setString(StorageService._keyCashBookEntries, jsonEncode(data['cashBookEntries']));
+      }
+      if (data['cashBookSections'] is List) {
+        await saveCashBookSections(
+          (data['cashBookSections'] as List)
+              .map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty)
+              .toList(),
+        );
       }
       if (data['cashBookAlertLimit'] is num) {
         await setCashBookAlertLimit((data['cashBookAlertLimit'] as num).toDouble());
