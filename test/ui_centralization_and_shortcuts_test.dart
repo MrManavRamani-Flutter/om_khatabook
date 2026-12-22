@@ -1651,5 +1651,33 @@ void main() {
       await provider.setSelectedLogoPreset(StorageService.defaultLogoAsset);
       expect(provider.selectedLogoPreset, StorageService.defaultLogoAsset);
     });
+
+    testWidgets('SettingsView lists both App Icons in App & Desktop Icon Manager and switches cleanly', (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService(useInMemoryDb: true);
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<ChallanProvider>.value(
+          value: provider,
+          child: const MaterialApp(home: SettingsView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('App & Desktop Icon Manager'), findsOneWidget);
+      expect(find.text('Mavtar Mandala (Default)'), findsOneWidget);
+      expect(find.text('OM Classic Emblem'), findsOneWidget);
+
+      await tester.tap(find.text('OM Classic Emblem'));
+      await tester.pumpAndSettle();
+      expect(provider.selectedLogoPreset, StorageService.classicLogoAsset);
+    });
   });
 }

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../constants/app_strings.dart';
 import '../../providers/challan_provider.dart';
+import '../../services/storage_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/app_snack_bar.dart';
 import '../../widgets/common/app_ui.dart';
 
 /// Theme & Display Settings Tab (Dark Mode, Theme Palette, Status Colors, UI Scale).
@@ -72,12 +74,154 @@ class SettingsThemeTab extends StatelessWidget {
               const SizedBox(height: 20),
               _buildThemeModeCard(provider),
               const SizedBox(height: 18),
+              _buildAppIconCard(context, provider, isDark),
+              const SizedBox(height: 18),
               _buildPaletteAndStatusCard(context, provider, isDark),
               const SizedBox(height: 18),
               _buildDisplayScaleCard(context, provider, isDark),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildAppIconCard(
+    BuildContext context,
+    ChallanProvider provider,
+    bool isDark,
+  ) {
+    final activePreset = provider.selectedLogoPreset;
+    final hasCustom = provider.appLogoBase64.isNotEmpty;
+
+    return AppCard(
+      padding: const EdgeInsets.all(22),
+      borderRadius: 14,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.apps_rounded, color: AppColors.primary),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'App & Desktop Icon Manager',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Switch between the 2 bundled app icons (updates Dock, .app & Desktop icon).',
+                      style: TextStyle(fontSize: 12, color: AppColors.grey),
+                    ),
+                  ],
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: () {
+                  final nextPreset =
+                      activePreset == StorageService.defaultLogoAsset
+                          ? StorageService.classicLogoAsset
+                          : StorageService.defaultLogoAsset;
+                  provider.setSelectedLogoPreset(nextPreset, restartApp: true);
+                },
+                icon: const Icon(Icons.restart_alt, size: 16),
+                label: const Text('Switch & Restart App'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              for (final preset in ChallanProvider.logoPresets)
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () {
+                    provider.setSelectedLogoPreset(preset.assetPath);
+                    AppSnackBar.show(
+                      context,
+                      message: 'App & Desktop Icon set to ${preset.label}',
+                      icon: Icons.check_circle_outline,
+                      action: SnackBarAction(
+                        label: 'Restart',
+                        textColor: AppColors.white,
+                        onPressed: () => provider.setSelectedLogoPreset(
+                          preset.assetPath,
+                          restartApp: true,
+                        ),
+                      ),
+                    );
+                  },
+                  child: Container(
+                    width: 295,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: !hasCustom && activePreset == preset.assetPath
+                          ? AppColors.primary.withValues(alpha: isDark ? 0.2 : 0.1)
+                          : AppColors.transparent,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: !hasCustom && activePreset == preset.assetPath
+                            ? AppColors.primary
+                            : AppColors.dividerLine(context, alpha: 0.35),
+                        width: !hasCustom && activePreset == preset.assetPath
+                            ? 1.8
+                            : 1.0,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.asset(
+                            preset.assetPath,
+                            width: 48,
+                            height: 48,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                preset.label,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              AppStatusBadge(
+                                label: !hasCustom &&
+                                        activePreset == preset.assetPath
+                                    ? 'Active Icon'
+                                    : 'Click to Apply',
+                                color: !hasCustom &&
+                                        activePreset == preset.assetPath
+                                    ? AppColors.cashInGreen
+                                    : (AppColors.mutedBodyText(context) ??
+                                        AppColors.grey),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
