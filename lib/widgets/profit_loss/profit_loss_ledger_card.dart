@@ -173,12 +173,11 @@ class ProfitLossLedgerCard extends StatelessWidget {
                   onEdit(item);
                 }
               },
-              child: ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: pageItems.length,
-                separatorBuilder: (_, _) => const Divider(height: 1),
-                itemBuilder: (context, index) {
+              child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(pageItems.length, (index) {
+            final itemWidget = Builder(
+              builder: (context) {
                   final e = pageItems[index];
                   final isPartyCollection = e.id.startsWith('party_inc_') || e.id.startsWith('challan_');
 
@@ -270,7 +269,14 @@ class ProfitLossLedgerCard extends StatelessWidget {
                     ),
                   );
                 },
-              ),
+            );
+            if (index == 0) return itemWidget;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [const Divider(height: 1), itemWidget],
+            );
+          }),
+        ),
             ),
             TablePaginationFooter(
               totalCount: totalCount,

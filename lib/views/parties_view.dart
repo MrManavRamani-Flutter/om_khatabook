@@ -356,20 +356,18 @@ class _PartiesViewState extends State<PartiesView> {
 
     Widget content;
     if (isMobile || provider.partyViewMode == LedgerViewMode.cards) {
-      content = ListView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: pageParties.length,
-        itemBuilder: (context, index) {
-          final party = pageParties[index];
-          return PartyCardItem(
-            party: party,
-            stats: statsByPartyId[party.id] ?? const PartyLedgerStats(),
-            onOpenLedger: () => _openPartyLedger(context, party),
-            onEdit: () => _openEditParty(context, party),
-            onDelete: () => _confirmDelete(context, party),
-          );
-        },
+      content = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final party in pageParties)
+            PartyCardItem(
+              party: party,
+              stats: statsByPartyId[party.id] ?? const PartyLedgerStats(),
+              onOpenLedger: () => _openPartyLedger(context, party),
+              onEdit: () => _openEditParty(context, party),
+              onDelete: () => _confirmDelete(context, party),
+            ),
+        ],
       );
     } else if (provider.partyViewMode == LedgerViewMode.table) {
       content = PartyExcelTable(
@@ -383,21 +381,20 @@ class _PartiesViewState extends State<PartiesView> {
         onDelete: (party) => _confirmDelete(context, party),
       );
     } else {
-      content = ListView.separated(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: pageParties.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 6),
-        itemBuilder: (context, index) {
-          final party = pageParties[index];
-          return PartyCompactItem(
-            party: party,
-            stats: statsByPartyId[party.id] ?? const PartyLedgerStats(),
-            onOpenLedger: () => _openPartyLedger(context, party),
-            onEdit: () => _openEditParty(context, party),
-            onDelete: () => _confirmDelete(context, party),
-          );
-        },
+      content = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int i = 0; i < pageParties.length; i++) ...[
+            if (i > 0) const SizedBox(height: 6),
+            PartyCompactItem(
+              party: pageParties[i],
+              stats: statsByPartyId[pageParties[i].id] ?? const PartyLedgerStats(),
+              onOpenLedger: () => _openPartyLedger(context, pageParties[i]),
+              onEdit: () => _openEditParty(context, pageParties[i]),
+              onDelete: () => _confirmDelete(context, pageParties[i]),
+            ),
+          ],
+        ],
       );
     }
 

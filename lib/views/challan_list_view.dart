@@ -630,38 +630,34 @@ class _ChallanListViewState extends State<ChallanListView> {
 
     Widget content;
     if (isMobile || provider.viewMode == LedgerViewMode.cards) {
-      content = ListView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: pageEntries.length,
-        itemBuilder: (context, index) {
-          final item = pageEntries[index];
-          return ChallanCardItem(
-            item: item,
-            showPartyName: true,
-            onView: () => ChallanDialogsHelper.openViewDialog(context, item),
-            onEdit: () => ChallanDialogsHelper.openEditDialog(context, item),
-            onPrint: () => ChallanDialogsHelper.openInvoiceDialog(context, item),
-            onDelete: () => ChallanDialogsHelper.confirmDelete(context, item),
-          );
-        },
+      content = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final item in pageEntries)
+            ChallanCardItem(
+              item: item,
+              showPartyName: true,
+              onView: () => ChallanDialogsHelper.openViewDialog(context, item),
+              onEdit: () => ChallanDialogsHelper.openEditDialog(context, item),
+              onPrint: () => ChallanDialogsHelper.openInvoiceDialog(context, item),
+              onDelete: () => ChallanDialogsHelper.confirmDelete(context, item),
+            ),
+        ],
       );
     } else if (provider.viewMode == LedgerViewMode.compact) {
-      content = ListView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: pageEntries.length,
-        itemBuilder: (context, index) {
-          final item = pageEntries[index];
-          return ChallanCompactItem(
-            item: item,
-            showPartyName: true,
-            onView: () => ChallanDialogsHelper.openViewDialog(context, item),
-            onEdit: () => ChallanDialogsHelper.openEditDialog(context, item),
-            onPrint: () => ChallanDialogsHelper.openInvoiceDialog(context, item),
-            onDelete: () => ChallanDialogsHelper.confirmDelete(context, item),
-          );
-        },
+      content = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final item in pageEntries)
+            ChallanCompactItem(
+              item: item,
+              showPartyName: true,
+              onView: () => ChallanDialogsHelper.openViewDialog(context, item),
+              onEdit: () => ChallanDialogsHelper.openEditDialog(context, item),
+              onPrint: () => ChallanDialogsHelper.openInvoiceDialog(context, item),
+              onDelete: () => ChallanDialogsHelper.confirmDelete(context, item),
+            ),
+        ],
       );
     } else {
       content = ChallanExcelTable(

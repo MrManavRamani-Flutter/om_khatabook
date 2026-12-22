@@ -185,6 +185,7 @@ class _CashBookEntryDialogState extends State<CashBookEntryDialog> {
 
   Widget _buildNotesField() => TextFormField(
         controller: _notesController,
+        validator: (_) => null,
         textInputAction: TextInputAction.done,
         onFieldSubmitted: (_) => _submit(),
         decoration: InputDecoration(

@@ -277,6 +277,7 @@ class ChallanGstSection extends StatelessWidget {
                     return TextFormField(
                       controller: controller,
                       focusNode: focusNode,
+                      validator: (_) => null,
                       textInputAction: TextInputAction.next,
                       onFieldSubmitted: (_) => onEditingComplete(),
                       onChanged: onGstBillNoChanged,
@@ -306,6 +307,11 @@ class ChallanGstSection extends StatelessWidget {
                     children: [
                       TextFormField(
                         controller: gstPercentageController,
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) return null;
+                          final n = double.tryParse(v.trim());
+                          return (n == null || n < 0 || n > 100) ? 'Invalid %' : null;
+                        },
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),

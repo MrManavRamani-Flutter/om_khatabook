@@ -824,9 +824,10 @@ class _BankLedgerDialogState extends State<BankLedgerDialog> {
                             ),
                           ],
                         ),
-                        body: ListView.separated(
-                          shrinkWrap: true,
-                          itemCount: filtered.length,
+                        body: SizedBox(
+                          height: (filtered.length * 44.0).clamp(120.0, 340.0),
+                          child: ListView.separated(
+                            itemCount: filtered.length,
                           separatorBuilder: (_, _) => Divider(
                             height: 1,
                             color: AppColors.dividerLine(context, alpha: 0.12),
@@ -961,6 +962,7 @@ class _BankLedgerDialogState extends State<BankLedgerDialog> {
                               ),
                             );
                           },
+                        ),
                         ),
                       ),
               ),

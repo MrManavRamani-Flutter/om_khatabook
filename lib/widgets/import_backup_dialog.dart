@@ -618,7 +618,7 @@ class _ImportBackupDialogState extends State<ImportBackupDialog> {
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
                                 color: _analysis!.isPartialOrLegacy
-                                    ? const Color(0xFFB45309)
+                                    ? AppColors.pendingText
                                     : AppColors.successText,
                               ),
                             ),
@@ -851,8 +851,8 @@ class _ImportBackupDialogState extends State<ImportBackupDialog> {
         decoration: BoxDecoration(
           color: isSelected
               ? (isDanger
-                  ? (isDark ? const Color(0xFF331515) : const Color(0xFFFEF2F2))
-                  : (isDark ? const Color(0xFF0D251D) : const Color(0xFFF0FDF4)))
+                  ? AppColors.warningText.withValues(alpha: isDark ? 0.16 : 0.08)
+                  : AppColors.successText.withValues(alpha: isDark ? 0.16 : 0.08))
               : Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(

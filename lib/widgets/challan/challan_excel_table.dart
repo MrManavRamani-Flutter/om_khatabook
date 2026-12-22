@@ -165,16 +165,11 @@ class ChallanExcelTable extends StatelessWidget {
         onEditIndex: auth.canEditChallan ? (idx) => onEdit(entries[idx]) : null,
         onDeleteIndex: auth.canDeleteChallan ? (idx) => onDelete(entries[idx]) : null,
         onPrintIndex: auth.canPrintInvoice ? (idx) => onPrint(entries[idx]) : null,
-        child: ListView.separated(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: entries.length,
-          separatorBuilder: (_, _) => Divider(
-            height: 1,
-            thickness: 1,
-            color: AppColors.dividerLine(context, alpha: 0.12),
-          ),
-          itemBuilder: (context, index) {
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(entries.length, (index) {
+            final itemWidget = Builder(
+              builder: (context) {
             final item = entries[index];
             final isCash = item.paymentOption == PaymentOption.cash;
             final isUnpaidCash = isCash && !item.isCashPaid && !item.isPartiallyPaid;
@@ -464,6 +459,13 @@ class ChallanExcelTable extends StatelessWidget {
               ),
             );
           },
+            );
+            if (index == 0) return itemWidget;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [Divider(height: 1, thickness: 1, color: AppColors.dividerLine(context, alpha: 0.12)), itemWidget],
+            );
+          }),
         ),
       ),
       footer: Row(

@@ -69,7 +69,7 @@ class WhatsAppShareService {
               ),
             ],
           ),
-          backgroundColor: const Color(0xFF15803D), // WhatsApp Green
+          backgroundColor: AppColors.excelDark,
           duration: const Duration(seconds: 3),
           behavior: SnackBarBehavior.floating,
         ),
@@ -158,7 +158,7 @@ class WhatsAppShareService {
                   color: AppColors.cashInGreen.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.picture_as_pdf, color: Color(0xFF16A34A), size: 24),
+                child: const Icon(Icons.picture_as_pdf, color: AppColors.cashInGreen, size: 24),
               ),
               const SizedBox(width: 12),
               const Expanded(
@@ -210,7 +210,7 @@ class WhatsAppShareService {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('TOTAL INCOME', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF16A34A))),
+                            const Text('TOTAL INCOME', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.cashInGreen)),
                             const SizedBox(height: 2),
                             Text('₹ ${Formatters.currency(calc.totalIncome)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                             Text('${calc.incomes.length} records', style: const TextStyle(fontSize: 9.5, color: Colors.grey)),
@@ -230,7 +230,7 @@ class WhatsAppShareService {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('TOTAL EXPENSES', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFFE11D48))),
+                            const Text('TOTAL EXPENSES', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.warningAccent)),
                             const SizedBox(height: 2),
                             Text('₹ ${Formatters.currency(calc.totalExpenses)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                             Text('${calc.expenses.length} records', style: const TextStyle(fontSize: 9.5, color: Colors.grey)),
@@ -291,8 +291,8 @@ class WhatsAppShareService {
             if (pdfBytes != null)
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF0F766E),
-                  side: const BorderSide(color: Color(0xFF0F766E)),
+                  foregroundColor: AppColors.primaryDark,
+                  side: BorderSide(color: AppColors.primaryDark),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
                 icon: const Icon(Icons.visibility, size: 16),

@@ -124,7 +124,6 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
                 const Divider(),
                 Flexible(
                   child: ListView.builder(
-                    shrinkWrap: true,
                     itemCount: available.length,
                     itemBuilder: (context, index) {
                       final key = available[index];

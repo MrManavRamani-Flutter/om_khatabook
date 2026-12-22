@@ -31,46 +31,50 @@ class ChallanKpiGrid extends StatelessWidget {
         final isNarrow = constraints.maxWidth < 600;
         final crossCount = isWide ? 4 : 2;
 
-        return GridView.count(
-          crossAxisCount: crossCount,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: isNarrow ? 10 : 12,
-          mainAxisSpacing: isNarrow ? 10 : 12,
-          childAspectRatio: isWide ? 1.7 : (constraints.maxWidth < 450 ? 1.55 : 2.0),
-          children: [
-            _ChallanKpiTile(
-              title: 'TOTAL CHALLAN AMOUNT',
-              amount: Formatters.currency(totalChallanAmount),
-              subtitle: firstCardSubtitle,
-              icon: Icons.receipt_long,
-              color: AppColors.primary,
-              bgColor: AppColors.primary.withValues(alpha: 0.12),
-            ),
-            _ChallanKpiTile(
-              title: secondCardTitle,
-              amount: Formatters.currency(totalPaidOrReceivedAmount),
-              icon: Icons.payments_outlined,
-              color: AppColors.infoBlue,
-              bgColor: AppColors.infoBlueBg,
-            ),
-            _ChallanKpiTile(
-              title: 'TOTAL GST AMOUNT',
-              amount: Formatters.currency(totalGstAmount),
-              icon: Icons.calculate,
-              color: AppColors.purpleAccent,
-              bgColor: AppColors.purpleAccentBg,
-            ),
-            _ChallanKpiTile(
-              title: 'UNPAID / WARNING',
-              amount: Formatters.currency(totalUnpaidAmount),
-              subtitle: '$unpaidCount Pending Action',
-              icon: Icons.warning_rounded,
-              color: AppColors.warningText,
-              bgColor: AppColors.warningBgLight,
-              isWarning: unpaidCount > 0,
-            ),
-          ],
+        final spacing = isNarrow ? 10.0 : 12.0;
+        final tileWidth =
+            (constraints.maxWidth - (spacing * (crossCount - 1))) / crossCount;
+
+        final tiles = [
+          _ChallanKpiTile(
+            title: 'TOTAL CHALLAN AMOUNT',
+            amount: Formatters.currency(totalChallanAmount),
+            subtitle: firstCardSubtitle,
+            icon: Icons.receipt_long,
+            color: AppColors.primary,
+            bgColor: AppColors.primary.withValues(alpha: 0.12),
+          ),
+          _ChallanKpiTile(
+            title: secondCardTitle,
+            amount: Formatters.currency(totalPaidOrReceivedAmount),
+            icon: Icons.payments_outlined,
+            color: AppColors.infoBlue,
+            bgColor: AppColors.infoBlueBg,
+          ),
+          _ChallanKpiTile(
+            title: 'TOTAL GST AMOUNT',
+            amount: Formatters.currency(totalGstAmount),
+            icon: Icons.calculate,
+            color: AppColors.purpleAccent,
+            bgColor: AppColors.purpleAccentBg,
+          ),
+          _ChallanKpiTile(
+            title: 'UNPAID / WARNING',
+            amount: Formatters.currency(totalUnpaidAmount),
+            subtitle: '$unpaidCount Pending Action',
+            icon: Icons.warning_rounded,
+            color: AppColors.warningText,
+            bgColor: AppColors.warningBgLight,
+            isWarning: unpaidCount > 0,
+          ),
+        ];
+
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: tiles
+              .map((t) => SizedBox(width: tileWidth, child: t))
+              .toList(growable: false),
         );
       },
     );

@@ -101,39 +101,42 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
         ),
         content: SizedBox(
           width: 320,
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: months.length,
-            itemBuilder: (context, i) {
-              final m = months[i];
-              final label = DateFormat('MMMM yyyy').format(m);
-              final isCurrent = _dateFilter == 'monthly_picker' &&
-                  _selectedMonth == m.month &&
-                  _selectedYear == m.year;
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 360),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: months.map((m) {
+                final label = DateFormat('MMMM yyyy').format(m);
+                final isCurrent = _dateFilter == 'monthly_picker' &&
+                    _selectedMonth == m.month &&
+                    _selectedYear == m.year;
 
-              return ListTile(
-                leading: Icon(
-                  isCurrent ? Icons.check_circle : Icons.calendar_today_outlined,
-                  color: isCurrent ? AppColors.primary : AppColors.grey,
-                  size: 20,
-                ),
-                title: Text(
-                  label,
-                  style: TextStyle(
-                    fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
-                    color: isCurrent ? AppColors.primary : null,
+                return ListTile(
+                  leading: Icon(
+                    isCurrent ? Icons.check_circle : Icons.calendar_today_outlined,
+                    color: isCurrent ? AppColors.primary : AppColors.grey,
+                    size: 20,
                   ),
-                ),
-                onTap: () {
-                  setState(() {
-                    _dateFilter = 'monthly_picker';
-                    _selectedMonth = m.month;
-                    _selectedYear = m.year;
-                  });
-                  Navigator.of(ctx).pop();
-                },
-              );
-            },
+                  title: Text(
+                    label,
+                    style: TextStyle(
+                      fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+                      color: isCurrent ? AppColors.primary : null,
+                    ),
+                  ),
+                  onTap: () {
+                    setState(() {
+                      _dateFilter = 'monthly_picker';
+                      _selectedMonth = m.month;
+                      _selectedYear = m.year;
+                    });
+                    Navigator.of(ctx).pop();
+                  },
+                );
+              }).toList(),
+            ),
+          ),
           ),
         ),
         actions: [
@@ -727,46 +730,42 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
 
     Widget content;
     if (isMobile || provider.viewMode == LedgerViewMode.cards) {
-      content = ListView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: pageEntries.length,
-        itemBuilder: (context, index) {
-          final item = pageEntries[index];
-          return ChallanCardItem(
-            item: item,
-            showPartyName: false,
-            onView: () => ChallanDialogsHelper.openViewDialog(context, item),
-            onEdit: () => ChallanDialogsHelper.openEditDialog(context, item),
-            onPrint: () => ChallanDialogsHelper.openInvoiceDialog(
-              context,
-              item,
-              partyIdHint: widget.partyId,
+      content = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final item in pageEntries)
+            ChallanCardItem(
+              item: item,
+              showPartyName: false,
+              onView: () => ChallanDialogsHelper.openViewDialog(context, item),
+              onEdit: () => ChallanDialogsHelper.openEditDialog(context, item),
+              onPrint: () => ChallanDialogsHelper.openInvoiceDialog(
+                context,
+                item,
+                partyIdHint: widget.partyId,
+              ),
+              onDelete: () => ChallanDialogsHelper.confirmDelete(context, item),
             ),
-            onDelete: () => ChallanDialogsHelper.confirmDelete(context, item),
-          );
-        },
+        ],
       );
     } else if (provider.viewMode == LedgerViewMode.compact) {
-      content = ListView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: pageEntries.length,
-        itemBuilder: (context, index) {
-          final item = pageEntries[index];
-          return ChallanCompactItem(
-            item: item,
-            showPartyName: false,
-            onView: () => ChallanDialogsHelper.openViewDialog(context, item),
-            onEdit: () => ChallanDialogsHelper.openEditDialog(context, item),
-            onPrint: () => ChallanDialogsHelper.openInvoiceDialog(
-              context,
-              item,
-              partyIdHint: widget.partyId,
+      content = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final item in pageEntries)
+            ChallanCompactItem(
+              item: item,
+              showPartyName: false,
+              onView: () => ChallanDialogsHelper.openViewDialog(context, item),
+              onEdit: () => ChallanDialogsHelper.openEditDialog(context, item),
+              onPrint: () => ChallanDialogsHelper.openInvoiceDialog(
+                context,
+                item,
+                partyIdHint: widget.partyId,
+              ),
+              onDelete: () => ChallanDialogsHelper.confirmDelete(context, item),
             ),
-            onDelete: () => ChallanDialogsHelper.confirmDelete(context, item),
-          );
-        },
+        ],
       );
     } else {
       content = ChallanExcelTable(

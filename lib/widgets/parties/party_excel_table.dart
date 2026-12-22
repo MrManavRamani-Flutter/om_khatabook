@@ -83,16 +83,11 @@ class PartyExcelTable extends StatelessWidget {
         onActivateIndex: (idx) => onOpenLedger(parties[idx]),
         onEditIndex: auth.canManageParties ? (idx) => onEdit(parties[idx]) : null,
         onDeleteIndex: auth.canManageParties ? (idx) => onDelete(parties[idx]) : null,
-        child: ListView.separated(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: parties.length,
-          separatorBuilder: (_, _) => Divider(
-            height: 1,
-            thickness: 1,
-            color: AppColors.dividerLine(context, alpha: 0.12),
-          ),
-          itemBuilder: (context, index) {
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(parties.length, (index) {
+            final itemWidget = Builder(
+              builder: (context) {
             final party = parties[index];
             final stats = statsByPartyId[party.id] ?? const PartyLedgerStats();
             final rowBg = AppColors.tableRowBg(isDark, index.isEven);
@@ -263,6 +258,13 @@ class PartyExcelTable extends StatelessWidget {
               ),
             );
           },
+            );
+            if (index == 0) return itemWidget;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [Divider(height: 1, thickness: 1, color: AppColors.dividerLine(context, alpha: 0.12)), itemWidget],
+            );
+          }),
         ),
       ),
       footer: Row(
