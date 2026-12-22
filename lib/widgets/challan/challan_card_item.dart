@@ -29,8 +29,8 @@ class ChallanCardItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<ChallanProvider>();
-    final auth = context.watch<AuthProvider>();
+    final provider = context.read<ChallanProvider>();
+    final auth = context.read<AuthProvider>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isCash = item.paymentOption == PaymentOption.cash;
     final isUnpaidCash = isCash && !item.isCashPaid && !item.isPartiallyPaid;

@@ -1,14 +1,14 @@
 # Automated Upgrade & Code Health Report — OM Mavtar Group Khata Book
 
-> **Auto-generated** by [`tool/audit_upgrades.dart`](../tool/audit_upgrades.dart) on `2026-12-22T10:00:21`.
+> **Auto-generated** by [`tool/audit_upgrades.dart`](../tool/audit_upgrades.dart) on `2026-12-22T10:03:29`.
 > Re-run anytime with `dart run tool/audit_upgrades.dart`.
 
 ## Summary Snapshot
 
 | Category | Metric | Count | Status |
 | :--- | :--- | ---: | :--- |
-| Codebase | Dart files scanned in `lib/` | 103 | Info |
-| Codebase | Total lines in `lib/` | 41639 | Info |
+| Codebase | Dart files scanned in `lib/` | 104 | Info |
+| Codebase | Total lines in `lib/` | 41724 | Info |
 | UI Upgrade | Hardcoded `Color(0x...)` outside core theme | 35 | Needs Tokenization |
 | UI Upgrade | Hardcoded `fontSize:` overrides | 613 | Needs Tokenization |
 | UI Upgrade | `shrinkWrap: true` lists | 0 | Clean |
@@ -22,19 +22,7 @@
 | File | Lines | `context.watch` | Recommended Action |
 | :--- | ---: | ---: | :--- |
 | [lib/views/banks_view.dart](../lib/views/banks_view.dart) | 976 | 2 | Narrow `context.watch` (L229, L634) |
-| [lib/views/challan_list_view.dart](../lib/views/challan_list_view.dart) | 948 | 2 | Narrow `context.watch` (L189, L190) |
-| [lib/views/party_ledger_detail_view.dart](../lib/views/party_ledger_detail_view.dart) | 836 | 2 | Narrow `context.watch` (L265, L266) |
-| [lib/views/main_layout.dart](../lib/views/main_layout.dart) | 820 | 2 | Narrow `context.watch` (L214, L215) |
-| [lib/widgets/view_challan_dialog.dart](../lib/widgets/view_challan_dialog.dart) | 691 | 2 | Narrow `context.watch` (L82, L83) |
 | [lib/widgets/branding_dialogs.dart](../lib/widgets/branding_dialogs.dart) | 686 | 2 | Narrow `context.watch` (L522, L625) |
-| [lib/views/parties_view.dart](../lib/views/parties_view.dart) | 562 | 2 | Narrow `context.watch` (L136, L137) |
-| [lib/views/summary_reports_view.dart](../lib/views/summary_reports_view.dart) | 542 | 2 | Narrow `context.watch` (L84, L85) |
-| [lib/widgets/challan/challan_card_item.dart](../lib/widgets/challan/challan_card_item.dart) | 527 | 2 | Narrow `context.watch` (L32, L33) |
-| [lib/views/settings/settings_security_tab.dart](../lib/views/settings/settings_security_tab.dart) | 502 | 2 | Narrow `context.watch` (L17, L18) |
-| [lib/views/recycle_bin_view.dart](../lib/views/recycle_bin_view.dart) | 478 | 2 | Narrow `context.watch` (L135, L136) |
-| [lib/views/audit_log_view.dart](../lib/views/audit_log_view.dart) | 453 | 2 | Narrow `context.watch` (L182, L183) |
-| [lib/widgets/parties/party_card_item.dart](../lib/widgets/parties/party_card_item.dart) | 374 | 4 | Narrow `context.watch` (L31, L32, L305, L306) |
-| [lib/widgets/challan/challan_compact_item.dart](../lib/widgets/challan/challan_compact_item.dart) | 292 | 2 | Narrow `context.watch` (L32, L33) |
 
 ## 2. UI Tokenization Targets
 
@@ -49,7 +37,7 @@
 | [lib/views/net_profit_loss_summary_part.dart](../lib/views/net_profit_loss_summary_part.dart) | 0 | 18 | 0 | fontSize: L27, L33, L87, L104, L108 (+13 more) |
 | [lib/widgets/add_edit_challan_controls_part.dart](../lib/widgets/add_edit_challan_controls_part.dart) | 0 | 18 | 0 | fontSize: L12, L13, L38, L69, L123 (+13 more) |
 | [lib/widgets/challan/challan_card_item.dart](../lib/widgets/challan/challan_card_item.dart) | 0 | 18 | 0 | fontSize: L113, L171, L263, L288, L330 (+13 more) |
-| [lib/views/pdf_bill_studio_view.dart](../lib/views/pdf_bill_studio_view.dart) | 0 | 16 | 0 | fontSize: L234, L242, L331, L337, L380 (+11 more) |
+| [lib/views/pdf_bill_studio_view.dart](../lib/views/pdf_bill_studio_view.dart) | 0 | 16 | 0 | fontSize: L235, L243, L332, L338, L381 (+11 more) |
 | [lib/widgets/challan_form/challan_payment_section.dart](../lib/widgets/challan_form/challan_payment_section.dart) | 0 | 16 | 0 | fontSize: L75, L165, L221, L294, L304 (+11 more) |
 | [lib/views/challan_list_view.dart](../lib/views/challan_list_view.dart) | 0 | 14 | 0 | fontSize: L361, L440, L473, L497, L549 (+9 more) |
 | [lib/widgets/export_report_dialog.dart](../lib/widgets/export_report_dialog.dart) | 0 | 14 | 0 | fontSize: L248, L253, L311, L315, L337 (+9 more) |
@@ -64,10 +52,10 @@
 | [lib/widgets/view_challan_dialog.dart](../lib/widgets/view_challan_dialog.dart) | 0 | 11 | 0 | fontSize: L110, L118, L201, L244, L441 (+6 more) |
 | [lib/views/settings/settings_security_tab.dart](../lib/views/settings/settings_security_tab.dart) | 0 | 11 | 0 | fontSize: L59, L66, L101, L105, L141 (+6 more) |
 | [lib/widgets/profit_loss/profit_loss_entry_filter_part.dart](../lib/widgets/profit_loss/profit_loss_entry_filter_part.dart) | 0 | 10 | 0 | fontSize: L47, L51, L60, L87, L100 (+5 more) |
-| [lib/views/main_layout.dart](../lib/views/main_layout.dart) | 0 | 10 | 0 | fontSize: L289, L328, L453, L462, L647 (+5 more) |
+| [lib/views/main_layout.dart](../lib/views/main_layout.dart) | 0 | 10 | 0 | fontSize: L291, L330, L481, L490, L675 (+5 more) |
 | [lib/widgets/parties/party_excel_table.dart](../lib/widgets/parties/party_excel_table.dart) | 0 | 10 | 0 | fontSize: L112, L122, L132, L144, L156 (+5 more) |
 | [lib/views/party_ledger_detail_view.dart](../lib/views/party_ledger_detail_view.dart) | 0 | 10 | 0 | fontSize: L331, L336, L448, L463, L629 (+5 more) |
-| [lib/providers/challan_provider.dart](../lib/providers/challan_provider.dart) | 10 | 0 | 0 | Color: L33, L34, L35, L48, L55 (+5 more) |
+| [lib/providers/challan_provider.dart](../lib/providers/challan_provider.dart) | 10 | 0 | 0 | Color: L34, L35, L36, L49, L56 (+5 more) |
 | [lib/widgets/challan/challan_compact_item.dart](../lib/widgets/challan/challan_compact_item.dart) | 0 | 8 | 0 | fontSize: L85, L92, L105, L119, L141 (+3 more) |
 | [lib/widgets/billing_progress_chart_card.dart](../lib/widgets/billing_progress_chart_card.dart) | 0 | 8 | 0 | fontSize: L255, L265, L305, L328, L370 (+3 more) |
 | [lib/views/settings/settings_changelog_tab.dart](../lib/views/settings/settings_changelog_tab.dart) | 0 | 7 | 0 | fontSize: L155, L161, L180, L210, L220 (+2 more) |

@@ -82,7 +82,7 @@ class SummaryReportsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ChallanProvider>();
-    final auth = context.watch<AuthProvider>();
+    final auth = context.read<AuthProvider>();
     final challans = provider.challans;
     final isMobile = MediaQuery.of(context).size.width < 768;
 

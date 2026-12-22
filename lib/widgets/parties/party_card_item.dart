@@ -28,8 +28,8 @@ class PartyCardItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<ChallanProvider>();
-    final auth = context.watch<AuthProvider>();
+    final provider = context.read<ChallanProvider>();
+    final auth = context.read<AuthProvider>();
     final isMobileCard = MediaQuery.of(context).size.width < 700;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -302,8 +302,8 @@ class PartyCompactItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<ChallanProvider>();
-    final auth = context.watch<AuthProvider>();
+    final provider = context.read<ChallanProvider>();
+    final auth = context.read<AuthProvider>();
     final subtitleParts = <String>[
       if (party.phone.isNotEmpty) '📞 ${party.phone}',
       if (party.address.isNotEmpty) '📍 ${provider.formatCasedText(party.address)}',

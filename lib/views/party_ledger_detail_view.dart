@@ -263,7 +263,7 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ChallanProvider>();
-    final auth = context.watch<AuthProvider>();
+    final auth = context.read<AuthProvider>();
 
     final partyList = provider.parties.where((p) => p.id == widget.partyId).toList();
     if (partyList.isEmpty) {

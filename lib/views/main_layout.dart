@@ -6,12 +6,14 @@ import '../models/cash_book_entry.dart';
 import '../models/income_expense_entry.dart';
 import '../providers/auth_provider.dart';
 import '../providers/challan_provider.dart';
+import '../services/storage_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/app_shortcuts.dart';
 import '../utils/formatters.dart';
 import '../widgets/add_edit_challan_dialog.dart';
 import '../widgets/add_edit_ledger_item_dialog.dart';
 import '../widgets/add_edit_party_dialog.dart';
+import '../widgets/app_snack_bar.dart';
 import '../widgets/branding_dialogs.dart';
 import '../widgets/cash_book/cash_book_entry_dialog.dart';
 import '../widgets/export_report_dialog.dart';
@@ -212,7 +214,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ChallanProvider>();
-    final auth = context.watch<AuthProvider>();
+    final auth = context.read<AuthProvider>();
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 768;
 
@@ -438,9 +440,35 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                 padding: const EdgeInsets.fromLTRB(14, 14, 8, 12),
                 child: Row(
                   children: [
-                    const AppLogoWidget(
-                      size: 40,
-                      showEditBadge: false,
+                    Tooltip(
+                      message: 'Quick Switch App Icon (Dock & Desktop)',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () {
+                          final nextPreset = provider.selectedLogoPreset ==
+                                  StorageService.defaultLogoAsset
+                              ? StorageService.classicLogoAsset
+                              : StorageService.defaultLogoAsset;
+                          provider.setSelectedLogoPreset(nextPreset);
+                          AppSnackBar.show(
+                            context,
+                            message: 'App & Desktop Icon switched!',
+                            icon: Icons.apps_rounded,
+                            action: SnackBarAction(
+                              label: 'Restart',
+                              textColor: AppColors.white,
+                              onPressed: () => provider.setSelectedLogoPreset(
+                                nextPreset,
+                                restartApp: true,
+                              ),
+                            ),
+                          );
+                        },
+                        child: const AppLogoWidget(
+                          size: 40,
+                          showEditBadge: false,
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(

@@ -10,6 +10,7 @@ import '../models/challan_entry.dart';
 import '../models/income_expense_entry.dart';
 import '../models/ledger_category_item.dart';
 import '../models/party.dart';
+import '../services/app_icon_service.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
@@ -254,12 +255,19 @@ class ChallanProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setSelectedLogoPreset(String assetPath) {
+  Future<void> setSelectedLogoPreset(
+    String assetPath, {
+    bool restartApp = false,
+  }) async {
     _selectedLogoPreset = assetPath;
     _appLogoBase64 = '';
     _storage.setSelectedLogoPreset(assetPath);
     _storage.setAppLogoBase64('');
     notifyListeners();
+    await AppIconService.applyAppIconPreset(
+      assetPath,
+      restartApp: restartApp,
+    );
   }
 
   void setPdfFormatSettings({
@@ -497,6 +505,7 @@ class ChallanProvider extends ChangeNotifier {
     notifyListeners();
 
     if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+      AppIconService.applyAppIconPreset(_selectedLogoPreset);
       Future.delayed(const Duration(seconds: 4), () {
         _storage.runAutoDailyBackup();
       });

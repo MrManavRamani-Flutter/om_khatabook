@@ -187,7 +187,7 @@ class _ChallanListViewState extends State<ChallanListView> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ChallanProvider>();
-    final auth = context.watch<AuthProvider>();
+    final auth = context.read<AuthProvider>();
     final entries = provider.filteredChallans;
     final parties = provider.parties;
     final isMobile = MediaQuery.of(context).size.width < 768;

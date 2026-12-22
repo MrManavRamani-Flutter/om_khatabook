@@ -133,7 +133,7 @@ class _RecycleBinViewState extends State<RecycleBinView> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ChallanProvider>();
-    final auth = context.watch<AuthProvider>();
+    final auth = context.read<AuthProvider>();
     final deletedChallans = provider.deletedChallans;
     final deletedParties = provider.deletedParties;
     final totalDeleted = deletedChallans.length + deletedParties.length;

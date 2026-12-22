@@ -7,6 +7,7 @@ import '../models/challan_entry.dart';
 import '../models/party.dart';
 import '../providers/challan_provider.dart';
 import '../services/export_service.dart';
+import '../services/storage_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/branding_dialogs.dart';
 import '../widgets/common/app_ui.dart';
@@ -398,6 +399,11 @@ class _PdfBillStudioViewState extends State<PdfBillStudioView> {
                   onTap: () {
                     p.setSelectedLogoPreset(preset.assetPath);
                     setState(() => _previewRevision++);
+                    AppSnackBar.show(
+                      context,
+                      message: 'App & Desktop Icon switched to ${preset.label}',
+                      icon: Icons.check_circle_outline,
+                    );
                   },
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -444,6 +450,16 @@ class _PdfBillStudioViewState extends State<PdfBillStudioView> {
                     ),
                   ),
                 ),
+              OutlinedButton.icon(
+                onPressed: () {
+                  final nextPreset = p.selectedLogoPreset == StorageService.defaultLogoAsset
+                      ? StorageService.classicLogoAsset
+                      : StorageService.defaultLogoAsset;
+                  p.setSelectedLogoPreset(nextPreset, restartApp: true);
+                },
+                icon: const Icon(Icons.restart_alt, size: 16),
+                label: const Text('Switch Icon & Restart App'),
+              ),
               OutlinedButton.icon(
                 onPressed: () async {
                   final b64 = await BrandingDialogs.pickImageAsBase64();

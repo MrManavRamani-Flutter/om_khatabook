@@ -80,7 +80,7 @@ class ViewChallanDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ChallanProvider>();
-    final auth = context.watch<AuthProvider>();
+    final auth = context.read<AuthProvider>();
     final party = _resolveParty(provider);
     final challanLogs =
         provider.auditLogs.where((l) => l.entityId == entry.id).toList();

@@ -134,7 +134,7 @@ class _PartiesViewState extends State<PartiesView> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ChallanProvider>();
-    final auth = context.watch<AuthProvider>();
+    final auth = context.read<AuthProvider>();
     final allParties = provider.parties;
     final statsByPartyId = PartyLedgerStats.computeMap(provider.challans);
 

@@ -1635,5 +1635,21 @@ void main() {
       expect(rect.top, lessThan(160));
       expect(rect.right, greaterThan(900));
     });
+
+    test('Quick App Icon Switcher toggles between default and classic logo presets and persists', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService(useInMemoryDb: true);
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+
+      expect(provider.selectedLogoPreset, StorageService.defaultLogoAsset);
+      await provider.setSelectedLogoPreset(StorageService.classicLogoAsset);
+      expect(provider.selectedLogoPreset, StorageService.classicLogoAsset);
+      expect(storage.selectedLogoPreset, StorageService.classicLogoAsset);
+
+      await provider.setSelectedLogoPreset(StorageService.defaultLogoAsset);
+      expect(provider.selectedLogoPreset, StorageService.defaultLogoAsset);
+    });
   });
 }
