@@ -20,7 +20,6 @@ import '../widgets/shortcuts_cheat_sheet_dialog.dart';
 import 'banks_view.dart';
 import 'cash_book_view.dart';
 import 'challan_list_view.dart';
-import 'descriptions_view.dart';
 import 'ledger_categories_view.dart';
 import 'net_profit_loss_view.dart';
 import 'parties_view.dart';
@@ -245,7 +244,6 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
           initialCategoryIndex: _settingsCategoryIndex,
         ),
       7 => const CashBookView(),
-      8 => const DescriptionsView(),
       9 => const BanksView(),
       10 => const PdfBillStudioView(),
       _ => const ChallanListView(),
@@ -514,15 +512,6 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                 activeIcon: Icons.category,
                 label: AppStrings.navCategories,
                 badge: '${provider.ledgerCategoryItems.length}',
-                isCollapsed: isCollapsed,
-                isDrawer: isDrawer,
-              ),
-              _buildNavItem(
-                index: 8,
-                icon: Icons.straighten_outlined,
-                activeIcon: Icons.straighten,
-                label: AppStrings.navDescriptions,
-                badge: '${provider.challanDescriptions.length + provider.challanSizes.length}',
                 isCollapsed: isCollapsed,
                 isDrawer: isDrawer,
               ),

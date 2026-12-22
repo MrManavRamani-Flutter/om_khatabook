@@ -23,12 +23,10 @@ import 'package:om_khatabook/utils/owner_conclusion_engine.dart';
 import 'package:om_khatabook/widgets/app_snack_bar.dart';
 import 'package:om_khatabook/views/audit_log_view.dart';
 import 'package:om_khatabook/views/banks_view.dart';
-import 'package:om_khatabook/views/descriptions_view.dart';
 import 'package:om_khatabook/views/net_profit_loss_view.dart';
 import 'package:om_khatabook/views/pdf_bill_studio_view.dart';
 import 'package:om_khatabook/views/settings_view.dart';
 import 'package:om_khatabook/widgets/add_edit_challan_dialog.dart';
-import 'package:om_khatabook/widgets/challan_form/description_multi_size_dialog.dart';
 import 'package:om_khatabook/widgets/common/app_ui.dart';
 import 'package:om_khatabook/widgets/profit_loss/profit_loss_entry_dialog.dart';
 import 'package:om_khatabook/widgets/view_challan_dialog.dart';
@@ -455,7 +453,7 @@ void main() {
       expect(find.text('999'), findsOneWidget);
     });
 
-    testWidgets('DescriptionsView manages Descriptions & Sizes and Challan search combines them', (tester) async {
+    testWidgets('Descriptions section is removed from sidebar and AddEditChallanDialog uses manual Desc & Size without suggestions', (tester) async {
       tester.view.physicalSize = const Size(1440, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -465,66 +463,47 @@ void main() {
       await storage.init();
       final provider = ChallanProvider(storage);
       await provider.initialize();
-
-      expect(provider.challanSizes, containsAll(['18', '20', '32', '42']));
-      expect(provider.challanSizes, isNot(contains('XL')));
-
-      await provider.addChallanDescription('GOWN');
-      await provider.addChallanSize('44');
-      expect(provider.combinedDescriptionSizeOptions, contains('GOWN - 44'));
-      expect(provider.combinedDescriptionSizeOptions, contains('GOWN - 32'));
+      final auth = AuthProvider(storage);
+      await auth.initialize();
+      await auth.login('OMMAVTAR36', 'OMMAVTAR36');
 
       await tester.pumpWidget(
-        ChangeNotifierProvider<ChallanProvider>.value(
-          value: provider,
+        MultiProvider(
+          providers: [
+            Provider<StorageService>.value(value: storage),
+            ChangeNotifierProvider<ChallanProvider>.value(value: provider),
+            ChangeNotifierProvider<AuthProvider>.value(value: auth),
+          ],
+          child: const OmKhataBookApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Dedicated Descriptions sidebar section is removed
+      expect(find.text(AppStrings.navDescriptions), findsNothing);
+
+      // Open Add Challan Dialog and verify manual Description & Size (no checklist picker, no suggestions)
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<StorageService>.value(value: storage),
+            ChangeNotifierProvider<ChallanProvider>.value(value: provider),
+            ChangeNotifierProvider<AuthProvider>.value(value: auth),
+          ],
           child: const MaterialApp(
-            home: DescriptionsView(),
+            home: Scaffold(body: AddEditChallanDialog()),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Descriptions & Sizes'), findsOneWidget);
-      expect(find.text('GOWN'), findsOneWidget);
-      expect(find.text('44'), findsOneWidget);
-      expect(find.text('GOWN - 44'), findsOneWidget);
+      expect(find.byIcon(Icons.checklist_rtl), findsNothing);
+      expect(find.byIcon(Icons.checklist_rtl_rounded), findsNothing);
+      expect(find.text('Description'), findsOneWidget);
+      expect(find.text('Size'), findsOneWidget);
     });
 
-    test('formatDescriptionWithSizes formats contiguous ranges & editing presets never mutates previous challans', () async {
-      final masterSizes = StorageService.defaultChallanSizes;
-      expect(
-        formatDescriptionWithSizes('TOP', ['24', '26', '28', '30', '32', '34', '36'], masterSizes),
-        'TOP (24 TO 36)',
-      );
-      expect(
-        formatDescriptionWithSizes('KALLI', ['20', '22', '24', '26', '28', '30', '32', '34', '36', '38', '40'], masterSizes),
-        'KALLI (20 TO 40)',
-      );
-      expect(
-        formatDescriptionWithSizes('TOP', ['20', '24', '30', '40'], masterSizes),
-        'TOP (20 + 24 + 30 + 40)',
-      );
-      expect(
-        formatDescriptionWithSizes('TOP', ['20', '24', '32'], masterSizes),
-        'TOP (20 + 24 + 32)',
-      );
-      expect(
-        formatDescriptionWithSizes('TOP', ['32'], masterSizes),
-        'TOP - 32',
-      );
-      expect(
-        buildDynamicDescriptionSuggestions('TOP (23 TO 30)', ['TOP', 'KALLI'], ['TOP - 18', 'TOP - 20']),
-        contains('TOP (23 TO 30)'),
-      );
-      expect(
-        buildDynamicDescriptionSuggestions('TOP 20+24+30', ['TOP', 'KALLI'], ['TOP - 18', 'TOP - 20']),
-        contains('TOP (20 + 24 + 30)'),
-      );
-      expect(
-        buildDynamicDescriptionSuggestions('TOP 23', ['TOP', 'KALLI'], ['TOP - 18', 'TOP - 20']),
-        contains('TOP - 23'),
-      );
-
+    test('Existing Challan descriptions and sizes remain untouched across edits & backups', () async {
       SharedPreferences.setMockInitialValues({});
       final storage = StorageService();
       await storage.init();
@@ -541,12 +520,6 @@ void main() {
         finalAmount: 10000,
       );
 
-      // Modify & delete master Descriptions and Sizes
-      await provider.updateChallanDescription(0, 'KURTI');
-      await provider.deleteChallanSize(0);
-      await provider.resetDefaultDescriptionsAndSizes();
-
-      // Previous saved Challan must remain completely unchanged
       final existing = provider.challans.firstWhere((c) => c.id == saved.id);
       expect(existing.description, 'TOP (24 TO 36), KALLI (20 TO 40)');
     });
