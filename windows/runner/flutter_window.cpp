@@ -88,6 +88,8 @@ bool FlutterWindow::OnCreate() {
             SetClassLongPtrW(hwnd, GCLP_HICONSM,
                              reinterpret_cast<LONG_PTR>(small_icon));
           }
+          RedrawWindow(hwnd, nullptr, nullptr,
+                       RDW_FRAME | RDW_INVALIDATE | RDW_UPDATENOW);
           ok = (big_icon != nullptr || small_icon != nullptr);
         }
         result->Success(flutter::EncodableValue(ok));
