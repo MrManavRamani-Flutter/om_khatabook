@@ -1788,7 +1788,12 @@ void main() {
       expect(mainSum.lastInEntry?.description, 'PB AE CASH AAPEL');
       expect(mainSum.lastOutEntry?.description, 'CHAA');
 
-      // Backup & Restore roundtrip preserves sections
+      // Soft-delete HOME section, backup, restore, then restore HOME section
+      await provider.deleteCashBookSection('HOME');
+      expect(provider.cashBookSections, isNot(contains('HOME')));
+      expect(provider.deletedCashBookSections.length, 1);
+
+      // Backup & Restore roundtrip preserves active & deleted sections
       final backupJson = await storage.exportBackupJson();
       await storage.clearAllData();
       final res = await provider.importBackupWithStrategy(
@@ -1796,7 +1801,11 @@ void main() {
         mode: BackupImportMode.replace,
       );
       expect(res.success, isTrue);
-      expect(provider.cashBookSections, containsAll(['MAIN CASH', 'FACTORY', 'HOME']));
+      expect(provider.cashBookSections, containsAll(['MAIN CASH', 'FACTORY']));
+      expect(provider.deletedCashBookSections.length, 1);
+      await provider.restoreCashBookSection('HOME');
+      expect(provider.cashBookSections, contains('HOME'));
+      expect(provider.deletedCashBookSections, isEmpty);
 
       await tester.pumpWidget(
         ChangeNotifierProvider<ChallanProvider>.value(
@@ -1806,6 +1815,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(find.text('Load Demo Data'), findsNothing);
       expect(find.text('Section-Wise Cash Split (Green | Red | Blue)'), findsOneWidget);
       expect(find.text('ALL SECTIONS TOTAL'), findsOneWidget);
       expect(find.textContaining('PB AE CASH AAPEL'), findsWidgets);
@@ -1827,10 +1837,6 @@ void main() {
       tester.widget<IconButton>(shareEntryBtn).onPressed!.call();
       await tester.pumpAndSettle();
       expect(find.text('Share Cash Book Entry'), findsOneWidget);
-      expect(find.text('ગુજરાતી (Gujarati)'), findsOneWidget);
-      await tester.tap(find.text('ગુજરાતી (Gujarati)'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('ઓમ માવતર ગ્રુપ'), findsOneWidget);
       expect(find.text('ગુજરાતી (Gujarati)'), findsOneWidget);
       await tester.tap(find.text('ગુજરાતી (Gujarati)'));
       await tester.pumpAndSettle();

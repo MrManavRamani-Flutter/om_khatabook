@@ -137,7 +137,11 @@ class ChallanProvider extends ChangeNotifier {
   String? _lastAddedChallanNo;
   List<CashBookEntry> _cashBookEntries = [];
   List<String> _cashBookSections = [CashBookEntry.defaultSection];
+  List<DeletedCashBookSection> _deletedCashBookSections = [];
   double _cashBookAlertLimit = 0.0;
+
+  List<DeletedCashBookSection> get deletedCashBookSections =>
+      List.unmodifiable(_deletedCashBookSections);
 
   ChallanProvider(this._storage);
 
@@ -492,10 +496,19 @@ class ChallanProvider extends ChangeNotifier {
     _cashBookEntries = loaded[8] as List<CashBookEntry>;
     _cashBookEntries.sort((a, b) => b.date.compareTo(a.date));
     _cashBookSections = _storage.loadCashBookSections();
+    _deletedCashBookSections = _storage
+        .loadDeletedCashBookSectionsRaw()
+        .map(DeletedCashBookSection.fromJson)
+        .toList();
+    bool cashSecUpdated = false;
     for (final e in _cashBookEntries) {
       if (!_cashBookSections.any((s) => s.toLowerCase() == e.effectiveSection.toLowerCase())) {
         _cashBookSections.add(e.effectiveSection);
+        cashSecUpdated = true;
       }
+    }
+    if (cashSecUpdated) {
+      await _storage.saveCashBookSections(_cashBookSections);
     }
     _cashBookAlertLimit = _storage.cashBookAlertLimit;
 

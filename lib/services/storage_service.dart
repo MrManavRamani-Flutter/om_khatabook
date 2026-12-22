@@ -62,6 +62,7 @@ class StorageService {
   static const String _keyLastUsedChallanDate = 'om_last_used_challan_date_v1';
   static const String _keyCashBookEntries = 'om_cash_book_entries_v1';
   static const String _keyCashBookSections = 'om_cash_book_sections_v1';
+  static const String _keyDeletedCashBookSections = 'om_deleted_cash_book_sections_v1';
   static const String _keyCashBookAlertLimit = 'om_cash_book_alert_limit_v1';
   static const String _keyUiScale = 'om_ui_scale_v1';
 
@@ -865,6 +866,29 @@ class StorageService {
 
   Future<void> saveCashBookSections(List<String> sections) async {
     await _prefs.setString(_keyCashBookSections, jsonEncode(sections));
+  }
+
+  List<Map<String, dynamic>> loadDeletedCashBookSectionsRaw() {
+    final raw = _prefs.getString(_keyDeletedCashBookSections);
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        return decoded
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+    } catch (e) {
+      debugPrint('Error loading deleted cash book sections: $e');
+    }
+    return [];
+  }
+
+  Future<void> saveDeletedCashBookSectionsRaw(
+    List<Map<String, dynamic>> sections,
+  ) async {
+    await _prefs.setString(_keyDeletedCashBookSections, jsonEncode(sections));
   }
 
   // --- LEDGER CATEGORY ITEMS (EXPENSE & INCOME PRESETS) ---

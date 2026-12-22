@@ -307,6 +307,29 @@ extension ChallanProviderAnalyticsExt on ChallanProvider {
 
   Future<void> deleteCashBookSection(String name) async {
     if (_cashBookSections.length <= 1) return;
+    final matchingEntries = _cashBookEntries
+        .where((e) => e.effectiveSection.toLowerCase() == name.toLowerCase())
+        .toList();
+    final actualName = _cashBookSections.firstWhere(
+      (s) => s.toLowerCase() == name.toLowerCase(),
+      orElse: () => name,
+    );
+
+    _deletedCashBookSections.removeWhere(
+      (d) => d.sectionName.toLowerCase() == actualName.toLowerCase(),
+    );
+    _deletedCashBookSections.insert(
+      0,
+      DeletedCashBookSection(
+        sectionName: actualName,
+        deletedAt: DateTime.now(),
+        entries: matchingEntries,
+      ),
+    );
+    await _storage.saveDeletedCashBookSectionsRaw(
+      _deletedCashBookSections.map((d) => d.toJson()).toList(),
+    );
+
     _cashBookSections.removeWhere(
       (s) => s.toLowerCase() == name.toLowerCase(),
     );
@@ -314,19 +337,75 @@ extension ChallanProviderAnalyticsExt on ChallanProvider {
       _cashBookSections.add(CashBookEntry.defaultSection);
     }
     await _storage.saveCashBookSections(_cashBookSections);
-    final fallback = _cashBookSections.first;
-    bool changed = false;
-    for (int i = 0; i < _cashBookEntries.length; i++) {
-      if (_cashBookEntries[i].effectiveSection.toLowerCase() ==
-          name.toLowerCase()) {
-        _cashBookEntries[i] =
-            _cashBookEntries[i].copyWith(sectionName: fallback);
-        changed = true;
-      }
-    }
-    if (changed) {
+
+    if (matchingEntries.isNotEmpty) {
+      _cashBookEntries.removeWhere(
+        (e) => e.effectiveSection.toLowerCase() == name.toLowerCase(),
+      );
       await _storage.saveCashBookEntries(_cashBookEntries);
     }
+    await logAction(
+      action: AuditAction.softDelete,
+      entityType: AuditEntityType.challan,
+      entityId: 'cb_sec_$actualName',
+      entityTitle: 'CASH BOOK SECTION: $actualName',
+      performedBy: 'OM MAVTAR',
+      userRole: 'MASTER',
+      description:
+          'Deleted Cash Book section "$actualName" (${matchingEntries.length} entries moved to Restore bin).',
+    );
+    notifyListeners();
+  }
+
+  Future<void> restoreCashBookSection(String sectionName) async {
+    final idx = _deletedCashBookSections.indexWhere(
+      (d) => d.sectionName.toLowerCase() == sectionName.toLowerCase(),
+    );
+    if (idx == -1) return;
+    final deleted = _deletedCashBookSections.removeAt(idx);
+    await _storage.saveDeletedCashBookSectionsRaw(
+      _deletedCashBookSections.map((d) => d.toJson()).toList(),
+    );
+
+    if (!_cashBookSections.any(
+      (s) => s.toLowerCase() == deleted.sectionName.toLowerCase(),
+    )) {
+      _cashBookSections.add(deleted.sectionName);
+      await _storage.saveCashBookSections(_cashBookSections);
+    }
+
+    bool entriesAdded = false;
+    for (final e in deleted.entries) {
+      if (!_cashBookEntries.any((x) => x.id == e.id)) {
+        _cashBookEntries.add(e);
+        entriesAdded = true;
+      }
+    }
+    if (entriesAdded) {
+      _cashBookEntries.sort((a, b) => b.date.compareTo(a.date));
+      await _storage.saveCashBookEntries(_cashBookEntries);
+    }
+
+    await logAction(
+      action: AuditAction.restore,
+      entityType: AuditEntityType.challan,
+      entityId: 'cb_sec_restore_${deleted.sectionName}',
+      entityTitle: 'RESTORED CASH BOOK SECTION: ${deleted.sectionName}',
+      performedBy: 'OM MAVTAR',
+      userRole: 'MASTER',
+      description:
+          'Restored Cash Book section "${deleted.sectionName}" with ${deleted.entries.length} entries.',
+    );
+    notifyListeners();
+  }
+
+  Future<void> permanentlyDeleteCashBookSection(String sectionName) async {
+    _deletedCashBookSections.removeWhere(
+      (d) => d.sectionName.toLowerCase() == sectionName.toLowerCase(),
+    );
+    await _storage.saveDeletedCashBookSectionsRaw(
+      _deletedCashBookSections.map((d) => d.toJson()).toList(),
+    );
     notifyListeners();
   }
   List<CashBookEntry> get cashBookInEntries =>

@@ -626,22 +626,14 @@ class _CashBookViewState extends State<CashBookView> {
                         : s.sectionName;
                   }),
                 ),
-              AppSecondaryButton(
-                label: 'Load Demo Data',
-                icon: Icons.dataset_outlined,
-                onPressed: () async {
-                  final added = await provider.loadDummyCashBookData();
-                  if (!context.mounted) return;
-                  AppSnackBar.show(
-                    context,
-                    message: added > 0
-                        ? 'Loaded $added demo Cash Book entries across 3 sections!'
-                        : 'Demo Cash Book data is already loaded.',
-                    icon: Icons.check_circle,
-                    backgroundColor: AppColors.cashInGreen,
-                  );
-                },
-              ),
+              if (provider.deletedCashBookSections.isNotEmpty)
+                AppSecondaryButton(
+                  label:
+                      'Restore Sections (${provider.deletedCashBookSections.length})',
+                  icon: Icons.restore_from_trash_outlined,
+                  onPressed: () =>
+                      _openDeletedSectionsDialog(context, provider),
+                ),
             ],
           ),
           const SizedBox(height: 10),
@@ -696,7 +688,7 @@ class _CashBookViewState extends State<CashBookView> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 108),
+                const SizedBox(width: 136),
               ],
             ),
           ),
@@ -851,7 +843,7 @@ class _CashBookViewState extends State<CashBookView> {
                       ),
                     ),
                     SizedBox(
-                      width: 108,
+                      width: 136,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
@@ -937,6 +929,26 @@ class _CashBookViewState extends State<CashBookView> {
                               _isDetailView = true;
                             }),
                           ),
+                          if (summaries.length > 1)
+                            IconButton(
+                              tooltip: 'Delete ${s.sectionName} Section',
+                              icon: const Icon(
+                                Icons.delete_outline,
+                                size: 17,
+                                color: AppColors.warningText,
+                              ),
+                              style: IconButton.styleFrom(
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                minimumSize: const Size(28, 28),
+                                padding: const EdgeInsets.all(4),
+                              ),
+                              onPressed: () => _confirmDeleteSection(
+                                context,
+                                provider,
+                                s.sectionName,
+                                s.entryCount,
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -993,11 +1005,145 @@ class _CashBookViewState extends State<CashBookView> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 108),
+                  const SizedBox(width: 136),
                 ],
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _confirmDeleteSection(
+    BuildContext context,
+    ChallanProvider provider,
+    String sectionName,
+    int entryCount,
+  ) async {
+    final confirmed = await promptPasswordConfirmation(
+      context,
+      title: 'Delete Section "$sectionName"',
+      message:
+          'Enter password to delete section "$sectionName" ($entryCount entries). You can restore it anytime from Restore Sections.',
+      actionLabel: AppStrings.delete,
+      icon: Icons.delete_outline,
+      iconColor: AppColors.warningText,
+    );
+    if (!confirmed || !context.mounted) return;
+    await provider.deleteCashBookSection(sectionName);
+    if (mounted &&
+        _selectedSection?.toLowerCase() == sectionName.toLowerCase()) {
+      setState(() {
+        _selectedSection = null;
+        _isDetailView = false;
+      });
+    }
+    if (context.mounted) {
+      AppSnackBar.show(
+        context,
+        message: 'Section "$sectionName" moved to Restore Sections.',
+        icon: Icons.restore_from_trash_outlined,
+        backgroundColor: AppColors.warningAccent,
+      );
+    }
+  }
+
+  void _openDeletedSectionsDialog(
+    BuildContext context,
+    ChallanProvider provider,
+  ) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Consumer<ChallanProvider>(
+        builder: (c, prov, _) {
+          final deleted = prov.deletedCashBookSections;
+          return AlertDialog(
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            title: const Row(
+              children: [
+                Icon(Icons.restore_from_trash_outlined,
+                    color: AppColors.cashInGreen),
+                SizedBox(width: 8),
+                Text(
+                  'Deleted Cash Book Sections',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: 480,
+              child: deleted.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text('No deleted sections in trash.'),
+                    )
+                  : ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: deleted.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (_, idx) {
+                        final item = deleted[idx];
+                        return ListTile(
+                          dense: true,
+                          title: Text(
+                            item.sectionName,
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          subtitle: Text(
+                            '${item.entries.length} entries • Deleted ${Formatters.shortDate(item.deletedAt)}',
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              AppPrimaryButton(
+                                label: 'Restore',
+                                icon: Icons.restore,
+                                backgroundColor: AppColors.cashInGreen,
+                                onPressed: () async {
+                                  await prov.restoreCashBookSection(
+                                      item.sectionName);
+                                  if (ctx.mounted &&
+                                      prov.deletedCashBookSections.isEmpty) {
+                                    Navigator.of(ctx).pop();
+                                  }
+                                },
+                              ),
+                              const SizedBox(width: 6),
+                              IconButton(
+                                tooltip: 'Delete Forever',
+                                icon: const Icon(Icons.delete_forever,
+                                    color: AppColors.warningText, size: 18),
+                                onPressed: () async {
+                                  final ok = await promptPasswordConfirmation(
+                                    ctx,
+                                    title: 'Delete Forever',
+                                    message:
+                                        'Permanently erase "${item.sectionName}" (${item.entries.length} entries)? This cannot be undone.',
+                                    actionLabel: 'Delete Forever',
+                                    icon: Icons.delete_forever,
+                                    iconColor: AppColors.warningText,
+                                  );
+                                  if (!ok) return;
+                                  await prov.permanentlyDeleteCashBookSection(
+                                      item.sectionName);
+                                },
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text(AppStrings.close),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

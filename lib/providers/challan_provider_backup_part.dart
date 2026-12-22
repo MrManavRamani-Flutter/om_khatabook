@@ -226,6 +226,7 @@ extension ChallanProviderBackupExt on ChallanProvider {
       final parsedSizes = <String>[];
       final parsedCashBook = <CashBookEntry>[];
       final parsedCashSections = <String>[];
+      final parsedDeletedCashSections = <DeletedCashBookSection>[];
       double? parsedCashLimit;
 
       if (decoded is Map) {
@@ -277,6 +278,22 @@ extension ChallanProviderBackupExt on ChallanProvider {
             }
           }
         }
+        final rawDeletedSections = decoded['deletedCashBookSections'];
+        if (rawDeletedSections is List) {
+          for (final item in rawDeletedSections) {
+            if (item is Map) {
+              try {
+                parsedDeletedCashSections.add(
+                  DeletedCashBookSection.fromJson(
+                    Map<String, dynamic>.from(item),
+                  ),
+                );
+              } catch (e) {
+                debugPrint('Backup skipped invalid DeletedCashBookSection: $e');
+              }
+            }
+          }
+        }
         if (decoded['cashBookAlertLimit'] is num) {
           parsedCashLimit = (decoded['cashBookAlertLimit'] as num).toDouble();
         }
@@ -306,6 +323,7 @@ extension ChallanProviderBackupExt on ChallanProvider {
         challanSizes: parsedSizes,
         cashBookEntries: parsedCashBook,
         cashBookSections: parsedCashSections,
+        deletedCashBookSections: parsedDeletedCashSections,
         cashBookAlertLimit: parsedCashLimit,
         branding: brandingMap,
         isPartialOrLegacy: isPartial,
@@ -429,6 +447,10 @@ extension ChallanProviderBackupExt on ChallanProvider {
         }
       }
       await _storage.saveCashBookSections(_cashBookSections);
+      _deletedCashBookSections = List.from(analysis.deletedCashBookSections);
+      await _storage.saveDeletedCashBookSectionsRaw(
+        _deletedCashBookSections.map((d) => d.toJson()).toList(),
+      );
       if (analysis.cashBookAlertLimit != null) {
         _cashBookAlertLimit = analysis.cashBookAlertLimit!;
         await _storage.setCashBookAlertLimit(_cashBookAlertLimit);
@@ -662,6 +684,22 @@ extension ChallanProviderBackupExt on ChallanProvider {
       }
       if (cashSectionsChanged) {
         await _storage.saveCashBookSections(_cashBookSections);
+      }
+      if (analysis.deletedCashBookSections.isNotEmpty) {
+        bool deletedChanged = false;
+        for (final del in analysis.deletedCashBookSections) {
+          if (!_deletedCashBookSections.any(
+            (d) => d.sectionName.toLowerCase() == del.sectionName.toLowerCase(),
+          )) {
+            _deletedCashBookSections.add(del);
+            deletedChanged = true;
+          }
+        }
+        if (deletedChanged) {
+          await _storage.saveDeletedCashBookSectionsRaw(
+            _deletedCashBookSections.map((d) => d.toJson()).toList(),
+          );
+        }
       }
 
       if (importBranding && analysis.branding != null) {

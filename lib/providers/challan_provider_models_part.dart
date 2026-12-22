@@ -65,6 +65,7 @@ class BackupAnalysisResult {
   final List<String> challanSizes;
   final List<CashBookEntry> cashBookEntries;
   final List<String> cashBookSections;
+  final List<DeletedCashBookSection> deletedCashBookSections;
   final double? cashBookAlertLimit;
   final Map<String, dynamic>? branding;
   final bool isPartialOrLegacy;
@@ -83,6 +84,7 @@ class BackupAnalysisResult {
     this.challanSizes = const [],
     this.cashBookEntries = const [],
     this.cashBookSections = const [],
+    this.deletedCashBookSections = const [],
     this.cashBookAlertLimit,
     this.branding,
     this.isPartialOrLegacy = false,
@@ -150,5 +152,35 @@ class _MutableSectionAcc {
   int count = 0;
 
   _MutableSectionAcc(this.name);
+}
+
+class DeletedCashBookSection {
+  final String sectionName;
+  final DateTime deletedAt;
+  final List<CashBookEntry> entries;
+
+  const DeletedCashBookSection({
+    required this.sectionName,
+    required this.deletedAt,
+    required this.entries,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'sectionName': sectionName,
+        'deletedAt': deletedAt.toIso8601String(),
+        'entries': entries.map((e) => e.toJson()).toList(),
+      };
+
+  factory DeletedCashBookSection.fromJson(Map<String, dynamic> json) {
+    final rawEntries = json['entries'] is List ? json['entries'] as List : [];
+    return DeletedCashBookSection(
+      sectionName: (json['sectionName'] as String? ?? CashBookEntry.defaultSection).trim(),
+      deletedAt: DateTime.tryParse(json['deletedAt'] as String? ?? '') ?? DateTime.now(),
+      entries: rawEntries
+          .whereType<Map>()
+          .map((e) => CashBookEntry.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
+    );
+  }
 }
 
