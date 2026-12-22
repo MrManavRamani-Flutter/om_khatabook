@@ -14,6 +14,7 @@ class CashBookColumnCard extends StatefulWidget {
   final ValueChanged<CashBookEntry> onView;
   final ValueChanged<CashBookEntry> onEdit;
   final ValueChanged<CashBookEntry> onDelete;
+  final ValueChanged<CashBookEntry>? onShare;
 
   const CashBookColumnCard({
     super.key,
@@ -24,6 +25,7 @@ class CashBookColumnCard extends StatefulWidget {
     required this.onView,
     required this.onEdit,
     required this.onDelete,
+    this.onShare,
   });
 
   @override
@@ -130,12 +132,27 @@ class _CashBookColumnCardState extends State<CashBookColumnCard> {
                 ),
                 AppExcelColumn<CashBookEntry>(
                   label: 'Actions',
-                  fixedWidth: 108,
+                  fixedWidth: 136,
                   align: TextAlign.right,
                   cellBuilder: (_, item, _) => Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (widget.onShare != null)
+                        IconButton(
+                          tooltip: 'Share (WhatsApp / Telegram / SMS)',
+                          icon: const Icon(
+                            Icons.share_outlined,
+                            size: 16,
+                            color: AppColors.cashInGreen,
+                          ),
+                          style: IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            minimumSize: const Size(28, 28),
+                            padding: const EdgeInsets.all(4),
+                          ),
+                          onPressed: () => widget.onShare!(item),
+                        ),
                       IconButton(
                         tooltip: 'View',
                         icon: const Icon(Icons.visibility_outlined, size: 16),

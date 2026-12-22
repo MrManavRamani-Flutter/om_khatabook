@@ -503,10 +503,26 @@ class SummaryReportsView extends StatelessWidget {
                             msgHi.writeln(
                                 'कृपया शीघ्र भुगतान करने की कृपा करें। धन्यवाद!');
 
+                            final msgGu = StringBuffer()
+                              ..writeln('*${provider.companyName}*')
+                              ..writeln('તારીખ: $dateStr')
+                              ..writeln('નમસ્તે *${row.partyName}* જી,')
+                              ..writeln(
+                                'ચુકવણી રિમાઇન્ડર: તમારી કુલ બાકી રકમ *$amtStr* છે.',
+                              );
+                            if (overdue60 > 0) {
+                              msgGu.writeln(
+                                'ઓવરડ્યુ (>60 દિવસ): *${Formatters.currency(overdue60)}*.',
+                              );
+                            }
+                            msgGu.writeln(
+                                'કૃપા કરીને વહેલી તકે ચુકવણી કરવા વિનંતી. આભાર!');
+
                             WhatsAppShareService.launchWhatsAppText(
                               context,
                               msgEn.toString(),
                               hindiText: msgHi.toString(),
+                              gujaratiText: msgGu.toString(),
                               senderPhone: provider.companyPhone,
                               receiverPhone: party?.phone,
                               date: DateTime.now(),

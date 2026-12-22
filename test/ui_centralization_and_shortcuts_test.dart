@@ -1712,6 +1712,7 @@ void main() {
                       ctx,
                       'Initial Reminder',
                       hindiText: 'प्रारंभिक अनुस्मारक',
+                      gujaratiText: 'પ્રારંભિક રિમાઇન્ડર',
                       senderPhone: '9825012345',
                       receiverPhone: '9876543210',
                       date: DateTime(2026, 12, 22),
@@ -1736,18 +1737,30 @@ void main() {
       expect(find.text('WhatsApp'), findsOneWidget);
       expect(find.text('Telegram'), findsOneWidget);
       expect(find.text('SMS'), findsOneWidget);
-      expect(find.text('Send All'), findsOneWidget);
+      expect(find.text('Send (1)'), findsOneWidget);
+
+      await tester.tap(find.text('Telegram'));
+      await tester.pumpAndSettle();
+      expect(find.text('Send (2)'), findsOneWidget);
+
+      await tester.tap(find.text('SMS'));
+      await tester.pumpAndSettle();
+      expect(find.text('Send All (3)'), findsOneWidget);
 
       await tester.tap(find.text('हिंदी (Hindi)'));
       await tester.pumpAndSettle();
       expect(find.text('प्रारंभिक अनुस्मारक'), findsOneWidget);
 
+      await tester.tap(find.text('ગુજરાતી (Gujarati)'));
+      await tester.pumpAndSettle();
+      expect(find.text('પ્રારંભિક રિમાઇન્ડર'), findsOneWidget);
+
       final fields = find.byType(TextFormField);
-      await tester.enterText(fields.at(2), 'Edited Hindi Msg');
+      await tester.enterText(fields.at(2), 'Edited Gujarati Msg');
       await tester.tap(find.text('Copy'));
       await tester.pumpAndSettle();
       expect(shareResult, isTrue);
-      expect(copiedText, contains('Edited Hindi Msg'));
+      expect(copiedText, contains('Edited Gujarati Msg'));
       expect(copiedText, contains('9825012345'));
       expect(find.text('Message copied to clipboard!'), findsOneWidget);
     });
@@ -1805,6 +1818,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('All Sections'), findsOneWidget);
       expect(find.text('FACTORY OPENING CASH'), findsOneWidget);
+
+      // Tap Share button on a single Cash Book item
+      final shareEntryBtn =
+          find.widgetWithIcon(IconButton, Icons.share_outlined).first;
+      await tester.ensureVisible(shareEntryBtn);
+      await tester.pumpAndSettle();
+      tester.widget<IconButton>(shareEntryBtn).onPressed!.call();
+      await tester.pumpAndSettle();
+      expect(find.text('Share Cash Book Entry'), findsOneWidget);
+      expect(find.text('ગુજરાતી (Gujarati)'), findsOneWidget);
+      await tester.tap(find.text('ગુજરાતી (Gujarati)'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('ઓમ માવતર ગ્રુપ'), findsOneWidget);
+      expect(find.text('ગુજરાતી (Gujarati)'), findsOneWidget);
+      await tester.tap(find.text('ગુજરાતી (Gujarati)'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('ઓમ માવતર ગ્રુપ'), findsOneWidget);
     });
   });
 }

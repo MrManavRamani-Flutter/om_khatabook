@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../models/cash_book_entry.dart';
 import '../models/income_expense_entry.dart';
 import '../providers/challan_provider.dart';
 import '../theme/app_colors.dart';
@@ -83,12 +84,13 @@ class WhatsAppShareService {
     return _openExternalUrl(Uri.parse(url));
   }
 
-  /// Opens an **Editable Message Dialog** with English/Hindi language toggle,
-  /// editable Sender/Receiver phone numbers, and WhatsApp / Telegram / SMS / Send All.
+  /// Opens an **Editable Message Dialog** with English / Hindi / Gujarati language toggle,
+  /// editable Sender/Receiver phone numbers, and multi-choice WhatsApp / Telegram / SMS.
   static Future<bool> launchWhatsAppText(
     BuildContext context,
     String text, {
     String? hindiText,
+    String? gujaratiText,
     String? senderPhone,
     String? receiverPhone,
     DateTime? date,
@@ -113,10 +115,17 @@ class WhatsAppShareService {
           dateStr: effectiveDate,
           amountStr: effectiveAmount,
         );
+    final autoGujarati = gujaratiText ??
+        _buildDefaultGujaratiFallback(
+          englishText: text,
+          dateStr: effectiveDate,
+          amountStr: effectiveAmount,
+        );
 
     final result = await showDialog<
         ({
-          String choice,
+          String action,
+          Set<String> channels,
           String text,
           String sender,
           String receiver,
@@ -126,6 +135,7 @@ class WhatsAppShareService {
       builder: (ctx) => _EditableShareMessageDialog(
         initialEnglishText: text,
         initialHindiText: autoHindi,
+        initialGujaratiText: autoGujarati,
         initialSenderPhone: defaultSender ?? '',
         initialReceiverPhone: receiverPhone ?? '',
         title: title,
@@ -133,7 +143,6 @@ class WhatsAppShareService {
     );
 
     if (result == null) return false;
-    final choice = result.choice;
     final finalMsg = result.text.trim();
     if (finalMsg.isEmpty) return false;
 
@@ -145,26 +154,44 @@ class WhatsAppShareService {
 
     await Clipboard.setData(ClipboardData(text: fullMsg));
 
-    bool opened = false;
-    String statusMsg = 'Message copied to clipboard!';
-    if (choice == 'whatsapp') {
-      opened = await sendWhatsAppDirect(fullMsg, receiverPhone: receiver);
-      statusMsg = successMessage ?? 'WhatsApp opened & message copied!';
-    } else if (choice == 'telegram') {
-      opened = await sendTelegramDirect(fullMsg);
-      statusMsg = 'Telegram opened & message copied!';
-    } else if (choice == 'sms') {
-      opened = await sendSmsDirect(fullMsg, receiverPhone: receiver);
-      statusMsg = 'SMS app opened & message copied!';
-    } else if (choice == 'both') {
-      final w = await sendWhatsAppDirect(fullMsg, receiverPhone: receiver);
-      final t = await sendTelegramDirect(fullMsg);
-      final s = await sendSmsDirect(fullMsg, receiverPhone: receiver);
-      opened = w || t || s;
-      statusMsg = 'WhatsApp, Telegram & SMS opened! Message copied.';
-    } else if (choice == 'copy') {
-      opened = true;
+    if (result.action == 'copy') {
+      if (context.mounted) {
+        AppSnackBar.show(
+          context,
+          message: 'Message copied to clipboard!',
+          icon: Icons.check_circle,
+          backgroundColor: AppColors.excelDark,
+        );
+      }
+      return true;
     }
+
+    final selected = result.channels;
+    if (selected.isEmpty) return false;
+
+    bool opened = false;
+    final sentNames = <String>[];
+    if (selected.contains('whatsapp')) {
+      final w = await sendWhatsAppDirect(fullMsg, receiverPhone: receiver);
+      opened = opened || w;
+      sentNames.add('WhatsApp');
+    }
+    if (selected.contains('telegram')) {
+      final t = await sendTelegramDirect(fullMsg);
+      opened = opened || t;
+      sentNames.add('Telegram');
+    }
+    if (selected.contains('sms')) {
+      final s = await sendSmsDirect(fullMsg, receiverPhone: receiver);
+      opened = opened || s;
+      sentNames.add('SMS');
+    }
+
+    final statusMsg = sentNames.length == 1 &&
+            sentNames.first == 'WhatsApp' &&
+            successMessage != null
+        ? successMessage
+        : '${sentNames.join(' + ')} opened (${result.language})! Message copied.';
 
     if (context.mounted) {
       AppSnackBar.show(
@@ -197,10 +224,142 @@ class WhatsAppShareService {
     return sb.toString();
   }
 
+  static String _buildDefaultGujaratiFallback({
+    required String englishText,
+    required String dateStr,
+    String? amountStr,
+  }) {
+    final sb = StringBuffer()
+      ..writeln('🙏 *નમસ્તે*,')
+      ..writeln('📅 *તારીખ:* $dateStr');
+    if (amountStr != null && amountStr.isNotEmpty) {
+      sb.writeln('💰 *રકમ:* $amountStr');
+    }
+    sb
+      ..writeln('--------------------------------')
+      ..writeln(englishText.trim())
+      ..writeln('--------------------------------')
+      ..writeln('_આભાર!_');
+    return sb.toString();
+  }
+
+  /// Shares a single Cash Book entry (Green Cash In / Red Cash Out) in English, Hindi, or Gujarati.
+  static Future<bool> shareCashBookEntry(
+    BuildContext context,
+    CashBookEntry entry,
+  ) async {
+    final isIn = entry.isCashIn;
+    final dateText = Formatters.date(entry.date);
+    final amountText = Formatters.currency(entry.amount);
+    final sec = entry.effectiveSection;
+    final notesLineEn =
+        entry.notes.trim().isNotEmpty ? '\n📝 *Notes:* ${entry.notes.trim()}' : '';
+    final notesLineHi =
+        entry.notes.trim().isNotEmpty ? '\n📝 *नोट्स:* ${entry.notes.trim()}' : '';
+    final notesLineGu =
+        entry.notes.trim().isNotEmpty ? '\n📝 *નોંધ:* ${entry.notes.trim()}' : '';
+
+    final en = '''*OM MAVTAR GROUP — CASH BOOK*
+*${isIn ? 'CASH IN (GREEN)' : 'CASH OUT (RED)'}*
+--------------------------------
+📂 *Section:* $sec
+📅 *Date:* $dateText
+📌 *Description:* ${entry.description}
+💰 *Amount:* $amountText$notesLineEn
+--------------------------------
+_Om Mavtar Group Khata Book_''';
+
+    final hi = '''*ओम मावतार ग्रुप — कैश बुक*
+*${isIn ? 'कैश इन (जमा / GREEN)' : 'कैश आउट (खर्च / RED)'}*
+--------------------------------
+📂 *सेक्शन:* $sec
+📅 *दिनांक:* $dateText
+📌 *विवरण:* ${entry.description}
+💰 *राशि:* $amountText$notesLineHi
+--------------------------------
+_ओम मावतार ग्रुप खाता बुक_''';
+
+    final gu = '''*ઓમ માવતર ગ્રુપ — કેશ બુક*
+*${isIn ? 'કેશ ઇન (જમા / GREEN)' : 'કેશ આઉટ (ખર્ચ / RED)'}*
+--------------------------------
+📂 *સેક્શન:* $sec
+📅 *તારીખ:* $dateText
+📌 *વિગત:* ${entry.description}
+💰 *રકમ:* $amountText$notesLineGu
+--------------------------------
+_ઓમ માવતર ગ્રુપ ખાતા બુક_''';
+
+    return launchWhatsAppText(
+      context,
+      en,
+      hindiText: hi,
+      gujaratiText: gu,
+      date: entry.date,
+      amount: entry.amount,
+      title: 'Share Cash Book Entry',
+    );
+  }
+
+  /// Shares a Cash Book section summary (Green / Red / Blue) in English, Hindi, or Gujarati.
+  static Future<bool> shareCashBookSection(
+    BuildContext context, {
+    required String sectionName,
+    required double totalIn,
+    required double totalOut,
+    required double balance,
+    DateTime? lastDate,
+  }) async {
+    final dateText = Formatters.date(lastDate ?? DateTime.now());
+    final inStr = Formatters.currency(totalIn);
+    final outStr = Formatters.currency(totalOut);
+    final balStr = Formatters.currency(balance);
+
+    final en = '''*OM MAVTAR GROUP — CASH BOOK SUMMARY*
+📂 *Section:* $sectionName
+📅 *Date:* $dateText
+--------------------------------
+🟢 *Cash In (Green):* $inStr
+🔴 *Cash Out (Red):* $outStr
+🔵 *Total Balance (Blue):* $balStr
+--------------------------------
+_Om Mavtar Group Khata Book_''';
+
+    final hi = '''*ओम मावतार ग्रुप — कैश बुक सारांश*
+📂 *सेक्शन:* $sectionName
+📅 *दिनांक:* $dateText
+--------------------------------
+🟢 *कैश इन (हरा):* $inStr
+🔴 *कैश आउट (लाल):* $outStr
+🔵 *कुल शेष राशि (नीला):* $balStr
+--------------------------------
+_ओम मावतार ग्रुप खाता बुक_''';
+
+    final gu = '''*ઓમ માવતર ગ્રુપ — કેશ બુક સારાંશ*
+📂 *સેક્શન:* $sectionName
+📅 *તારીખ:* $dateText
+--------------------------------
+🟢 *કેશ ઇન (લીલો):* $inStr
+🔴 *કેશ આઉટ (લાલ):* $outStr
+🔵 *કુલ બેલેન્સ (વાદળી):* $balStr
+--------------------------------
+_ઓમ માવતર ગ્રુપ ખાતા બુક_''';
+
+    return launchWhatsAppText(
+      context,
+      en,
+      hindiText: hi,
+      gujaratiText: gu,
+      date: lastDate ?? DateTime.now(),
+      amount: balance,
+      title: 'Share Section: $sectionName',
+    );
+  }
+
   /// Formats and shares a single expense or income entry to WhatsApp / Telegram / SMS
   static Future<void> shareEntry(BuildContext context, IncomeExpenseEntry entry) async {
     final typeLabel = entry.isExpense ? 'EXPENSE DETAILS' : 'INCOME DETAILS';
     final typeLabelHi = entry.isExpense ? 'खर्च विवरण' : 'आय विवरण';
+    final typeLabelGu = entry.isExpense ? 'ખર્ચની વિગત' : 'આવકની વિગત';
     final amountText = Formatters.currency(entry.amount);
     final dateText = Formatters.date(entry.date);
 
@@ -234,10 +393,26 @@ class WhatsAppShareService {
       ..writeln('--------------------------------')
       ..writeln('_ओम मावतार ग्रुप खाता बुक_');
 
+    final sbGu = StringBuffer()
+      ..writeln('*ઓમ માવતર ગ્રુપ*')
+      ..writeln('*$typeLabelGu*')
+      ..writeln('--------------------------------')
+      ..writeln('📌 *વિગત:* ${entry.particular}')
+      ..writeln('🏷️ *કેટેગરી:* ${entry.category}')
+      ..writeln('📅 *તારીખ:* $dateText')
+      ..writeln('💰 *રકમ:* $amountText');
+    if (entry.notes.trim().isNotEmpty) {
+      sbGu.writeln('📝 *નોંધ:* ${entry.notes.trim()}');
+    }
+    sbGu
+      ..writeln('--------------------------------')
+      ..writeln('_ઓમ માવતર ગ્રુપ ખાતા બુક_');
+
     await launchWhatsAppText(
       context,
       sbEn.toString(),
       hindiText: sbHi.toString(),
+      gujaratiText: sbGu.toString(),
       date: entry.date,
       amount: entry.amount,
       successMessage: 'Opening share for "${entry.particular}" ($amountText)... Copied to clipboard!',
@@ -489,6 +664,7 @@ class WhatsAppShareService {
 class _EditableShareMessageDialog extends StatefulWidget {
   final String initialEnglishText;
   final String initialHindiText;
+  final String initialGujaratiText;
   final String initialSenderPhone;
   final String initialReceiverPhone;
   final String title;
@@ -496,6 +672,7 @@ class _EditableShareMessageDialog extends StatefulWidget {
   const _EditableShareMessageDialog({
     required this.initialEnglishText,
     required this.initialHindiText,
+    required this.initialGujaratiText,
     required this.initialSenderPhone,
     required this.initialReceiverPhone,
     required this.title,
@@ -514,12 +691,15 @@ class _EditableShareMessageDialogState
   String _language = 'English';
   late String _englishDraft;
   late String _hindiDraft;
+  late String _gujaratiDraft;
+  final Set<String> _selectedChannels = {'whatsapp'};
 
   @override
   void initState() {
     super.initState();
     _englishDraft = widget.initialEnglishText;
     _hindiDraft = widget.initialHindiText;
+    _gujaratiDraft = widget.initialGujaratiText;
     _msgController = TextEditingController(text: _englishDraft);
     _senderController = TextEditingController(text: widget.initialSenderPhone);
     _receiverController =
@@ -539,27 +719,29 @@ class _EditableShareMessageDialogState
     setState(() {
       if (_language == 'English') {
         _englishDraft = _msgController.text;
-      } else {
+      } else if (_language == 'Hindi') {
         _hindiDraft = _msgController.text;
+      } else {
+        _gujaratiDraft = _msgController.text;
       }
       _language = lang;
-      _msgController.text = lang == 'Hindi' ? _hindiDraft : _englishDraft;
+      _msgController.text = lang == 'Hindi'
+          ? _hindiDraft
+          : (lang == 'Gujarati' ? _gujaratiDraft : _englishDraft);
     });
   }
 
-  ({
-    String choice,
-    String text,
-    String sender,
-    String receiver,
-    String language,
-  }) _result(String choice) => (
-        choice: choice,
-        text: _msgController.text,
-        sender: _senderController.text,
-        receiver: _receiverController.text,
-        language: _language,
-      );
+  void _toggleChannel(String ch) {
+    setState(() {
+      if (_selectedChannels.contains(ch)) {
+        if (_selectedChannels.length > 1) {
+          _selectedChannels.remove(ch);
+        }
+      } else {
+        _selectedChannels.add(ch);
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -575,25 +757,36 @@ class _EditableShareMessageDialogState
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
           ),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'English', label: Text('English', style: TextStyle(fontSize: 11.5))),
-              ButtonSegment(value: 'Hindi', label: Text('हिंदी (Hindi)', style: TextStyle(fontSize: 11.5))),
-            ],
-            selected: {_language},
-            onSelectionChanged: (s) {
-              if (s.isNotEmpty) _switchLanguage(s.first);
-            },
-          ),
         ],
       ),
       content: SizedBox(
-        width: 540,
+        width: 560,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(
+                    value: 'English',
+                    label: Text('English', style: TextStyle(fontSize: 11.5)),
+                  ),
+                  ButtonSegment(
+                    value: 'Hindi',
+                    label: Text('हिंदी (Hindi)', style: TextStyle(fontSize: 11.5)),
+                  ),
+                  ButtonSegment(
+                    value: 'Gujarati',
+                    label: Text('ગુજરાતી (Gujarati)', style: TextStyle(fontSize: 11.5)),
+                  ),
+                ],
+                selected: {_language},
+                onSelectionChanged: (s) {
+                  if (s.isNotEmpty) _switchLanguage(s.first);
+                },
+              ),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
@@ -633,13 +826,39 @@ class _EditableShareMessageDialogState
               ),
               const SizedBox(height: 10),
               Text(
-                'Edit message below ($_language) before sending to WhatsApp, Telegram, SMS, or All:',
+                'Select one or multiple channels:',
                 style: TextStyle(
                   fontSize: 12,
+                  fontWeight: FontWeight.w600,
                   color: AppColors.mutedBodyText(context),
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  FilterChip(
+                    avatar: const Icon(Icons.chat, size: 15, color: AppColors.cashInGreen),
+                    label: const Text('WhatsApp', style: TextStyle(fontSize: 12)),
+                    selected: _selectedChannels.contains('whatsapp'),
+                    onSelected: (_) => _toggleChannel('whatsapp'),
+                  ),
+                  FilterChip(
+                    avatar: const Icon(Icons.send_rounded, size: 15, color: AppColors.infoBlue),
+                    label: const Text('Telegram', style: TextStyle(fontSize: 12)),
+                    selected: _selectedChannels.contains('telegram'),
+                    onSelected: (_) => _toggleChannel('telegram'),
+                  ),
+                  FilterChip(
+                    avatar: Icon(Icons.sms_outlined, size: 15, color: AppColors.primary),
+                    label: const Text('SMS', style: TextStyle(fontSize: 12)),
+                    selected: _selectedChannels.contains('sms'),
+                    onSelected: (_) => _toggleChannel('sms'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
               TextFormField(
                 controller: _msgController,
                 maxLines: 7,
@@ -647,7 +866,7 @@ class _EditableShareMessageDialogState
                 validator: (_) => null,
                 style: const TextStyle(fontSize: 12.5, height: 1.4),
                 decoration: InputDecoration(
-                  labelText: 'Message Text ($_language)',
+                  labelText: 'Message Text ($_language - Editable)',
                   alignLabelWithHint: true,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
@@ -664,45 +883,36 @@ class _EditableShareMessageDialogState
           child: const Text('Cancel'),
         ),
         OutlinedButton.icon(
-          onPressed: () => Navigator.of(context).pop(_result('copy')),
+          onPressed: () => Navigator.of(context).pop((
+            action: 'copy',
+            channels: <String>{},
+            text: _msgController.text,
+            sender: _senderController.text,
+            receiver: _receiverController.text,
+            language: _language,
+          )),
           icon: const Icon(Icons.copy, size: 15),
           label: const Text('Copy'),
-        ),
-        ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.excelDark,
-            foregroundColor: AppColors.white,
-          ),
-          onPressed: () => Navigator.of(context).pop(_result('whatsapp')),
-          icon: const Icon(Icons.chat, size: 15),
-          label: const Text('WhatsApp'),
-        ),
-        ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.infoBlue,
-            foregroundColor: AppColors.white,
-          ),
-          onPressed: () => Navigator.of(context).pop(_result('telegram')),
-          icon: const Icon(Icons.send_rounded, size: 15),
-          label: const Text('Telegram'),
-        ),
-        ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.cashInGreen,
-            foregroundColor: AppColors.white,
-          ),
-          onPressed: () => Navigator.of(context).pop(_result('sms')),
-          icon: const Icon(Icons.sms_outlined, size: 15),
-          label: const Text('SMS'),
         ),
         ElevatedButton.icon(
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.primary,
             foregroundColor: AppColors.white,
           ),
-          onPressed: () => Navigator.of(context).pop(_result('both')),
-          icon: const Icon(Icons.all_inclusive_rounded, size: 15),
-          label: const Text('Send All'),
+          onPressed: () => Navigator.of(context).pop((
+            action: 'send',
+            channels: Set<String>.from(_selectedChannels),
+            text: _msgController.text,
+            sender: _senderController.text,
+            receiver: _receiverController.text,
+            language: _language,
+          )),
+          icon: const Icon(Icons.send_rounded, size: 15),
+          label: Text(
+            _selectedChannels.length == 3
+                ? 'Send All (3)'
+                : 'Send (${_selectedChannels.length})',
+          ),
         ),
       ],
     );

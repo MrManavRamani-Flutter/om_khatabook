@@ -5,6 +5,7 @@ import '../models/cash_book_entry.dart';
 import '../models/challan_entry.dart';
 import '../providers/challan_provider.dart';
 import '../services/export_service.dart';
+import '../services/whatsapp_share_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_snack_bar.dart';
@@ -140,6 +141,14 @@ class _CashBookViewState extends State<CashBookView> {
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
             child: const Text(AppStrings.close),
+          ),
+          AppSecondaryButton(
+            label: 'Share',
+            icon: Icons.share_outlined,
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              WhatsAppShareService.shareCashBookEntry(context, entry);
+            },
           ),
           AppSecondaryButton(
             label: AppStrings.edit,
@@ -471,6 +480,8 @@ class _CashBookViewState extends State<CashBookView> {
                       entries: filteredIn,
                       total: totalIn,
                       onView: (item) => _openViewDialog(context, item),
+                      onShare: (item) =>
+                          WhatsAppShareService.shareCashBookEntry(context, item),
                       onEdit: (item) => CashBookEntryDialog.show(
                         context,
                         initialType: CashBookType.cashIn,
@@ -487,6 +498,8 @@ class _CashBookViewState extends State<CashBookView> {
                       entries: filteredOut,
                       total: totalOut,
                       onView: (item) => _openViewDialog(context, item),
+                      onShare: (item) =>
+                          WhatsAppShareService.shareCashBookEntry(context, item),
                       onEdit: (item) => CashBookEntryDialog.show(
                         context,
                         initialType: CashBookType.cashOut,
@@ -504,6 +517,8 @@ class _CashBookViewState extends State<CashBookView> {
                 entries: filteredIn,
                 total: totalIn,
                 onView: (item) => _openViewDialog(context, item),
+                onShare: (item) =>
+                    WhatsAppShareService.shareCashBookEntry(context, item),
                 onEdit: (item) => CashBookEntryDialog.show(
                   context,
                   initialType: CashBookType.cashIn,
@@ -518,6 +533,8 @@ class _CashBookViewState extends State<CashBookView> {
                 entries: filteredOut,
                 total: totalOut,
                 onView: (item) => _openViewDialog(context, item),
+                onShare: (item) =>
+                    WhatsAppShareService.shareCashBookEntry(context, item),
                 onEdit: (item) => CashBookEntryDialog.show(
                   context,
                   initialType: CashBookType.cashOut,
@@ -679,7 +696,7 @@ class _CashBookViewState extends State<CashBookView> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 76),
+                const SizedBox(width: 108),
               ],
             ),
           ),
@@ -834,10 +851,31 @@ class _CashBookViewState extends State<CashBookView> {
                       ),
                     ),
                     SizedBox(
-                      width: 76,
+                      width: 108,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
+                          IconButton(
+                            tooltip: 'Share ${s.sectionName} (WhatsApp / Telegram / SMS)',
+                            icon: const Icon(
+                              Icons.share_outlined,
+                              size: 17,
+                              color: AppColors.cashInGreen,
+                            ),
+                            style: IconButton.styleFrom(
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              minimumSize: const Size(28, 28),
+                              padding: const EdgeInsets.all(4),
+                            ),
+                            onPressed: () => WhatsAppShareService.shareCashBookSection(
+                              context,
+                              sectionName: s.sectionName,
+                              totalIn: s.totalIn,
+                              totalOut: s.totalOut,
+                              balance: s.balance,
+                              lastDate: s.lastOutEntry?.date ?? s.lastInEntry?.date,
+                            ),
+                          ),
                           PopupMenuButton<CashBookType>(
                             tooltip: 'Add Green / Red Entry to ${s.sectionName}',
                             padding: EdgeInsets.zero,
@@ -955,7 +993,7 @@ class _CashBookViewState extends State<CashBookView> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 76),
+                  const SizedBox(width: 108),
                 ],
               ),
             ),
