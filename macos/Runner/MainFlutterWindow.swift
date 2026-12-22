@@ -42,6 +42,12 @@ class MainFlutterWindow: NSWindow {
     }
 
     super.awakeFromNib()
+
+    if let savedPreset = UserDefaults.standard.string(
+      forKey: "flutter.om_selected_logo_preset_v1"
+    ), !savedPreset.isEmpty {
+      _ = applyBundleAndDesktopIcon(preset: savedPreset)
+    }
   }
 
   private func applyBundleAndDesktopIcon(preset: String) -> Bool {
@@ -57,15 +63,24 @@ class MainFlutterWindow: NSWindow {
     NSApplication.shared.applicationIconImage = image
 
     // 2. Update Finder / Desktop / Applications bundle icon without breaking code signature
-    let targets = [
+    var targets = [
       bundlePath,
       "/Applications/OM Mavtar Khata Book.app",
       NSHomeDirectory() + "/Desktop/OM Mavtar Khata Book.app",
     ]
+    if let desktopUrl = FileManager.default.urls(
+      for: .desktopDirectory,
+      in: .userDomainMask
+    ).first {
+      targets.append(
+        desktopUrl.appendingPathComponent("OM Mavtar Khata Book.app").path
+      )
+    }
     let fm = FileManager.default
     for target in Set(targets) {
       if fm.fileExists(atPath: target) {
         NSWorkspace.shared.setIcon(image, forFile: target, options: [])
+        NSWorkspace.shared.noteFileSystemChanged(target)
       }
     }
     return true

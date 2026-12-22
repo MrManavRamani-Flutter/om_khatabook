@@ -401,7 +401,9 @@ extension _AddEditChallanSaveExt on _AddEditChallanDialogState {
         const SingleActivator(LogicalKeyboardKey.escape): () =>
             Navigator.of(context).pop(),
       },
-      child: Dialog.fullscreen(
+      child: FocusScope(
+        autofocus: true,
+        child: Dialog.fullscreen(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         child: Scaffold(
           appBar: AppBar(
@@ -515,6 +517,7 @@ extension _AddEditChallanSaveExt on _AddEditChallanDialogState {
             ),
           ),
         ),
+      ),
       ),
     );
   }

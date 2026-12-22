@@ -18,7 +18,6 @@ import '../widgets/branding_dialogs.dart';
 import '../widgets/cash_book/cash_book_entry_dialog.dart';
 import '../widgets/export_report_dialog.dart';
 import '../widgets/profit_loss/profit_loss_entry_dialog.dart';
-import '../widgets/shortcuts_cheat_sheet_dialog.dart';
 import 'banks_view.dart';
 import 'cash_book_view.dart';
 import 'challan_list_view.dart';
@@ -67,17 +66,20 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
     final auth = context.read<AuthProvider>();
 
     final pressed = HardwareKeyboard.instance;
-    final hasPrimary = pressed.isMetaPressed || pressed.isControlPressed;
-    final hasShift = pressed.isShiftPressed;
+    final keys = pressed.logicalKeysPressed;
+    final hasPrimary = pressed.isControlPressed ||
+        pressed.isMetaPressed ||
+        keys.contains(LogicalKeyboardKey.controlLeft) ||
+        keys.contains(LogicalKeyboardKey.controlRight) ||
+        keys.contains(LogicalKeyboardKey.metaLeft) ||
+        keys.contains(LogicalKeyboardKey.metaRight);
+    final hasShift = pressed.isShiftPressed ||
+        keys.contains(LogicalKeyboardKey.shiftLeft) ||
+        keys.contains(LogicalKeyboardKey.shiftRight);
     final hasAlt = pressed.isAltPressed;
     if (hasAlt) return false;
 
     final key = event.logicalKey;
-
-    if (!hasPrimary && !hasShift && key == LogicalKeyboardKey.f1) {
-      ShortcutsCheatSheetDialog.show(context);
-      return true;
-    }
 
     if (!hasPrimary) return false;
 
@@ -101,10 +103,6 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
       return false;
     }
 
-    if (key == LogicalKeyboardKey.slash) {
-      ShortcutsCheatSheetDialog.show(context);
-      return true;
-    }
     if (key == LogicalKeyboardKey.keyN && auth.canCreateChallan) {
       _openAddChallan(context);
       return true;
@@ -133,7 +131,21 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
       LogicalKeyboardKey.digit8,
       LogicalKeyboardKey.digit9,
     ];
-    final tabIdx = tabKeys.indexOf(key);
+    const numpadTabKeys = <LogicalKeyboardKey>[
+      LogicalKeyboardKey.numpad1,
+      LogicalKeyboardKey.numpad2,
+      LogicalKeyboardKey.numpad3,
+      LogicalKeyboardKey.numpad4,
+      LogicalKeyboardKey.numpad5,
+      LogicalKeyboardKey.numpad6,
+      LogicalKeyboardKey.numpad7,
+      LogicalKeyboardKey.numpad8,
+      LogicalKeyboardKey.numpad9,
+    ];
+    var tabIdx = tabKeys.indexOf(key);
+    if (tabIdx == -1) {
+      tabIdx = numpadTabKeys.indexOf(key);
+    }
     if (tabIdx != -1) {
       if (_selectedIndex != tabIdx) {
         setState(() => _selectedIndex = tabIdx);
@@ -629,12 +641,6 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                           onPressed: () => _openAddChallan(context),
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      IconButton(
-                        tooltip: AppStrings.shortcutsTooltip,
-                        icon: const Icon(Icons.keyboard_alt_outlined, size: 19),
-                        onPressed: () => ShortcutsCheatSheetDialog.show(context),
-                      ),
                     ],
                   )
                 : Column(
@@ -656,25 +662,6 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                             style: TextStyle(fontWeight: FontWeight.bold),
                           ),
                           onPressed: () => _openAddChallan(context),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 9),
-                            side: BorderSide(color: AppColors.dividerLine(context, alpha: 0.25)),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(9),
-                            ),
-                          ),
-                          icon: Icon(Icons.keyboard_alt_outlined, size: 16, color: AppColors.primary),
-                          label: const Text(
-                            '${AppStrings.keyboardShortcutsBtn} (F1)',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                          ),
-                          onPressed: () => ShortcutsCheatSheetDialog.show(context),
                         ),
                       ),
                     ],

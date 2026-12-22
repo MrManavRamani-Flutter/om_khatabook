@@ -233,7 +233,9 @@ class _CashBookEntryDialogState extends State<CashBookEntryDialog> {
         const SingleActivator(LogicalKeyboardKey.digit2, alt: true): () =>
             setState(() => _type = CashBookType.cashOut),
       },
-      child: Dialog.fullscreen(
+      child: FocusScope(
+        autofocus: true,
+        child: Dialog.fullscreen(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         child: Scaffold(
           appBar: AppBar(
@@ -396,6 +398,7 @@ class _CashBookEntryDialogState extends State<CashBookEntryDialog> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

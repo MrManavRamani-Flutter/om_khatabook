@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// Switches the live macOS Dock icon, Applications `.app` icon, and Desktop `.app` icon
+/// Switches the live macOS Dock / Finder / Desktop icon AND Windows Taskbar / Window icon
 /// between the two bundled OM Mavtar Group logo presets, with optional app restart.
 class AppIconService {
   static const MethodChannel _channel = MethodChannel('om_khatabook/app_icon');
@@ -14,7 +14,7 @@ class AppIconService {
     if (kIsWeb || Platform.environment.containsKey('FLUTTER_TEST')) {
       return true;
     }
-    if (!Platform.isMacOS) {
+    if (!Platform.isMacOS && !Platform.isWindows) {
       return false;
     }
     try {

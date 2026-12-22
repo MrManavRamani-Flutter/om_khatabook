@@ -624,7 +624,9 @@ class _ProfitLossEntryDialogState extends State<ProfitLossEntryDialog> {
               setState(() => _type = EntryType.income),
         },
       },
-      child: Dialog.fullscreen(
+      child: FocusScope(
+        autofocus: true,
+        child: Dialog.fullscreen(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         child: Scaffold(
           appBar: AppBar(
@@ -780,6 +782,7 @@ class _ProfitLossEntryDialogState extends State<ProfitLossEntryDialog> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

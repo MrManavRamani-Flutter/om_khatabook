@@ -132,7 +132,7 @@ void main() {
       expect(hits, 2);
     });
 
-    testWidgets('Sidebar renders single-word navigation labels and F1 / Cmd+2 shortcuts work', (tester) async {
+    testWidgets('Sidebar renders single-word navigation labels, removes shortcut screen, and Ctrl+2 / Ctrl+N / Esc work', (tester) async {
       tester.view.physicalSize = const Size(1280, 860);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -158,7 +158,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify single-word sidebar labels
+      // Verify single-word sidebar labels & shortcut screen removed
       expect(find.text(AppStrings.navChallans), findsOneWidget);
       expect(find.text(AppStrings.navParties), findsOneWidget);
       expect(find.text(AppStrings.navCategories), findsOneWidget);
@@ -167,15 +167,9 @@ void main() {
       expect(find.text(AppStrings.navCashbook), findsOneWidget);
       expect(find.text(AppStrings.navTrash), findsOneWidget);
       expect(find.text(AppStrings.navSettings), findsOneWidget);
+      expect(find.textContaining(AppStrings.keyboardShortcutsBtn), findsNothing);
 
-      // Press F1 to open Keyboard Shortcuts Cheat Sheet
       await tester.sendKeyEvent(LogicalKeyboardKey.f1);
-      await tester.pumpAndSettle();
-      expect(find.text(AppStrings.shortcutsTitle), findsOneWidget);
-      expect(find.text(AppStrings.shortcutsSubtitle), findsOneWidget);
-
-      // Close Cheat Sheet via Esc
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.text(AppStrings.shortcutsTitle), findsNothing);
 
@@ -185,6 +179,17 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pumpAndSettle();
       expect(find.text(AppStrings.partiesDirectoryTitle), findsOneWidget);
+
+      // Test Ctrl + N opens New Challan dialog and Esc closes it
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('New Challan & Bill Entry'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('New Challan & Bill Entry'), findsNothing);
     });
 
     testWidgets('Common UI widgets trigger tap and render centralized colors/strings cleanly', (tester) async {
