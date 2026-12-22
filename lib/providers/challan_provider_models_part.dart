@@ -121,6 +121,8 @@ class CashBookSectionSummary {
   final double totalOut;
   final DateTime? firstInDate;
   final DateTime? lastOutDate;
+  final CashBookEntry? lastInEntry;
+  final CashBookEntry? lastOutEntry;
   final int entryCount;
 
   const CashBookSectionSummary({
@@ -129,6 +131,8 @@ class CashBookSectionSummary {
     required this.totalOut,
     this.firstInDate,
     this.lastOutDate,
+    this.lastInEntry,
+    this.lastOutEntry,
     required this.entryCount,
   });
 
@@ -141,6 +145,8 @@ class _MutableSectionAcc {
   double totalOut = 0.0;
   DateTime? firstIn;
   DateTime? lastOut;
+  CashBookEntry? lastInEntry;
+  CashBookEntry? lastOutEntry;
   int count = 0;
 
   _MutableSectionAcc(this.name);

@@ -7,6 +7,7 @@ import '../providers/challan_provider.dart';
 import '../services/export_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
+import '../widgets/app_snack_bar.dart';
 import '../widgets/cash_book/cash_book_column_card.dart';
 import '../widgets/cash_book/cash_book_entry_dialog.dart';
 import '../widgets/common/app_ui.dart';
@@ -25,6 +26,7 @@ class _CashBookViewState extends State<CashBookView> {
   String _searchQuery = '';
   String _dateFilter = 'all';
   String? _selectedSection; // null = All Sections (Combined)
+  bool _isDetailView = false;
 
   @override
   void dispose() {
@@ -301,9 +303,22 @@ class _CashBookViewState extends State<CashBookView> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AppSectionHeader(
-              title: AppStrings.cashBookTitle,
-              subtitle: 'Green (Cash In) vs Red (Cash Out) • Live In-Hand Balance',
+              title: _isDetailView && _selectedSection != null
+                  ? '${AppStrings.cashBookTitle} • $_selectedSection'
+                  : AppStrings.cashBookTitle,
+              subtitle: _isDetailView && _selectedSection != null
+                  ? 'Section Detail View • Green (Cash In) vs Red (Cash Out)'
+                  : 'Green (Cash In) vs Red (Cash Out) • Live In-Hand Balance',
               actions: [
+                if (_isDetailView)
+                  AppSecondaryButton(
+                    label: 'All Sections',
+                    icon: Icons.arrow_back,
+                    onPressed: () => setState(() {
+                      _isDetailView = false;
+                      _selectedSection = null;
+                    }),
+                  ),
                 AppPrimaryButton(
                   label: '+ ${AppStrings.addCashIn} (Green)',
                   icon: Icons.add_circle_outline,
@@ -399,9 +414,11 @@ class _CashBookViewState extends State<CashBookView> {
             ),
             const SizedBox(height: 16),
 
-            // SECTION-WISE SEPARATE CASH SUMMARY (GREEN | RED | BLUE | +)
-            _buildSectionSplitCard(context, provider, isDark),
-            const SizedBox(height: 16),
+            // SECTION-WISE SEPARATE CASH SUMMARY (GREEN | RED | BLUE | + | VIEW)
+            if (!_isDetailView) ...[
+              _buildSectionSplitCard(context, provider, isDark),
+              const SizedBox(height: 16),
+            ],
 
             AppCard(
               padding: const EdgeInsets.all(12),
@@ -592,6 +609,22 @@ class _CashBookViewState extends State<CashBookView> {
                         : s.sectionName;
                   }),
                 ),
+              AppSecondaryButton(
+                label: 'Load Demo Data',
+                icon: Icons.dataset_outlined,
+                onPressed: () async {
+                  final added = await provider.loadDummyCashBookData();
+                  if (!context.mounted) return;
+                  AppSnackBar.show(
+                    context,
+                    message: added > 0
+                        ? 'Loaded $added demo Cash Book entries across 3 sections!'
+                        : 'Demo Cash Book data is already loaded.',
+                    icon: Icons.check_circle,
+                    backgroundColor: AppColors.cashInGreen,
+                  );
+                },
+              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -604,7 +637,7 @@ class _CashBookViewState extends State<CashBookView> {
             child: Row(
               children: [
                 const Expanded(
-                  flex: 3,
+                  flex: 2,
                   child: Text(
                     'SECTION / KHATA',
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
@@ -613,7 +646,7 @@ class _CashBookViewState extends State<CashBookView> {
                 const Expanded(
                   flex: 3,
                   child: Text(
-                    'GREEN (1ST / IN)',
+                    'GREEN (CASH IN • LAST)',
                     textAlign: TextAlign.right,
                     style: TextStyle(
                       fontSize: 11,
@@ -625,7 +658,7 @@ class _CashBookViewState extends State<CashBookView> {
                 const Expanded(
                   flex: 3,
                   child: Text(
-                    'RED (LAST / OUT)',
+                    'RED (CASH OUT • LAST)',
                     textAlign: TextAlign.right,
                     style: TextStyle(
                       fontSize: 11,
@@ -635,7 +668,7 @@ class _CashBookViewState extends State<CashBookView> {
                   ),
                 ),
                 Expanded(
-                  flex: 3,
+                  flex: 2,
                   child: Text(
                     'BLUE (TOTAL BALANCE)',
                     textAlign: TextAlign.right,
@@ -646,7 +679,7 @@ class _CashBookViewState extends State<CashBookView> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 44),
+                const SizedBox(width: 76),
               ],
             ),
           ),
@@ -659,7 +692,7 @@ class _CashBookViewState extends State<CashBookView> {
                     : s.sectionName;
               }),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(
                   color: _selectedSection?.toLowerCase() ==
                           s.sectionName.toLowerCase()
@@ -674,68 +707,199 @@ class _CashBookViewState extends State<CashBookView> {
                 child: Row(
                   children: [
                     Expanded(
+                      flex: 2,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.sectionName,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            '${s.entryCount} entries',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: AppColors.mutedBodyText(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
                       flex: 3,
-                      child: Text(
-                        '${s.sectionName} (${s.entryCount})',
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.bold,
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: AppColors.cashInGreen
+                              .withValues(alpha: isDark ? 0.14 : 0.08),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: AppColors.cashInGreen.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              Formatters.currency(s.totalIn),
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.cashInGreen,
+                              ),
+                            ),
+                            Text(
+                              s.lastInEntry != null
+                                  ? 'Last: ${Formatters.shortDate(s.lastInEntry!.date)} • ${Formatters.currency(s.lastInEntry!.amount)} (${s.lastInEntry!.description})'
+                                  : 'No Cash In yet',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                color: AppColors.mutedBodyText(context),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
                     Expanded(
                       flex: 3,
-                      child: Text(
-                        '${s.firstInDate != null ? "${Formatters.shortDate(s.firstInDate!)} • " : ""}${Formatters.currency(s.totalIn)}',
-                        textAlign: TextAlign.right,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.cashInGreen,
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: AppColors.warningAccent
+                              .withValues(alpha: isDark ? 0.14 : 0.08),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: AppColors.warningAccent
+                                .withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              Formatters.currency(s.totalOut),
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.warningAccent,
+                              ),
+                            ),
+                            Text(
+                              s.lastOutEntry != null
+                                  ? 'Last: ${Formatters.shortDate(s.lastOutEntry!.date)} • ${Formatters.currency(s.lastOutEntry!.amount)} (${s.lastOutEntry!.description})'
+                                  : 'No Cash Out yet',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                color: AppColors.mutedBodyText(context),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
                     Expanded(
-                      flex: 3,
-                      child: Text(
-                        '${s.lastOutDate != null ? "${Formatters.shortDate(s.lastOutDate!)} • " : ""}${Formatters.currency(s.totalOut)}',
-                        textAlign: TextAlign.right,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.warningAccent,
+                      flex: 2,
+                      child: Container(
+                        margin: const EdgeInsets.only(left: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary
+                              .withValues(alpha: isDark ? 0.16 : 0.09),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: AppColors.primary.withValues(alpha: 0.4),
+                          ),
                         ),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        Formatters.currency(s.balance),
-                        textAlign: TextAlign.right,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primary,
+                        child: Text(
+                          Formatters.currency(s.balance),
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary,
+                          ),
                         ),
                       ),
                     ),
                     SizedBox(
-                      width: 44,
-                      child: IconButton(
-                        tooltip: 'Add entry to ${s.sectionName}',
-                        icon: Icon(
-                          Icons.add_box_outlined,
-                          size: 18,
-                          color: AppColors.primary,
-                        ),
-                        constraints: const BoxConstraints(),
-                        padding: const EdgeInsets.all(4),
-                        onPressed: () => CashBookEntryDialog.show(
-                          context,
-                          initialType: CashBookType.cashIn,
-                          initialSection: s.sectionName,
-                        ),
+                      width: 76,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          PopupMenuButton<CashBookType>(
+                            tooltip: 'Add Green / Red Entry to ${s.sectionName}',
+                            padding: EdgeInsets.zero,
+                            icon: Icon(
+                              Icons.add_box_outlined,
+                              size: 18,
+                              color: AppColors.primary,
+                            ),
+                            onSelected: (type) => CashBookEntryDialog.show(
+                              context,
+                              initialType: type,
+                              initialSection: s.sectionName,
+                            ),
+                            itemBuilder: (_) => [
+                              const PopupMenuItem(
+                                value: CashBookType.cashIn,
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.add_circle_outline,
+                                        size: 16,
+                                        color: AppColors.cashInGreen),
+                                    SizedBox(width: 8),
+                                    Text('Add Cash In (Green)',
+                                        style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.cashInGreen)),
+                                  ],
+                                ),
+                              ),
+                              const PopupMenuItem(
+                                value: CashBookType.cashOut,
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.remove_circle_outline,
+                                        size: 16,
+                                        color: AppColors.warningAccent),
+                                    SizedBox(width: 8),
+                                    Text('Add Cash Out (Red)',
+                                        style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.warningAccent)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          IconButton(
+                            tooltip: 'View ${s.sectionName} Detail',
+                            icon: const Icon(Icons.visibility_outlined, size: 17),
+                            style: IconButton.styleFrom(
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              minimumSize: const Size(28, 28),
+                              padding: const EdgeInsets.all(4),
+                            ),
+                            onPressed: () => setState(() {
+                              _selectedSection = s.sectionName;
+                              _isDetailView = true;
+                            }),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -749,7 +913,7 @@ class _CashBookViewState extends State<CashBookView> {
               child: Row(
                 children: [
                   const Expanded(
-                    flex: 3,
+                    flex: 2,
                     child: Text(
                       'ALL SECTIONS TOTAL',
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
@@ -780,7 +944,7 @@ class _CashBookViewState extends State<CashBookView> {
                     ),
                   ),
                   Expanded(
-                    flex: 3,
+                    flex: 2,
                     child: Text(
                       Formatters.currency(grandBal),
                       textAlign: TextAlign.right,
@@ -791,7 +955,7 @@ class _CashBookViewState extends State<CashBookView> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 44),
+                  const SizedBox(width: 76),
                 ],
               ),
             ),

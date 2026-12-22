@@ -464,25 +464,55 @@ class SummaryReportsView extends StatelessWidget {
                           padding: const EdgeInsets.all(4),
                           onPressed: () {
                             final provider = context.read<ChallanProvider>();
+                            final party = provider.parties
+                                .where((p) =>
+                                    p.name.toLowerCase() ==
+                                    row.partyName.toLowerCase())
+                                .firstOrNull;
                             final overdue60 =
                                 row.bucket61to90 + row.bucket90Plus;
-                            final msg = StringBuffer()
+                            final dateStr = Formatters.date(DateTime.now());
+                            final amtStr = Formatters.currency(row.totalPending);
+                            final msgEn = StringBuffer()
                               ..writeln('*${provider.companyName}*')
+                              ..writeln('Date: $dateStr')
                               ..writeln('Namaste *${row.partyName}*,')
                               ..writeln(
-                                'Gentle payment reminder: Total Pending Balance is *${Formatters.currency(row.totalPending)}*.',
+                                'Gentle payment reminder: Total Pending Amount is *$amtStr*.',
                               );
                             if (overdue60 > 0) {
-                              msg.writeln(
+                              msgEn.writeln(
                                 'Overdue (>60 Days): *${Formatters.currency(overdue60)}*.',
                               );
                             }
-                            msg.writeln('Kindly arrange payment at the earliest. Thank you!');
+                            msgEn.writeln(
+                                'Kindly arrange payment at the earliest. Thank you!');
+
+                            final msgHi = StringBuffer()
+                              ..writeln('*${provider.companyName}*')
+                              ..writeln('दिनांक: $dateStr')
+                              ..writeln('नमस्ते *${row.partyName}* जी,')
+                              ..writeln(
+                                'भुगतान अनुस्मारक: आपकी कुल बकाया राशि *$amtStr* है।',
+                              );
+                            if (overdue60 > 0) {
+                              msgHi.writeln(
+                                'अतिदेय (>60 दिन): *${Formatters.currency(overdue60)}*।',
+                              );
+                            }
+                            msgHi.writeln(
+                                'कृपया शीघ्र भुगतान करने की कृपा करें। धन्यवाद!');
+
                             WhatsAppShareService.launchWhatsAppText(
                               context,
-                              msg.toString(),
+                              msgEn.toString(),
+                              hindiText: msgHi.toString(),
+                              senderPhone: provider.companyPhone,
+                              receiverPhone: party?.phone,
+                              date: DateTime.now(),
+                              amount: row.totalPending,
                               successMessage:
-                                  'WhatsApp reminder ready & copied for ${row.partyName}.',
+                                  'Reminder ready & copied for ${row.partyName}.',
                             );
                           },
                         ),

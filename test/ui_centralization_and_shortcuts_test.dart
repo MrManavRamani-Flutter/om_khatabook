@@ -1682,7 +1682,7 @@ void main() {
       expect(provider.selectedLogoPreset, StorageService.classicLogoAsset);
     });
 
-    testWidgets('WhatsAppShareService opens Editable Message Dialog with WhatsApp, Telegram & Send Both options', (tester) async {
+    testWidgets('WhatsAppShareService opens Editable Message Dialog with WhatsApp, Telegram, SMS, Numbers & Hindi/English toggle', (tester) async {
       tester.view.physicalSize = const Size(1280, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -1711,6 +1711,11 @@ void main() {
                     shareResult = await WhatsAppShareService.launchWhatsAppText(
                       ctx,
                       'Initial Reminder',
+                      hindiText: 'प्रारंभिक अनुस्मारक',
+                      senderPhone: '9825012345',
+                      receiverPhone: '9876543210',
+                      date: DateTime(2026, 12, 22),
+                      amount: 15000,
                     );
                   },
                   child: const Text('Share'),
@@ -1726,19 +1731,28 @@ void main() {
 
       expect(find.text('Edit & Send Message'), findsOneWidget);
       expect(find.text('Initial Reminder'), findsOneWidget);
+      expect(find.text('9825012345'), findsOneWidget);
+      expect(find.text('9876543210'), findsOneWidget);
       expect(find.text('WhatsApp'), findsOneWidget);
       expect(find.text('Telegram'), findsOneWidget);
-      expect(find.text('Send Both'), findsOneWidget);
+      expect(find.text('SMS'), findsOneWidget);
+      expect(find.text('Send All'), findsOneWidget);
 
-      await tester.enterText(find.byType(TextFormField), 'Edited Custom Msg');
+      await tester.tap(find.text('हिंदी (Hindi)'));
+      await tester.pumpAndSettle();
+      expect(find.text('प्रारंभिक अनुस्मारक'), findsOneWidget);
+
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(2), 'Edited Hindi Msg');
       await tester.tap(find.text('Copy'));
       await tester.pumpAndSettle();
       expect(shareResult, isTrue);
-      expect(copiedText, 'Edited Custom Msg');
+      expect(copiedText, contains('Edited Hindi Msg'));
+      expect(copiedText, contains('9825012345'));
       expect(find.text('Message copied to clipboard!'), findsOneWidget);
     });
 
-    testWidgets('CashBookView calculates separate section-wise Green/Red/Blue balances and restores sections', (tester) async {
+    testWidgets('CashBookView calculates separate section-wise Green/Red/Blue balances, Last entries, Demo Data & Detail View', (tester) async {
       tester.view.physicalSize = const Size(1440, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -1749,53 +1763,17 @@ void main() {
       final provider = ChallanProvider(storage);
       await provider.initialize();
 
-      await provider.addCashBookSection('FACTORY');
-      await provider.addCashBookSection('HOME');
-
-      await provider.addCashBookEntry(CashBookEntry(
-        id: 'sec_1',
-        type: CashBookType.cashIn,
-        date: DateTime(2026, 12, 20),
-        description: 'Main In',
-        amount: 30000,
-        sectionName: CashBookEntry.defaultSection,
-        createdAt: DateTime(2026, 12, 20),
-      ));
-      await provider.addCashBookEntry(CashBookEntry(
-        id: 'sec_2',
-        type: CashBookType.cashIn,
-        date: DateTime(2026, 12, 21),
-        description: 'Factory In',
-        amount: 40000,
-        sectionName: 'FACTORY',
-        createdAt: DateTime(2026, 12, 21),
-      ));
-      await provider.addCashBookEntry(CashBookEntry(
-        id: 'sec_3',
-        type: CashBookType.cashIn,
-        date: DateTime(2026, 12, 22),
-        description: 'Home In',
-        amount: 30000,
-        sectionName: 'HOME',
-        createdAt: DateTime(2026, 12, 22),
-      ));
-      await provider.addCashBookEntry(CashBookEntry(
-        id: 'sec_4',
-        type: CashBookType.cashOut,
-        date: DateTime(2026, 12, 22),
-        description: 'Factory Exp',
-        amount: 5000,
-        sectionName: 'FACTORY',
-        createdAt: DateTime(2026, 12, 22),
-      ));
+      final demoAdded = await provider.loadDummyCashBookData();
+      expect(demoAdded, 13);
 
       final summaries = provider.cashBookSectionSummaries;
       expect(summaries.length, 3);
-      final factorySum = summaries.firstWhere((s) => s.sectionName == 'FACTORY');
-      expect(factorySum.totalIn, 40000);
-      expect(factorySum.totalOut, 5000);
-      expect(factorySum.balance, 35000);
-      expect(provider.cashBookBalance, 95000);
+      final mainSum = summaries.firstWhere((s) => s.sectionName == 'MAIN CASH');
+      expect(mainSum.totalIn, 40000);
+      expect(mainSum.totalOut, 31760);
+      expect(mainSum.balance, 8240);
+      expect(mainSum.lastInEntry?.description, 'PB AE CASH AAPEL');
+      expect(mainSum.lastOutEntry?.description, 'CHAA');
 
       // Backup & Restore roundtrip preserves sections
       final backupJson = await storage.exportBackupJson();
@@ -1817,6 +1795,16 @@ void main() {
 
       expect(find.text('Section-Wise Cash Split (Green | Red | Blue)'), findsOneWidget);
       expect(find.text('ALL SECTIONS TOTAL'), findsOneWidget);
+      expect(find.textContaining('PB AE CASH AAPEL'), findsWidgets);
+      expect(find.textContaining('CHAA'), findsWidgets);
+
+      // Tap View icon on FACTORY section to open its 2-column detail view
+      final viewBtn = find.byTooltip('View FACTORY Detail');
+      await tester.ensureVisible(viewBtn);
+      await tester.tap(viewBtn);
+      await tester.pumpAndSettle();
+      expect(find.text('All Sections'), findsOneWidget);
+      expect(find.text('FACTORY OPENING CASH'), findsOneWidget);
     });
   });
 }

@@ -216,11 +216,15 @@ class AppSectionHeader extends StatelessWidget {
         Expanded(child: titleBlock),
         if (actions.isNotEmpty) ...[
           const SizedBox(width: 12),
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: actions,
+          Flexible(
+            flex: 2,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 10,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: actions,
+            ),
           ),
         ],
       ],

@@ -91,10 +91,22 @@ extension ChallanProviderAnalyticsExt on ChallanProvider {
         if (acc.firstIn == null || e.date.isBefore(acc.firstIn!)) {
           acc.firstIn = e.date;
         }
+        if (acc.lastInEntry == null ||
+            e.date.isAfter(acc.lastInEntry!.date) ||
+            (e.date.isAtSameMomentAs(acc.lastInEntry!.date) &&
+                e.createdAt.isAfter(acc.lastInEntry!.createdAt))) {
+          acc.lastInEntry = e;
+        }
       } else {
         acc.totalOut += e.amount;
         if (acc.lastOut == null || e.date.isAfter(acc.lastOut!)) {
           acc.lastOut = e.date;
+        }
+        if (acc.lastOutEntry == null ||
+            e.date.isAfter(acc.lastOutEntry!.date) ||
+            (e.date.isAtSameMomentAs(acc.lastOutEntry!.date) &&
+                e.createdAt.isAfter(acc.lastOutEntry!.createdAt))) {
+          acc.lastOutEntry = e;
         }
       }
     }
@@ -106,10 +118,155 @@ extension ChallanProviderAnalyticsExt on ChallanProvider {
             totalOut: a.totalOut,
             firstInDate: a.firstIn,
             lastOutDate: a.lastOut,
+            lastInEntry: a.lastInEntry,
+            lastOutEntry: a.lastOutEntry,
             entryCount: a.count,
           ),
         )
         .toList();
+  }
+
+  /// Loads realistic dummy data across 3 Cash Book sections (MAIN CASH, FACTORY, HOME)
+  /// without duplicating entries if already present.
+  Future<int> loadDummyCashBookData() async {
+    final samples = <CashBookEntry>[
+      CashBookEntry(
+        id: 'demo_cb_main_in_1',
+        type: CashBookType.cashIn,
+        date: DateTime(2026, 12, 13),
+        description: 'PB AE CASH AAPEL',
+        amount: 40000,
+        sectionName: CashBookEntry.defaultSection,
+        createdAt: DateTime(2026, 12, 13, 9, 0),
+      ),
+      CashBookEntry(
+        id: 'demo_cb_main_out_1',
+        type: CashBookType.cashOut,
+        date: DateTime(2026, 12, 20),
+        description: 'CHAA',
+        amount: 330,
+        sectionName: CashBookEntry.defaultSection,
+        createdAt: DateTime(2026, 12, 20, 10, 0),
+      ),
+      CashBookEntry(
+        id: 'demo_cb_main_out_2',
+        type: CashBookType.cashOut,
+        date: DateTime(2026, 12, 18),
+        description: '3 MTR TAP',
+        amount: 60,
+        sectionName: CashBookEntry.defaultSection,
+        createdAt: DateTime(2026, 12, 18, 11, 0),
+      ),
+      CashBookEntry(
+        id: 'demo_cb_main_out_3',
+        type: CashBookType.cashOut,
+        date: DateTime(2026, 12, 18),
+        description: 'SPOTLIFETR',
+        amount: 900,
+        sectionName: CashBookEntry.defaultSection,
+        createdAt: DateTime(2026, 12, 18, 12, 0),
+      ),
+      CashBookEntry(
+        id: 'demo_cb_main_out_4',
+        type: CashBookType.cashOut,
+        date: DateTime(2026, 12, 17),
+        description: 'THINER',
+        amount: 400,
+        sectionName: CashBookEntry.defaultSection,
+        createdAt: DateTime(2026, 12, 17, 13, 0),
+      ),
+      CashBookEntry(
+        id: 'demo_cb_main_out_5',
+        type: CashBookType.cashOut,
+        date: DateTime(2026, 12, 14),
+        description: 'KAMLA NO MAL AAVEL TEMPO BHADU',
+        amount: 600,
+        sectionName: CashBookEntry.defaultSection,
+        createdAt: DateTime(2026, 12, 14, 14, 0),
+      ),
+      CashBookEntry(
+        id: 'demo_cb_main_out_6',
+        type: CashBookType.cashOut,
+        date: DateTime(2026, 12, 13),
+        description: 'BEADS MACHINE PARTS',
+        amount: 8750,
+        sectionName: CashBookEntry.defaultSection,
+        createdAt: DateTime(2026, 12, 13, 15, 0),
+      ),
+      CashBookEntry(
+        id: 'demo_cb_main_out_7',
+        type: CashBookType.cashOut,
+        date: DateTime(2026, 12, 13),
+        description: 'PARCEL',
+        amount: 720,
+        sectionName: CashBookEntry.defaultSection,
+        createdAt: DateTime(2026, 12, 13, 16, 0),
+      ),
+      CashBookEntry(
+        id: 'demo_cb_main_out_8',
+        type: CashBookType.cashOut,
+        date: DateTime(2026, 12, 13),
+        description: 'RAMJI NE AAPEL DIESEL+ OTHER EXPENSE',
+        amount: 20000,
+        sectionName: CashBookEntry.defaultSection,
+        createdAt: DateTime(2026, 12, 13, 17, 0),
+      ),
+      CashBookEntry(
+        id: 'demo_cb_fac_in_1',
+        type: CashBookType.cashIn,
+        date: DateTime(2026, 12, 15),
+        description: 'FACTORY OPENING CASH',
+        amount: 30000,
+        sectionName: 'FACTORY',
+        createdAt: DateTime(2026, 12, 15, 9, 0),
+      ),
+      CashBookEntry(
+        id: 'demo_cb_fac_out_1',
+        type: CashBookType.cashOut,
+        date: DateTime(2026, 12, 19),
+        description: 'KARIGAR ADVANCE',
+        amount: 12500,
+        sectionName: 'FACTORY',
+        createdAt: DateTime(2026, 12, 19, 18, 0),
+      ),
+      CashBookEntry(
+        id: 'demo_cb_home_in_1',
+        type: CashBookType.cashIn,
+        date: DateTime(2026, 12, 16),
+        description: 'HOME CASH RESERVE',
+        amount: 30000,
+        sectionName: 'HOME',
+        createdAt: DateTime(2026, 12, 16, 10, 0),
+      ),
+      CashBookEntry(
+        id: 'demo_cb_home_out_1',
+        type: CashBookType.cashOut,
+        date: DateTime(2026, 12, 21),
+        description: 'GROCERY & ELECTRICITY',
+        amount: 9000,
+        sectionName: 'HOME',
+        createdAt: DateTime(2026, 12, 21, 19, 0),
+      ),
+    ];
+
+    int added = 0;
+    for (final s in samples) {
+      if (!_cashBookSections
+          .any((sec) => sec.toLowerCase() == s.effectiveSection.toLowerCase())) {
+        _cashBookSections.add(s.effectiveSection);
+      }
+      if (!_cashBookEntries.any((e) => e.id == s.id)) {
+        _cashBookEntries.add(s);
+        added++;
+      }
+    }
+    if (added > 0) {
+      _cashBookEntries.sort((a, b) => b.date.compareTo(a.date));
+      await _storage.saveCashBookSections(_cashBookSections);
+      await _storage.saveCashBookEntries(_cashBookEntries);
+      notifyListeners();
+    }
+    return added;
   }
 
   Future<void> addCashBookSection(String name) async {
