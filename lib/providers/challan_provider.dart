@@ -266,8 +266,8 @@ class ChallanProvider extends ChangeNotifier {
   }) async {
     _selectedLogoPreset = assetPath;
     _appLogoBase64 = '';
-    _storage.setSelectedLogoPreset(assetPath);
-    _storage.setAppLogoBase64('');
+    await _storage.setSelectedLogoPreset(assetPath);
+    await _storage.setAppLogoBase64('');
     notifyListeners();
     await AppIconService.applyAppIconPreset(
       assetPath,

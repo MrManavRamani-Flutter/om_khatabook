@@ -26,12 +26,14 @@ class MainFlutterWindow: NSWindow {
       let args = call.arguments as? [String: Any]
       let preset = args?["preset"] as? String ?? "assets/logo/app_logo.png"
       let shouldRestart = args?["restart"] as? Bool ?? false
+      UserDefaults.standard.set(preset, forKey: "flutter.om_selected_logo_preset_v1")
+      UserDefaults.standard.synchronize()
       let ok = self?.applyBundleAndDesktopIcon(preset: preset) ?? false
       result(ok)
 
       if shouldRestart {
         let bundlePath = Bundle.main.bundlePath
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
           let task = Process()
           task.launchPath = "/usr/bin/open"
           task.arguments = ["-n", bundlePath]
@@ -50,19 +52,34 @@ class MainFlutterWindow: NSWindow {
     }
   }
 
+  private func resizedIcon(_ source: NSImage, size: NSSize = NSSize(width: 512, height: 512)) -> NSImage {
+    let dest = NSImage(size: size)
+    dest.lockFocus()
+    NSGraphicsContext.current?.imageInterpolation = .high
+    source.draw(
+      in: NSRect(origin: .zero, size: size),
+      from: NSRect(origin: .zero, size: source.size),
+      operation: .copy,
+      fraction: 1.0
+    )
+    dest.unlockFocus()
+    return dest
+  }
+
   private func applyBundleAndDesktopIcon(preset: String) -> Bool {
     let bundlePath = Bundle.main.bundlePath
     let assetPath = bundlePath
       + "/Contents/Frameworks/App.framework/Resources/flutter_assets/"
       + preset
-    guard let image = NSImage(contentsOfFile: assetPath) else {
+    guard let rawImage = NSImage(contentsOfFile: assetPath) else {
       return false
     }
+    let image = resizedIcon(rawImage)
 
     // 1. Update live Dock icon immediately
     NSApplication.shared.applicationIconImage = image
 
-    // 2. Update Finder / Desktop / Applications bundle icon without breaking code signature
+    // 2. Clear previous Finder custom Icon\r cache first, then apply new icon
     var targets = [
       bundlePath,
       "/Applications/OM Mavtar Khata Book.app",
@@ -77,9 +94,13 @@ class MainFlutterWindow: NSWindow {
       )
     }
     let fm = FileManager.default
+    let isDefault = !preset.contains("classic")
     for target in Set(targets) {
       if fm.fileExists(atPath: target) {
-        NSWorkspace.shared.setIcon(image, forFile: target, options: [])
+        NSWorkspace.shared.setIcon(nil, forFile: target, options: [])
+        if !isDefault {
+          NSWorkspace.shared.setIcon(image, forFile: target, options: [])
+        }
         NSWorkspace.shared.noteFileSystemChanged(target)
       }
     }

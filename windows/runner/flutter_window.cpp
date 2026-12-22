@@ -32,11 +32,11 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
 
-  auto icon_channel =
+  icon_channel_ =
       std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
           flutter_controller_->engine()->messenger(), "om_khatabook/app_icon",
           &flutter::StandardMethodCodec::GetInstance());
-  icon_channel->SetMethodCallHandler(
+  icon_channel_->SetMethodCallHandler(
       [this](const flutter::MethodCall<flutter::EncodableValue>& call,
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
                  result) {
@@ -79,10 +79,14 @@ bool FlutterWindow::OnCreate() {
           if (big_icon != nullptr) {
             SendMessageW(hwnd, WM_SETICON, ICON_BIG,
                          reinterpret_cast<LPARAM>(big_icon));
+            SetClassLongPtrW(hwnd, GCLP_HICON,
+                             reinterpret_cast<LONG_PTR>(big_icon));
           }
           if (small_icon != nullptr) {
             SendMessageW(hwnd, WM_SETICON, ICON_SMALL,
                          reinterpret_cast<LPARAM>(small_icon));
+            SetClassLongPtrW(hwnd, GCLP_HICONSM,
+                             reinterpret_cast<LONG_PTR>(small_icon));
           }
           ok = (big_icon != nullptr || small_icon != nullptr);
         }
