@@ -604,36 +604,36 @@ class BankAccountAutocompleteField extends StatelessWidget {
             color: Theme.of(context).cardColor,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 220, maxWidth: 360),
-              child: ListView.builder(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(vertical: 4),
-                shrinkWrap: true,
-                itemCount: list.length,
-                itemBuilder: (_, idx) {
-                  final b = list[idx];
-                  return ListTile(
-                    dense: true,
-                    leading: Icon(
-                      Icons.account_balance,
-                      size: 16,
-                      color: AppColors.primary,
-                    ),
-                    title: Text(
-                      b.bankName,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.bold,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: list.map((b) {
+                    return ListTile(
+                      dense: true,
+                      leading: Icon(
+                        Icons.account_balance,
+                        size: 16,
+                        color: AppColors.primary,
                       ),
-                    ),
-                    subtitle: Text(
-                      [
-                        if (b.accountName.isNotEmpty) b.accountName,
-                        if (b.accountNumber.isNotEmpty) 'A/c ${b.accountNumber}',
-                      ].join(' • '),
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                    onTap: () => onOptionSelected(b),
-                  );
-                },
+                      title: Text(
+                        b.bankName,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      subtitle: Text(
+                        [
+                          if (b.accountName.isNotEmpty) b.accountName,
+                          if (b.accountNumber.isNotEmpty) 'A/c ${b.accountNumber}',
+                        ].join(' • '),
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                      onTap: () => onOptionSelected(b),
+                    );
+                  }).toList(),
+                ),
               ),
             ),
           ),

@@ -1,0 +1,357 @@
+part of 'challan_provider.dart';
+
+extension ChallanProviderAnalyticsExt on ChallanProvider {
+  // --- PROFIT & LOSS / INCOME & EXPENSES ---
+  List<IncomeExpenseEntry> get incomeExpenseEntries =>
+      _incomeExpenseEntries.where((e) => !e.isDeleted).toList();
+
+  List<IncomeExpenseEntry> get allExpenses =>
+      incomeExpenseEntries.where((e) => e.isExpense).toList();
+
+  List<IncomeExpenseEntry> get allCustomIncomes =>
+      incomeExpenseEntries.where((e) => e.isIncome).toList();
+
+  Future<void> addIncomeExpenseEntry(IncomeExpenseEntry entry) async {
+    _incomeExpenseEntries.insert(0, entry);
+    await _storage.saveIncomeExpenseEntries(_incomeExpenseEntries);
+    await logAction(
+      action: AuditAction.create,
+      entityType: AuditEntityType.challan,
+      entityId: entry.id,
+      entityTitle: '${entry.type.name.toUpperCase()}: ${entry.particular}',
+      performedBy: 'OM MAVTAR',
+      userRole: 'MASTER',
+      description: 'Added ${entry.type.name} entry: ${entry.particular} (${Formatters.currency(entry.amount)})',
+    );
+    notifyListeners();
+  }
+
+  Future<void> updateIncomeExpenseEntry(IncomeExpenseEntry updated) async {
+    final idx = _incomeExpenseEntries.indexWhere((e) => e.id == updated.id);
+    if (idx != -1) {
+      _incomeExpenseEntries[idx] = updated;
+      await _storage.saveIncomeExpenseEntries(_incomeExpenseEntries);
+      await logAction(
+        action: AuditAction.update,
+        entityType: AuditEntityType.challan,
+        entityId: updated.id,
+        entityTitle: '${updated.type.name.toUpperCase()}: ${updated.particular}',
+        performedBy: 'OM MAVTAR',
+        userRole: 'MASTER',
+        description: 'Updated ${updated.type.name} entry: ${updated.particular} (${Formatters.currency(updated.amount)})',
+      );
+      notifyListeners();
+    }
+  }
+
+  Future<void> deleteIncomeExpenseEntry(String id) async {
+    final idx = _incomeExpenseEntries.indexWhere((e) => e.id == id);
+    if (idx != -1) {
+      final removed = _incomeExpenseEntries[idx];
+      _incomeExpenseEntries.removeAt(idx);
+      await _storage.saveIncomeExpenseEntries(_incomeExpenseEntries);
+      await logAction(
+        action: AuditAction.permanentDelete,
+        entityType: AuditEntityType.challan,
+        entityId: removed.id,
+        entityTitle: '${removed.type.name.toUpperCase()}: ${removed.particular}',
+        performedBy: 'OM MAVTAR',
+        userRole: 'MASTER',
+        description: 'Deleted ${removed.type.name} entry: ${removed.particular}',
+      );
+      notifyListeners();
+    }
+  }
+
+  // --- LEDGER CATEGORY ITEMS (EXPENSES & INCOME PRESETS) ---
+  List<LedgerCategoryItem> get ledgerCategoryItems =>
+      List.unmodifiable(_ledgerCategoryItems);
+
+  List<LedgerCategoryItem> get expenseCategoryItems =>
+      _ledgerCategoryItems.where((i) => i.isExpense).toList();
+
+  List<LedgerCategoryItem> get incomeCategoryItems =>
+      _ledgerCategoryItems.where((i) => i.isIncome).toList();
+
+  // --- CASH BOOK (GREEN-RED LEDGER) ---
+  List<CashBookEntry> get cashBookEntries => List.unmodifiable(_cashBookEntries);
+  List<CashBookEntry> get cashBookInEntries =>
+      _cashBookEntries.where((e) => e.isCashIn).toList();
+  List<CashBookEntry> get cashBookOutEntries =>
+      _cashBookEntries.where((e) => e.isCashOut).toList();
+  double get cashBookTotalIn =>
+      _cashBookEntries.where((e) => e.isCashIn).fold(0.0, (s, e) => s + e.amount);
+  double get cashBookTotalOut =>
+      _cashBookEntries.where((e) => e.isCashOut).fold(0.0, (s, e) => s + e.amount);
+  double get cashBookBalance => cashBookTotalIn - cashBookTotalOut;
+  double get cashBookAlertLimit => _cashBookAlertLimit;
+  bool get isCashBookLowBalance =>
+      (_cashBookAlertLimit > 0 && cashBookBalance <= _cashBookAlertLimit) ||
+      cashBookBalance < 0;
+
+  Future<void> addCashBookEntry(CashBookEntry entry) async {
+    _cashBookEntries.insert(0, entry);
+    _cashBookEntries.sort((a, b) => b.date.compareTo(a.date));
+    await _storage.saveCashBookEntries(_cashBookEntries);
+    await logAction(
+      action: AuditAction.create,
+      entityType: AuditEntityType.challan,
+      entityId: entry.id,
+      entityTitle: 'CASH BOOK (${entry.isCashIn ? "IN" : "OUT"}): ${entry.description}',
+      performedBy: 'OM MAVTAR',
+      userRole: 'MASTER',
+      description: 'Added Cash Book ${entry.isCashIn ? "Cash In (Green)" : "Cash Out (Red)"}: ${entry.description} (${Formatters.currency(entry.amount)})',
+    );
+    notifyListeners();
+  }
+
+  Future<void> updateCashBookEntry(CashBookEntry updated) async {
+    final idx = _cashBookEntries.indexWhere((e) => e.id == updated.id);
+    if (idx != -1) {
+      _cashBookEntries[idx] = updated;
+      _cashBookEntries.sort((a, b) => b.date.compareTo(a.date));
+      await _storage.saveCashBookEntries(_cashBookEntries);
+      await logAction(
+        action: AuditAction.update,
+        entityType: AuditEntityType.challan,
+        entityId: updated.id,
+        entityTitle: 'CASH BOOK (${updated.isCashIn ? "IN" : "OUT"}): ${updated.description}',
+        performedBy: 'OM MAVTAR',
+        userRole: 'MASTER',
+        description: 'Updated Cash Book entry: ${updated.description} (${Formatters.currency(updated.amount)})',
+      );
+      notifyListeners();
+    }
+  }
+
+  Future<void> deleteCashBookEntry(String id) async {
+    final idx = _cashBookEntries.indexWhere((e) => e.id == id);
+    if (idx != -1) {
+      final removed = _cashBookEntries.removeAt(idx);
+      await _storage.saveCashBookEntries(_cashBookEntries);
+      await logAction(
+        action: AuditAction.permanentDelete,
+        entityType: AuditEntityType.challan,
+        entityId: removed.id,
+        entityTitle: 'CASH BOOK (${removed.isCashIn ? "IN" : "OUT"}): ${removed.description}',
+        performedBy: 'OM MAVTAR',
+        userRole: 'MASTER',
+        description: 'Deleted Cash Book entry: ${removed.description} (${Formatters.currency(removed.amount)})',
+      );
+      notifyListeners();
+    }
+  }
+
+  Future<void> setCashBookAlertLimit(double limit) async {
+    _cashBookAlertLimit = limit < 0 ? 0.0 : limit;
+    await _storage.setCashBookAlertLimit(_cashBookAlertLimit);
+    await logAction(
+      action: AuditAction.settingsChange,
+      entityType: AuditEntityType.settings,
+      entityId: 'cash_book_limit',
+      entityTitle: 'Cash Book Alert Limit',
+      performedBy: 'OM MAVTAR',
+      userRole: 'MASTER',
+      description: 'Updated Cash Book Low Balance Alert Limit to ${Formatters.currency(_cashBookAlertLimit)}',
+    );
+    notifyListeners();
+  }
+
+  Future<void> addLedgerCategoryItem(LedgerCategoryItem item) async {
+    _ledgerCategoryItems.insert(0, item);
+    await _storage.saveLedgerCategoryItems(_ledgerCategoryItems);
+    await logAction(
+      action: AuditAction.create,
+      entityType: AuditEntityType.challan,
+      entityId: item.id,
+      entityTitle: '${item.type.name.toUpperCase()} ITEM: ${item.name}',
+      performedBy: 'OM MAVTAR',
+      userRole: 'MASTER',
+      description: 'Added ${item.type.name} category item: ${item.name} (${item.category})',
+    );
+    notifyListeners();
+  }
+
+  Future<void> updateLedgerCategoryItem(LedgerCategoryItem updated) async {
+    final idx = _ledgerCategoryItems.indexWhere((i) => i.id == updated.id);
+    if (idx != -1) {
+      _ledgerCategoryItems[idx] = updated;
+      await _storage.saveLedgerCategoryItems(_ledgerCategoryItems);
+      await logAction(
+        action: AuditAction.update,
+        entityType: AuditEntityType.challan,
+        entityId: updated.id,
+        entityTitle: '${updated.type.name.toUpperCase()} ITEM: ${updated.name}',
+        performedBy: 'OM MAVTAR',
+        userRole: 'MASTER',
+        description: 'Updated ${updated.type.name} category item: ${updated.name}',
+      );
+      notifyListeners();
+    }
+  }
+
+  Future<void> deleteLedgerCategoryItem(String id) async {
+    final idx = _ledgerCategoryItems.indexWhere((i) => i.id == id);
+    if (idx != -1) {
+      final removed = _ledgerCategoryItems[idx];
+      _ledgerCategoryItems.removeAt(idx);
+      await _storage.saveLedgerCategoryItems(_ledgerCategoryItems);
+      await logAction(
+        action: AuditAction.permanentDelete,
+        entityType: AuditEntityType.challan,
+        entityId: removed.id,
+        entityTitle: '${removed.type.name.toUpperCase()} ITEM: ${removed.name}',
+        performedBy: 'OM MAVTAR',
+        userRole: 'MASTER',
+        description: 'Deleted ${removed.type.name} category item: ${removed.name}',
+      );
+      notifyListeners();
+    }
+  }
+
+  Future<void> resetDefaultLedgerCategoryItems() async {
+    _ledgerCategoryItems = LedgerCategoryItem.defaultItems();
+    await _storage.saveLedgerCategoryItems(_ledgerCategoryItems);
+    notifyListeners();
+  }
+
+  // --- CHALLAN DESCRIPTIONS & SIZES ---
+  List<String> get challanDescriptions => List.unmodifiable(_challanDescriptions);
+  List<String> get challanSizes => List.unmodifiable(_challanSizes);
+
+  /// Combined searchable presets: every `Desc - Size`, plus standalone `Desc` and `Size`.
+  List<String> get combinedDescriptionSizeOptions {
+    final results = <String>[];
+    final seen = <String>{};
+    for (final desc in _challanDescriptions) {
+      for (final size in _challanSizes) {
+        final combo = '$desc - $size';
+        if (seen.add(combo.toUpperCase())) results.add(combo);
+      }
+      if (seen.add(desc.toUpperCase())) results.add(desc);
+    }
+    for (final size in _challanSizes) {
+      if (seen.add(size.toUpperCase())) results.add(size);
+    }
+    return results;
+  }
+
+  Future<void> addChallanDescription(String value) async {
+    final clean = formatCasedText(value.trim());
+    if (clean.isEmpty) return;
+    if (_challanDescriptions.any((d) => d.toLowerCase() == clean.toLowerCase())) {
+      return;
+    }
+    _challanDescriptions.insert(0, clean);
+    await _storage.saveChallanDescriptions(_challanDescriptions);
+    notifyListeners();
+  }
+
+  Future<void> updateChallanDescription(int index, String newValue) async {
+    if (index < 0 || index >= _challanDescriptions.length) return;
+    final clean = formatCasedText(newValue.trim());
+    if (clean.isEmpty) return;
+    _challanDescriptions[index] = clean;
+    await _storage.saveChallanDescriptions(_challanDescriptions);
+    notifyListeners();
+  }
+
+  Future<void> deleteChallanDescription(int index) async {
+    if (index < 0 || index >= _challanDescriptions.length) return;
+    _challanDescriptions.removeAt(index);
+    await _storage.saveChallanDescriptions(_challanDescriptions);
+    notifyListeners();
+  }
+
+  Future<void> addChallanSize(String value) async {
+    final clean = formatCasedText(value.trim());
+    if (clean.isEmpty) return;
+    if (_challanSizes.any((s) => s.toLowerCase() == clean.toLowerCase())) {
+      return;
+    }
+    _challanSizes.insert(0, clean);
+    await _storage.saveChallanSizes(_challanSizes);
+    notifyListeners();
+  }
+
+  Future<void> updateChallanSize(int index, String newValue) async {
+    if (index < 0 || index >= _challanSizes.length) return;
+    final clean = formatCasedText(newValue.trim());
+    if (clean.isEmpty) return;
+    _challanSizes[index] = clean;
+    await _storage.saveChallanSizes(_challanSizes);
+    notifyListeners();
+  }
+
+  Future<void> deleteChallanSize(int index) async {
+    if (index < 0 || index >= _challanSizes.length) return;
+    _challanSizes.removeAt(index);
+    await _storage.saveChallanSizes(_challanSizes);
+    notifyListeners();
+  }
+
+  Future<void> resetDefaultDescriptionsAndSizes() async {
+    _challanDescriptions =
+        List<String>.from(StorageService.defaultChallanDescriptions);
+    _challanSizes = List<String>.from(StorageService.defaultChallanSizes);
+    await _storage.saveChallanDescriptions(_challanDescriptions);
+    await _storage.saveChallanSizes(_challanSizes);
+    notifyListeners();
+  }
+
+  // --- BANK ACCOUNTS (CHEQUE DEPOSIT MASTER) ---
+  List<BankAccount> get bankAccounts => List.unmodifiable(_bankAccounts);
+
+  Future<bool> addBankAccount({
+    required String bankName,
+    required String accountName,
+    required String accountNumber,
+    String ifscCode = '',
+  }) async {
+    final cleanBank = formatCasedText(bankName.trim());
+    final cleanAccName = formatCasedText(accountName.trim());
+    final cleanAccNo = accountNumber.trim().toUpperCase();
+    final cleanIfsc = ifscCode.trim().toUpperCase();
+    if (cleanBank.isEmpty) return false;
+
+    final isDuplicate = _bankAccounts.any(
+      (b) =>
+          b.bankName.trim().toLowerCase() == cleanBank.toLowerCase() &&
+          b.accountNumber.trim().toUpperCase() == cleanAccNo,
+    );
+    if (isDuplicate) return false;
+
+    final account = BankAccount(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      bankName: cleanBank,
+      accountName: cleanAccName,
+      accountNumber: cleanAccNo,
+      ifscCode: cleanIfsc,
+      createdAt: DateTime.now(),
+    );
+    _bankAccounts.insert(0, account);
+    await _storage.saveBankAccounts(_bankAccounts);
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> updateBankAccount(BankAccount updated) async {
+    final idx = _bankAccounts.indexWhere((b) => b.id == updated.id);
+    if (idx == -1) return;
+    _bankAccounts[idx] = updated.copyWith(
+      bankName: formatCasedText(updated.bankName.trim()),
+      accountName: formatCasedText(updated.accountName.trim()),
+      accountNumber: updated.accountNumber.trim().toUpperCase(),
+      ifscCode: updated.ifscCode.trim().toUpperCase(),
+    );
+    await _storage.saveBankAccounts(_bankAccounts);
+    notifyListeners();
+  }
+
+  Future<void> deleteBankAccount(String id) async {
+    _bankAccounts.removeWhere((b) => b.id == id);
+    await _storage.saveBankAccounts(_bankAccounts);
+    notifyListeners();
+  }
+
+}

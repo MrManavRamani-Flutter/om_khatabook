@@ -558,7 +558,7 @@ class _ImportBackupDialogState extends State<ImportBackupDialog> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF331515) : const Color(0xFFFEF2F2),
+                    color: AppColors.warningText.withValues(alpha: isDark ? 0.16 : 0.08),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: AppColors.warningText.withValues(alpha: 0.5)),
                   ),
@@ -585,12 +585,12 @@ class _ImportBackupDialogState extends State<ImportBackupDialog> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: _analysis!.isPartialOrLegacy
-                          ? (isDark ? const Color(0xFF2A2000) : const Color(0xFFFFFBEB))
-                          : (isDark ? const Color(0xFF0F291E) : const Color(0xFFECFDF5)),
+                          ? AppColors.pendingText.withValues(alpha: isDark ? 0.16 : 0.08)
+                          : AppColors.successText.withValues(alpha: isDark ? 0.16 : 0.08),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: _analysis!.isPartialOrLegacy
-                            ? const Color(0xFFF59E0B)
+                            ? AppColors.pendingText
                             : AppColors.successText,
                         width: 1.2,
                       ),
@@ -605,7 +605,7 @@ class _ImportBackupDialogState extends State<ImportBackupDialog> {
                                   ? Icons.auto_fix_high
                                   : Icons.check_circle,
                               color: _analysis!.isPartialOrLegacy
-                                  ? const Color(0xFFF59E0B)
+                                  ? AppColors.pendingText
                                   : AppColors.successText,
                               size: 18,
                             ),
@@ -642,7 +642,7 @@ class _ImportBackupDialogState extends State<ImportBackupDialog> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF331515) : const Color(0xFFFEF2F2),
+                      color: AppColors.warningText.withValues(alpha: isDark ? 0.16 : 0.08),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: AppColors.warningText),
                     ),
