@@ -433,5 +433,9 @@ extension StorageServiceBackupExt on StorageService {
     await _prefs.remove(StorageService._keyLedgerCategoryItems);
     await _prefs.remove(StorageService._keyChallanDescriptions);
     await _prefs.remove(StorageService._keyChallanSizes);
+    await _prefs.remove(StorageService._keyBankAccounts);
+    await _prefs.remove(StorageService._keyCashBookEntries);
+    await _prefs.remove(StorageService._keyCashBookSections);
+    await _prefs.remove(StorageService._keyCashBookAlertLimit);
   }
 }

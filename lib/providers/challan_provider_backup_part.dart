@@ -636,6 +636,15 @@ extension ChallanProviderBackupExt on ChallanProvider {
           await _storage.saveChallanSizes(_challanSizes);
         }
       }
+      bool cashSectionsChanged = false;
+      for (final sec in analysis.cashBookSections) {
+        if (!_cashBookSections.any(
+          (s) => s.toLowerCase() == sec.toLowerCase(),
+        )) {
+          _cashBookSections.add(sec);
+          cashSectionsChanged = true;
+        }
+      }
       if (analysis.cashBookEntries.isNotEmpty) {
         for (final entry in analysis.cashBookEntries) {
           if (!_cashBookEntries.any((e) => e.id == entry.id)) {
@@ -645,10 +654,13 @@ extension ChallanProviderBackupExt on ChallanProvider {
             (s) => s.toLowerCase() == entry.effectiveSection.toLowerCase(),
           )) {
             _cashBookSections.add(entry.effectiveSection);
+            cashSectionsChanged = true;
           }
         }
         _cashBookEntries.sort((a, b) => b.date.compareTo(a.date));
         await _storage.saveCashBookEntries(_cashBookEntries);
+      }
+      if (cashSectionsChanged) {
         await _storage.saveCashBookSections(_cashBookSections);
       }
 
