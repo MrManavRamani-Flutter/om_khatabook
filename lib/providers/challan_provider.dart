@@ -993,12 +993,20 @@ class ChallanProvider extends ChangeNotifier {
   }
 
   static bool isSameChallanIdentity(ChallanEntry a, ChallanEntry b) {
+    final noA = a.challanNo.trim().toUpperCase();
+    final noB = b.challanNo.trim().toUpperCase();
+    if (noA.isEmpty || noB.isEmpty) {
+      return a.date.year == b.date.year &&
+          a.date.month == b.date.month &&
+          a.date.day == b.date.day &&
+          a.partyName.trim().toUpperCase() == b.partyName.trim().toUpperCase() &&
+          (a.finalAmount - b.finalAmount).abs() < 0.01;
+    }
     return a.date.year == b.date.year &&
         a.date.month == b.date.month &&
         a.date.day == b.date.day &&
         a.partyName.trim().toUpperCase() == b.partyName.trim().toUpperCase() &&
-        a.challanNo.trim().toUpperCase() == b.challanNo.trim().toUpperCase() &&
-        (a.finalAmount - b.finalAmount).abs() < 0.01;
+        noA == noB;
   }
 
   List<ChallanEntry> findChallanDateAmountMatches(

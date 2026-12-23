@@ -376,7 +376,9 @@ extension ChallanProviderAnalyticsExt on ChallanProvider {
 
     bool entriesAdded = false;
     for (final e in deleted.entries) {
-      if (!_cashBookEntries.any((x) => x.id == e.id)) {
+      if (!_cashBookEntries.any(
+        (x) => x.id == e.id || ChallanProvider.isSameCashBookContent(x, e),
+      )) {
         _cashBookEntries.add(e);
         entriesAdded = true;
       }

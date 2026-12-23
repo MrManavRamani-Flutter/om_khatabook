@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../constants/app_strings.dart';
+import '../models/challan_entry.dart';
 import '../models/income_expense_entry.dart';
 import '../providers/challan_provider.dart';
 import '../services/export_service.dart';
@@ -14,6 +15,7 @@ import '../widgets/password_confirmation_dialog.dart';
 import '../widgets/profit_loss/profit_loss_entry_dialog.dart';
 import '../widgets/profit_loss/profit_loss_ledger_card.dart';
 import '../widgets/profit_loss/profit_loss_summary_cards.dart';
+import '../widgets/view_challan_dialog.dart';
 import '../widgets/app_snack_bar.dart';
 
 part 'net_profit_loss_summary_part.dart';
@@ -399,6 +401,8 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
               ),
             const SizedBox(height: 20),
             _buildPartyWiseChallanSummaryCard(context, calc, isDark),
+            const SizedBox(height: 20),
+            _buildChallanRecordsCard(context, provider, isDark),
           ],
         ),
       ),

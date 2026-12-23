@@ -473,10 +473,19 @@ extension _AddEditChallanSaveExt on _AddEditChallanDialogState {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: _finalAmountController,
-                        builder: (ctx, val, _) {
-                          final amt = double.tryParse(val.text.trim()) ?? 0.0;
+                      AnimatedBuilder(
+                        animation: Listenable.merge([
+                          _finalAmountController,
+                          _challanAmountController,
+                        ]),
+                        builder: (ctx, _) {
+                          final finalAmt =
+                              double.tryParse(_finalAmountController.text.trim()) ??
+                                  0.0;
+                          final challanAmt = double.tryParse(
+                                  _challanAmountController.text.trim()) ??
+                              0.0;
+                          final amt = finalAmt > 0 ? finalAmt : challanAmt;
                           final matches = ctx
                               .read<ChallanProvider>()
                               .findChallanDateAmountMatches(

@@ -375,9 +375,7 @@ extension StorageServiceBackupExt on StorageService {
         if (b['pdfShowQrCode'] is bool) await setPdfShowQrCode(b['pdfShowQrCode'] as bool);
         if (b['pdfShowTerms'] is bool) await setPdfShowTerms(b['pdfShowTerms'] as bool);
         if (b['pdfTermsText'] is String) await setPdfTermsText(b['pdfTermsText'] as String);
-        if (b['autoSyncCashToCashbook'] is bool) {
-          await setAutoSyncCashToCashbook(b['autoSyncCashToCashbook'] as bool);
-        }
+        // Do not re-enable autoSyncCashToCashbook from legacy backups.
         if (b['textCasingStyle'] is String) await setTextCasingStyle(b['textCasingStyle'] as String);
         if (b['ledgerViewMode'] is String) await setLedgerViewMode(b['ledgerViewMode'] as String);
         if (b['partyViewMode'] is String) await setPartyViewMode(b['partyViewMode'] as String);

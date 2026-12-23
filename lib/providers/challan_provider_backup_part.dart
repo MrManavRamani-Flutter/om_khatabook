@@ -903,10 +903,8 @@ extension ChallanProviderBackupExt on ChallanProvider {
       _pdfTermsText = b['pdfTermsText'] as String;
       await _storage.setPdfTermsText(_pdfTermsText);
     }
-    if (b['autoSyncCashToCashbook'] is bool) {
-      _autoSyncCashToCashbook = b['autoSyncCashToCashbook'] as bool;
-      await _storage.setAutoSyncCashToCashbook(_autoSyncCashToCashbook);
-    }
+    // Keep autoSyncCashToCashbook disabled unless explicitly toggled in Settings
+    // so restored old backups never pollute Cash Book with Challan amounts.
     if (b['textCasingStyle'] is String) {
       final savedCasing = b['textCasingStyle'] as String;
       _textCasingStyle = TextCasingStyle.values.firstWhere(
