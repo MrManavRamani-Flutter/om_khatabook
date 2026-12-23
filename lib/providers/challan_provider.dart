@@ -112,7 +112,7 @@ class ChallanProvider extends ChangeNotifier {
   bool _pdfShowQrCode = true;
   bool _pdfShowTerms = true;
   String _pdfTermsText = StorageService.defaultPdfTerms;
-  bool _autoSyncCashToCashbook = true;
+  bool _autoSyncCashToCashbook = false;
   String _companyName = 'OM Mavtar Group';
   String _companyTagline = 'Khata Book Desktop';
   String _companyAddress = 'Ring Road, Surat, Gujarat - 395002';
@@ -494,7 +494,30 @@ class ChallanProvider extends ChangeNotifier {
     _bankAccounts = loaded[7] as List<BankAccount>;
     _lastUsedChallanDate = _storage.loadLastUsedChallanDate();
     _cashBookEntries = loaded[8] as List<CashBookEntry>;
+    bool cashBookCleaned = false;
+    if (!_autoSyncCashToCashbook) {
+      final beforeCount = _cashBookEntries.length;
+      _cashBookEntries.removeWhere(isAutoSyncedChallanCashEntry);
+      if (_cashBookEntries.length != beforeCount) {
+        cashBookCleaned = true;
+      }
+    }
+    final dedupedCashBook = <CashBookEntry>[];
+    for (final e in _cashBookEntries) {
+      final dup = dedupedCashBook.any(
+        (x) => x.id == e.id || isSameCashBookContent(x, e),
+      );
+      if (!dup) {
+        dedupedCashBook.add(e);
+      } else {
+        cashBookCleaned = true;
+      }
+    }
+    _cashBookEntries = dedupedCashBook;
     _cashBookEntries.sort((a, b) => b.date.compareTo(a.date));
+    if (cashBookCleaned) {
+      await _storage.saveCashBookEntries(_cashBookEntries);
+    }
     _cashBookSections = _storage.loadCashBookSections();
     _deletedCashBookSections = _storage
         .loadDeletedCashBookSectionsRaw()
@@ -967,6 +990,38 @@ class ChallanProvider extends ChangeNotifier {
         a.phone.trim() == b.phone.trim() &&
         a.address.trim().toUpperCase() == b.address.trim().toUpperCase() &&
         a.gstNumber.trim().toUpperCase() == b.gstNumber.trim().toUpperCase();
+  }
+
+  static bool isAutoSyncedChallanCashEntry(CashBookEntry e) {
+    return e.id.startsWith('challan_cash_') ||
+        e.id.startsWith('cb_challan_') ||
+        e.notes.trim().toLowerCase() == 'auto-synced from cash challan';
+  }
+
+  static bool isSameCashBookContent(CashBookEntry a, CashBookEntry b) {
+    return a.type == b.type &&
+        a.date.year == b.date.year &&
+        a.date.month == b.date.month &&
+        a.date.day == b.date.day &&
+        a.description.trim().toLowerCase() ==
+            b.description.trim().toLowerCase() &&
+        (a.amount - b.amount).abs() < 0.01 &&
+        a.effectiveSection.toLowerCase() == b.effectiveSection.toLowerCase() &&
+        a.notes.trim().toLowerCase() == b.notes.trim().toLowerCase();
+  }
+
+  static bool isSameIncomeExpenseContent(
+    IncomeExpenseEntry a,
+    IncomeExpenseEntry b,
+  ) {
+    return a.type == b.type &&
+        a.date.year == b.date.year &&
+        a.date.month == b.date.month &&
+        a.date.day == b.date.day &&
+        a.particular.trim().toLowerCase() ==
+            b.particular.trim().toLowerCase() &&
+        (a.amount - b.amount).abs() < 0.01 &&
+        a.category.trim().toLowerCase() == b.category.trim().toLowerCase();
   }
 
 }

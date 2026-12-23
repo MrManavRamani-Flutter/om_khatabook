@@ -382,13 +382,40 @@ extension ChallanProviderBackupExt on ChallanProvider {
       // Sort DESCENDING by date (newest/current date first)
       newChallans.sort((a, b) => b.date.compareTo(a.date));
 
-      _parties = newParties;
-      _challans = newChallans;
+      final dedupParties = <Party>[];
+      for (final p in newParties) {
+        if (!dedupParties.any(
+          (x) => x.id == p.id || ChallanProvider.isSamePartyContent(x, p),
+        )) {
+          dedupParties.add(p);
+        }
+      }
+      final dedupChallans = <ChallanEntry>[];
+      for (final c in newChallans) {
+        if (!dedupChallans.any(
+          (x) => x.id == c.id || ChallanProvider.isSameChallanContent(x, c),
+        )) {
+          dedupChallans.add(c);
+        }
+      }
+
+      _parties = dedupParties;
+      _challans = dedupChallans;
       _sortAscending = false;
 
       await _storage.saveParties(_parties);
       await _storage.saveChallans(_challans);
-      _incomeExpenseEntries = List.from(analysis.incomeExpenseEntries);
+      final dedupEntries = <IncomeExpenseEntry>[];
+      for (final e in analysis.incomeExpenseEntries) {
+        if (!dedupEntries.any(
+          (x) =>
+              x.id == e.id ||
+              ChallanProvider.isSameIncomeExpenseContent(x, e),
+        )) {
+          dedupEntries.add(e);
+        }
+      }
+      _incomeExpenseEntries = dedupEntries;
       await _storage.saveIncomeExpenseEntries(_incomeExpenseEntries);
 
       if (analysis.ledgerCategoryItems.isNotEmpty) {
@@ -433,7 +460,23 @@ extension ChallanProviderBackupExt on ChallanProvider {
         await _storage.saveChallanSizes(_challanSizes);
       }
 
-      _cashBookEntries = List.from(analysis.cashBookEntries);
+      if (importBranding && analysis.branding != null) {
+        await _applyBranding(analysis.branding!);
+      }
+
+      final dedupCashBook = <CashBookEntry>[];
+      for (final e in analysis.cashBookEntries) {
+        if (!_autoSyncCashToCashbook &&
+            ChallanProvider.isAutoSyncedChallanCashEntry(e)) {
+          continue;
+        }
+        if (!dedupCashBook.any(
+          (x) => x.id == e.id || ChallanProvider.isSameCashBookContent(x, e),
+        )) {
+          dedupCashBook.add(e);
+        }
+      }
+      _cashBookEntries = dedupCashBook;
       _cashBookEntries.sort((a, b) => b.date.compareTo(a.date));
       await _storage.saveCashBookEntries(_cashBookEntries);
       _cashBookSections = analysis.cashBookSections.isNotEmpty
@@ -462,10 +505,6 @@ extension ChallanProviderBackupExt on ChallanProvider {
         _lastUsedChallanDate = latest.date;
         _lastAddedChallanNo = latest.challanNo;
         await _storage.saveLastUsedChallanDate(latest.date);
-      }
-
-      if (importBranding && analysis.branding != null) {
-        await _applyBranding(analysis.branding!);
       }
 
       await addAuditLog(AuditLogEntry(
@@ -602,9 +641,14 @@ extension ChallanProviderBackupExt on ChallanProvider {
 
       await _storage.saveParties(_parties);
       await _storage.saveChallans(_challans);
-      // Merge income/expense entries without duplicates
+      // Merge income/expense entries without duplicates (by ID or content)
       for (var entry in analysis.incomeExpenseEntries) {
-        if (!_incomeExpenseEntries.any((e) => e.id == entry.id)) {
+        final exists = _incomeExpenseEntries.any(
+          (e) =>
+              e.id == entry.id ||
+              ChallanProvider.isSameIncomeExpenseContent(e, entry),
+        );
+        if (!exists) {
           _incomeExpenseEntries.add(entry);
         }
       }
@@ -658,6 +702,10 @@ extension ChallanProviderBackupExt on ChallanProvider {
           await _storage.saveChallanSizes(_challanSizes);
         }
       }
+      if (importBranding && analysis.branding != null) {
+        await _applyBranding(analysis.branding!);
+      }
+
       bool cashSectionsChanged = false;
       for (final sec in analysis.cashBookSections) {
         if (!_cashBookSections.any(
@@ -669,7 +717,16 @@ extension ChallanProviderBackupExt on ChallanProvider {
       }
       if (analysis.cashBookEntries.isNotEmpty) {
         for (final entry in analysis.cashBookEntries) {
-          if (!_cashBookEntries.any((e) => e.id == entry.id)) {
+          if (!_autoSyncCashToCashbook &&
+              ChallanProvider.isAutoSyncedChallanCashEntry(entry)) {
+            continue;
+          }
+          final exists = _cashBookEntries.any(
+            (e) =>
+                e.id == entry.id ||
+                ChallanProvider.isSameCashBookContent(e, entry),
+          );
+          if (!exists) {
             _cashBookEntries.add(entry);
           }
           if (!_cashBookSections.any(
@@ -700,10 +757,6 @@ extension ChallanProviderBackupExt on ChallanProvider {
             _deletedCashBookSections.map((d) => d.toJson()).toList(),
           );
         }
-      }
-
-      if (importBranding && analysis.branding != null) {
-        await _applyBranding(analysis.branding!);
       }
 
       await addAuditLog(AuditLogEntry(

@@ -1345,6 +1345,8 @@ void main() {
       final provider = ChallanProvider(storage);
       await provider.initialize();
 
+      expect(provider.autoSyncCashToCashbook, isFalse);
+      provider.setAutoSyncCashToCashbook(true);
       expect(provider.autoSyncCashToCashbook, isTrue);
 
       // Add Cash Challan with paidAmount -> creates linked Cashbook Cash-In entry
@@ -1846,6 +1848,63 @@ void main() {
       await tester.tap(find.text('ગુજરાતી (Gujarati)'));
       await tester.pumpAndSettle();
       expect(find.textContaining('ઓમ માવતર ગ્રુપ'), findsOneWidget);
+    });
+
+    test('Backup Replace & Merge deduplicate CashBook/P&L by content and exclude auto-synced Cash Challans by default', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService(useInMemoryDb: true);
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+
+      expect(provider.autoSyncCashToCashbook, isFalse);
+
+      await provider.addCashBookEntry(CashBookEntry(
+        id: 'orig_cb_1',
+        type: CashBookType.cashIn,
+        date: DateTime(2026, 12, 13),
+        description: 'PB AE CASH AAPEL',
+        amount: 40000,
+        createdAt: DateTime(2026, 12, 13),
+      ));
+
+      // Simulate a backup JSON that contains a duplicate CashBook entry with a different ID
+      // plus an unwanted auto-synced Cash Challan entry
+      final duplicateBackup = jsonEncode({
+        'parties': [],
+        'challans': [],
+        'cashBookEntries': [
+          {
+            'id': 'dup_cb_999',
+            'type': 'cashIn',
+            'date': '2026-12-13T00:00:00.000',
+            'description': 'PB AE CASH AAPEL',
+            'amount': 40000.0,
+            'sectionName': 'MAIN CASH',
+            'notes': '',
+            'createdAt': '2026-12-13T00:00:00.000',
+          },
+          {
+            'id': 'challan_cash_79',
+            'type': 'cashIn',
+            'date': '2026-09-28T00:00:00.000',
+            'description': 'Challan #79 • VETRA TRENDS',
+            'amount': 68730.0,
+            'sectionName': 'MAIN CASH',
+            'notes': 'Auto-synced from Cash Challan',
+            'createdAt': '2026-09-28T00:00:00.000',
+          },
+        ],
+      });
+
+      final mergeRes = await provider.importBackupWithStrategy(
+        jsonString: duplicateBackup,
+        mode: BackupImportMode.merge,
+      );
+      expect(mergeRes.success, isTrue);
+      // Should keep only the 1 original entry (no duplicate, no auto-synced challan)
+      expect(provider.cashBookEntries.length, 1);
+      expect(provider.cashBookTotalIn, 40000);
     });
   });
 }

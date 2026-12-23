@@ -481,7 +481,7 @@ class StorageService {
   }
 
   bool get autoSyncCashToCashbook =>
-      _prefs.getBool(_keyAutoSyncCashToCashbook) ?? true;
+      _prefs.getBool(_keyAutoSyncCashToCashbook) ?? false;
   Future<void> setAutoSyncCashToCashbook(bool value) async {
     await _prefs.setBool(_keyAutoSyncCashToCashbook, value);
   }
