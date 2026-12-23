@@ -75,8 +75,8 @@ class _ImportBackupDialogState extends State<ImportBackupDialog> {
 
     try {
       final picked = await FilePicker.pickFile(
-        type: FileType.custom,
-        allowedExtensions: ['json'],
+        type: Platform.isMacOS ? FileType.any : FileType.custom,
+        allowedExtensions: Platform.isMacOS ? null : const ['json'],
         dialogTitle: 'Select OM Mavtar Backup JSON File',
       );
 
