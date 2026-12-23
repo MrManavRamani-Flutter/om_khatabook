@@ -1992,6 +1992,23 @@ void main() {
       expect(provider2.parties.firstWhere((p) => p.name == 'DUP PARTY').phone, '9999900000');
       expect(provider2.challans.where((c) => c.challanNo == '13').length, 1);
       expect(provider2.challans.firstWhere((c) => c.challanNo == '13').finalAmount, 168084);
+
+      // Verify same CashBook desc + amount + date deduplicates even if notes/spaces differ
+      expect(
+        ChallanProvider.isSameCashBookContent(
+          CashBookEntry(
+            id: 'a1', type: CashBookType.cashOut, date: DateTime(2026, 12, 14),
+            description: 'KAMLA NO MAL  AAVEL TEMPO', amount: 600, notes: 'n1',
+            createdAt: DateTime(2026, 12, 14),
+          ),
+          CashBookEntry(
+            id: 'a2', type: CashBookType.cashOut, date: DateTime(2026, 12, 14),
+            description: 'KAMLA NO MAL AAVEL TEMPO', amount: 600, notes: '',
+            createdAt: DateTime(2026, 12, 14),
+          ),
+        ),
+        isTrue,
+      );
     });
   });
 }

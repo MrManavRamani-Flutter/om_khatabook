@@ -1063,16 +1063,17 @@ class ChallanProvider extends ChangeNotifier {
         e.notes.trim().toLowerCase() == 'auto-synced from cash challan';
   }
 
+  static String _normText(String s) =>
+      s.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
+
   static bool isSameCashBookContent(CashBookEntry a, CashBookEntry b) {
     return a.type == b.type &&
         a.date.year == b.date.year &&
         a.date.month == b.date.month &&
         a.date.day == b.date.day &&
-        a.description.trim().toLowerCase() ==
-            b.description.trim().toLowerCase() &&
+        _normText(a.description) == _normText(b.description) &&
         (a.amount - b.amount).abs() < 0.01 &&
-        a.effectiveSection.toLowerCase() == b.effectiveSection.toLowerCase() &&
-        a.notes.trim().toLowerCase() == b.notes.trim().toLowerCase();
+        a.effectiveSection.toLowerCase() == b.effectiveSection.toLowerCase();
   }
 
   static bool isSameIncomeExpenseContent(
@@ -1083,10 +1084,8 @@ class ChallanProvider extends ChangeNotifier {
         a.date.year == b.date.year &&
         a.date.month == b.date.month &&
         a.date.day == b.date.day &&
-        a.particular.trim().toLowerCase() ==
-            b.particular.trim().toLowerCase() &&
-        (a.amount - b.amount).abs() < 0.01 &&
-        a.category.trim().toLowerCase() == b.category.trim().toLowerCase();
+        _normText(a.particular) == _normText(b.particular) &&
+        (a.amount - b.amount).abs() < 0.01;
   }
 
   static ChallanEntry _preferBetterChallan(ChallanEntry a, ChallanEntry b) {
