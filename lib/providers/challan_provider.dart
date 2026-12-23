@@ -992,6 +992,61 @@ class ChallanProvider extends ChangeNotifier {
         a.gstNumber.trim().toUpperCase() == b.gstNumber.trim().toUpperCase();
   }
 
+  static bool isSameChallanIdentity(ChallanEntry a, ChallanEntry b) {
+    return a.date.year == b.date.year &&
+        a.date.month == b.date.month &&
+        a.date.day == b.date.day &&
+        a.partyName.trim().toUpperCase() == b.partyName.trim().toUpperCase() &&
+        a.challanNo.trim().toUpperCase() == b.challanNo.trim().toUpperCase() &&
+        (a.finalAmount - b.finalAmount).abs() < 0.01;
+  }
+
+  List<ChallanEntry> findChallanDateAmountMatches(
+    DateTime date,
+    double amount, {
+    String? excludeId,
+  }) {
+    if (amount <= 0) return const [];
+    return _challans.where((c) {
+      if (c.isDeleted) return false;
+      if (excludeId != null && c.id == excludeId) return false;
+      return c.date.year == date.year &&
+          c.date.month == date.month &&
+          c.date.day == date.day &&
+          (c.finalAmount - amount).abs() < 0.01;
+    }).toList();
+  }
+
+  List<CashBookEntry> findCashBookDateAmountMatches(
+    DateTime date,
+    double amount, {
+    String? excludeId,
+  }) {
+    if (amount <= 0) return const [];
+    return _cashBookEntries.where((e) {
+      if (excludeId != null && e.id == excludeId) return false;
+      return e.date.year == date.year &&
+          e.date.month == date.month &&
+          e.date.day == date.day &&
+          (e.amount - amount).abs() < 0.01;
+    }).toList();
+  }
+
+  List<IncomeExpenseEntry> findIncomeExpenseDateAmountMatches(
+    DateTime date,
+    double amount, {
+    String? excludeId,
+  }) {
+    if (amount <= 0) return const [];
+    return _incomeExpenseEntries.where((e) {
+      if (excludeId != null && e.id == excludeId) return false;
+      return e.date.year == date.year &&
+          e.date.month == date.month &&
+          e.date.day == date.day &&
+          (e.amount - amount).abs() < 0.01;
+    }).toList();
+  }
+
   static bool isAutoSyncedChallanCashEntry(CashBookEntry e) {
     return e.id.startsWith('challan_cash_') ||
         e.id.startsWith('cb_challan_') ||

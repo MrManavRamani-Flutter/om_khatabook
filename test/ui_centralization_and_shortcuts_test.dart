@@ -1906,5 +1906,66 @@ void main() {
       expect(provider.cashBookEntries.length, 1);
       expect(provider.cashBookTotalIn, 40000);
     });
+
+    test('Merge deduplicates same-name Parties & same-identity Challans, and Date+Amount match helpers work across all modules', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService(useInMemoryDb: true);
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+
+      final dupBackup = jsonEncode({
+        'parties': [
+          {'id': 'p1', 'name': 'KAMLA TEXTILES SUBHASH', 'phone': '', 'address': '', 'gstNumber': '', 'createdAt': '2026-11-01T00:00:00.000'},
+          {'id': 'p2', 'name': 'KAMLA TEXTILES SUBHASH', 'phone': '9825011111', 'address': 'Surat', 'gstNumber': '', 'createdAt': '2026-11-02T00:00:00.000'},
+        ],
+        'challans': [
+          {
+            'id': 'c1', 'challanNo': '97', 'partyId': 'p1', 'partyName': 'SHREE OM CREATION',
+            'date': '2026-10-05T00:00:00.000', 'challanAmount': 31680.0, 'discountAmount': 0.0,
+            'hasGstBill': false, 'gstRate': 0.0, 'gstAmount': 0.0, 'finalAmount': 31680.0,
+            'paidAmount': 0.0, 'paymentOption': 'cash', 'paymentStatus': 'due',
+            'gstBillNo': 'OM-54', 'notes': '', 'createdAt': '2026-11-05T21:19:59.000', 'createdBy': 'OM MAVTAR',
+          },
+          {
+            'id': 'c2', 'challanNo': '97', 'partyId': 'p1', 'partyName': 'SHREE OM CREATION',
+            'date': '2026-10-05T00:00:00.000', 'challanAmount': 31680.0, 'discountAmount': 0.0,
+            'hasGstBill': false, 'gstRate': 0.0, 'gstAmount': 0.0, 'finalAmount': 31680.0,
+            'paidAmount': 0.0, 'paymentOption': 'cash', 'paymentStatus': 'due',
+            'gstBillNo': 'OMC54', 'notes': '', 'createdAt': '2026-11-05T21:19:59.000', 'createdBy': 'OM MAVTAR',
+          },
+        ],
+      });
+
+      final r1 = await provider.importBackupWithStrategy(jsonString: dupBackup, mode: BackupImportMode.replace);
+      expect(r1.success, isTrue);
+      expect(provider.parties.where((p) => p.name == 'KAMLA TEXTILES SUBHASH').length, 1);
+      expect(provider.challans.where((c) => c.challanNo == '97').length, 1);
+
+      // Merging the same backup again adds 0 duplicates
+      final r2 = await provider.importBackupWithStrategy(jsonString: dupBackup, mode: BackupImportMode.merge);
+      expect(r2.success, isTrue);
+      expect(r2.challansAdded, 0);
+      expect(r2.partiesAdded, 0);
+
+      // Date + Amount match helpers detect existing entries and exclude edited ID
+      expect(provider.findChallanDateAmountMatches(DateTime(2026, 10, 5), 31680).length, 1);
+      expect(provider.findChallanDateAmountMatches(DateTime(2026, 10, 5), 31680, excludeId: 'c1'), isEmpty);
+
+      await provider.addCashBookEntry(CashBookEntry(
+        id: 'cb_m1', type: CashBookType.cashOut, date: DateTime(2026, 12, 23),
+        description: 'DIESEL', amount: 5000, createdAt: DateTime(2026, 12, 23),
+      ));
+      expect(provider.findCashBookDateAmountMatches(DateTime(2026, 12, 23), 5000).length, 1);
+      expect(provider.findCashBookDateAmountMatches(DateTime(2026, 12, 23), 5000, excludeId: 'cb_m1'), isEmpty);
+
+      await provider.addIncomeExpenseEntry(IncomeExpenseEntry(
+        id: 'ie_m1', type: EntryType.expense, date: DateTime(2026, 12, 23),
+        particular: 'TEA', amount: 330, category: 'Tea', paymentMode: 'Cash',
+        createdAt: DateTime(2026, 12, 23), createdBy: 'OM MAVTAR',
+      ));
+      expect(provider.findIncomeExpenseDateAmountMatches(DateTime(2026, 12, 23), 330).length, 1);
+      expect(provider.findIncomeExpenseDateAmountMatches(DateTime(2026, 12, 23), 330, excludeId: 'ie_m1'), isEmpty);
+    });
   });
 }

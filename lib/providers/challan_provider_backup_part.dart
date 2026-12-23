@@ -383,17 +383,31 @@ extension ChallanProviderBackupExt on ChallanProvider {
       newChallans.sort((a, b) => b.date.compareTo(a.date));
 
       final dedupParties = <Party>[];
+      final replacePartyIdRemap = <String, String>{};
       for (final p in newParties) {
-        if (!dedupParties.any(
-          (x) => x.id == p.id || ChallanProvider.isSamePartyContent(x, p),
-        )) {
+        final existingIdx = dedupParties.indexWhere(
+          (x) =>
+              x.id == p.id ||
+              x.name.trim().toUpperCase() == p.name.trim().toUpperCase(),
+        );
+        if (existingIdx == -1) {
           dedupParties.add(p);
+          replacePartyIdRemap[p.id] = p.id;
+        } else {
+          final kept = dedupParties[existingIdx];
+          replacePartyIdRemap[p.id] = kept.id;
         }
       }
       final dedupChallans = <ChallanEntry>[];
-      for (final c in newChallans) {
+      for (final rawC in newChallans) {
+        final c = rawC.copyWith(
+          partyId: replacePartyIdRemap[rawC.partyId] ?? rawC.partyId,
+        );
         if (!dedupChallans.any(
-          (x) => x.id == c.id || ChallanProvider.isSameChallanContent(x, c),
+          (x) =>
+              x.id == c.id ||
+              ChallanProvider.isSameChallanContent(x, c) ||
+              ChallanProvider.isSameChallanIdentity(x, c),
         )) {
           dedupChallans.add(c);
         }
@@ -542,24 +556,11 @@ extension ChallanProviderBackupExt on ChallanProvider {
       final Map<String, String> partyIdRemap = {};
 
       for (var party in analysis.parties) {
+        final normName = party.name.trim().toUpperCase();
         if (existingPartyById.containsKey(party.id)) {
           final existing = existingPartyById[party.id]!;
-          if (ChallanProvider.isSamePartyContent(existing, party)) {
-            partyIdRemap[party.id] = existing.id;
-            partiesDuplicateSkipped++;
-          } else {
-            // ID matches but data is different -> Assign new primary ID to preserve both
-            final newId = 'party_${_uuid.v4()}';
-            final newParty = party.copyWith(id: newId);
-            _parties.add(newParty);
-            partyIdRemap[party.id] = newId;
-            existingPartyById[newId] = newParty;
-            existingPartyByName[newParty.name.trim().toUpperCase()] = newParty;
-            partiesAdded++;
-          }
-        } else if (existingPartyByName.containsKey(party.name.trim().toUpperCase())) {
-          final existing = existingPartyByName[party.name.trim().toUpperCase()]!;
-          if (ChallanProvider.isSamePartyContent(existing, party)) {
+          if (ChallanProvider.isSamePartyContent(existing, party) ||
+              existing.name.trim().toUpperCase() == normName) {
             partyIdRemap[party.id] = existing.id;
             partiesDuplicateSkipped++;
           } else {
@@ -568,13 +569,37 @@ extension ChallanProviderBackupExt on ChallanProvider {
             _parties.add(newParty);
             partyIdRemap[party.id] = newId;
             existingPartyById[newId] = newParty;
+            existingPartyByName[normName] = newParty;
             partiesAdded++;
           }
+        } else if (existingPartyByName.containsKey(normName)) {
+          final existing = existingPartyByName[normName]!;
+          partyIdRemap[party.id] = existing.id;
+          // Enrich missing contact details without creating duplicate party
+          if ((existing.phone.isEmpty && party.phone.isNotEmpty) ||
+              (existing.address.isEmpty && party.address.isNotEmpty) ||
+              (existing.gstNumber.isEmpty && party.gstNumber.isNotEmpty)) {
+            final pIdx = _parties.indexWhere((x) => x.id == existing.id);
+            if (pIdx != -1) {
+              final enriched = existing.copyWith(
+                phone: existing.phone.isEmpty ? party.phone : existing.phone,
+                address:
+                    existing.address.isEmpty ? party.address : existing.address,
+                gstNumber: existing.gstNumber.isEmpty
+                    ? party.gstNumber
+                    : existing.gstNumber,
+              );
+              _parties[pIdx] = enriched;
+              existingPartyById[existing.id] = enriched;
+              existingPartyByName[normName] = enriched;
+            }
+          }
+          partiesDuplicateSkipped++;
         } else {
           _parties.add(party);
           partyIdRemap[party.id] = party.id;
           existingPartyById[party.id] = party;
-          existingPartyByName[party.name.trim().toUpperCase()] = party;
+          existingPartyByName[normName] = party;
           partiesAdded++;
         }
       }
@@ -611,11 +636,10 @@ extension ChallanProviderBackupExt on ChallanProvider {
         // Deduplication & Collision checks
         if (existingChallanById.containsKey(c.id)) {
           final existing = existingChallanById[c.id]!;
-          if (ChallanProvider.isSameChallanContent(existing, c)) {
-            // Same ID and same data -> Duplicate! Do NOT duplicate!
+          if (ChallanProvider.isSameChallanContent(existing, c) ||
+              ChallanProvider.isSameChallanIdentity(existing, c)) {
             challansDuplicateSkipped++;
           } else {
-            // Same ID but different data -> Generate NEW primary ID so old data is NOT removed!
             final newId = _uuid.v4();
             final newChallan = c.copyWith(id: newId);
             _challans.add(newChallan);
@@ -623,8 +647,11 @@ extension ChallanProviderBackupExt on ChallanProvider {
             challansAdded++;
           }
         } else {
-          // Check if any existing challan already has the exact same content
-          final duplicateExists = _challans.any((existing) => ChallanProvider.isSameChallanContent(existing, c));
+          final duplicateExists = _challans.any(
+            (existing) =>
+                ChallanProvider.isSameChallanContent(existing, c) ||
+                ChallanProvider.isSameChallanIdentity(existing, c),
+          );
           if (duplicateExists) {
             challansDuplicateSkipped++;
           } else {

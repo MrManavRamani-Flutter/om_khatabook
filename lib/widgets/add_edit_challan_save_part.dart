@@ -472,7 +472,37 @@ extension _AddEditChallanSaveExt on _AddEditChallanDialogState {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 10),
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _finalAmountController,
+                        builder: (ctx, val, _) {
+                          final amt = double.tryParse(val.text.trim()) ?? 0.0;
+                          final matches = ctx
+                              .read<ChallanProvider>()
+                              .findChallanDateAmountMatches(
+                                _selectedDate,
+                                amt,
+                                excludeId: widget.entryToEdit?.id,
+                              );
+                          if (matches.isEmpty) return const SizedBox.shrink();
+                          final preview = matches
+                              .take(2)
+                              .map((m) => '#${m.challanNo} (${m.partyName})')
+                              .join(', ');
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: AppAlertBanner(
+                              icon: Icons.warning_amber_rounded,
+                              title:
+                                  'Duplicate Match Alert (${Formatters.shortDate(_selectedDate)} • ${Formatters.currency(amt)}): Already exists in $preview',
+                              color: AppColors.amberAccent,
+                              backgroundColor: AppColors.amberAccent
+                                  .withValues(alpha: isDark ? 0.18 : 0.10),
+                              borderColor: AppColors.amberAccent,
+                            ),
+                          );
+                        },
+                      ),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [

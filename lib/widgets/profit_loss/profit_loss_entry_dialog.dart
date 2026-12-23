@@ -744,7 +744,42 @@ class _ProfitLossEntryDialogState extends State<ProfitLossEntryDialog> {
                                   : AppColors.tableRowOddLight,
                             ),
                           ),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 12),
+                          ValueListenableBuilder<TextEditingValue>(
+                            valueListenable: _amountController,
+                            builder: (ctx, val, _) {
+                              final amt =
+                                  double.tryParse(val.text.trim()) ?? 0.0;
+                              final matches = ctx
+                                  .read<ChallanProvider>()
+                                  .findIncomeExpenseDateAmountMatches(
+                                    _selectedDate,
+                                    amt,
+                                    excludeId: widget.entryToEdit?.id,
+                                  );
+                              if (matches.isEmpty) {
+                                return const SizedBox.shrink();
+                              }
+                              final preview = matches
+                                  .take(2)
+                                  .map((m) =>
+                                      '${m.particular} (${m.category})')
+                                  .join(', ');
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: AppAlertBanner(
+                                  icon: Icons.warning_amber_rounded,
+                                  title:
+                                      'Duplicate Match Alert (${Formatters.shortDate(_selectedDate)} • ${Formatters.currency(amt)}): Already exists in $preview',
+                                  color: AppColors.amberAccent,
+                                  backgroundColor: AppColors.amberAccent
+                                      .withValues(alpha: 0.12),
+                                  borderColor: AppColors.amberAccent,
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 8),
                           Wrap(
                             alignment: WrapAlignment.end,
                             spacing: 10,
