@@ -12,6 +12,7 @@ import 'package:om_khatabook/models/cash_book_entry.dart';
 import 'package:om_khatabook/models/challan_entry.dart';
 import 'package:om_khatabook/models/income_expense_entry.dart';
 import 'package:om_khatabook/models/ledger_category_item.dart';
+import 'package:om_khatabook/models/party.dart';
 import 'package:om_khatabook/providers/auth_provider.dart';
 import 'package:om_khatabook/providers/challan_provider.dart';
 import 'package:om_khatabook/services/export_service.dart';
@@ -1966,6 +1967,31 @@ void main() {
       ));
       expect(provider.findIncomeExpenseDateAmountMatches(DateTime(2026, 12, 23), 330).length, 1);
       expect(provider.findIncomeExpenseDateAmountMatches(DateTime(2026, 12, 23), 330, excludeId: 'ie_m1'), isEmpty);
+
+      // Verify startup/live DB cleanupAndUpgradeDatabase removes existing duplicates
+      await storage.saveParties([
+        Party(id: 'old_p1', name: 'DUP PARTY', createdAt: DateTime(2026, 11, 1)),
+        Party(id: 'old_p2', name: 'DUP PARTY', phone: '9999900000', createdAt: DateTime(2026, 11, 2)),
+      ]);
+      await storage.saveChallans([
+        ChallanEntry(
+          id: 'old_c1', challanNo: '13', partyId: 'old_p2', partyName: 'DUP PARTY',
+          date: DateTime(2026, 8, 8), challanAmount: 160080, finalAmount: 160080,
+          paymentOption: PaymentOption.cash, createdAt: DateTime(2026, 8, 8),
+        ),
+        ChallanEntry(
+          id: 'old_c2', challanNo: '13', partyId: 'old_p1', partyName: 'DUP PARTY',
+          date: DateTime(2026, 8, 8), challanAmount: 160080, gstBillNo: 'OMC-20',
+          gstAmount: 8004, finalAmount: 168084, paymentOption: PaymentOption.cash,
+          createdAt: DateTime(2026, 8, 8),
+        ),
+      ]);
+      final provider2 = ChallanProvider(storage);
+      await provider2.initialize();
+      expect(provider2.parties.where((p) => p.name == 'DUP PARTY').length, 1);
+      expect(provider2.parties.firstWhere((p) => p.name == 'DUP PARTY').phone, '9999900000');
+      expect(provider2.challans.where((c) => c.challanNo == '13').length, 1);
+      expect(provider2.challans.firstWhere((c) => c.challanNo == '13').finalAmount, 168084);
     });
   });
 }

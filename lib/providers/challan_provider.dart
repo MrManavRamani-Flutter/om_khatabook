@@ -544,6 +544,8 @@ class ChallanProvider extends ChangeNotifier {
       await _storage.markFirstRunComplete();
     }
 
+    await cleanupAndUpgradeDatabase();
+
     _isLoading = false;
     notifyListeners();
 
@@ -1085,6 +1087,181 @@ class ChallanProvider extends ChangeNotifier {
             b.particular.trim().toLowerCase() &&
         (a.amount - b.amount).abs() < 0.01 &&
         a.category.trim().toLowerCase() == b.category.trim().toLowerCase();
+  }
+
+  static ChallanEntry _preferBetterChallan(ChallanEntry a, ChallanEntry b) {
+    int score(ChallanEntry c) {
+      var s = 0;
+      if (!c.isDeleted) s += 100;
+      if (c.finalAmount > 0) s += 20;
+      if (c.gstAmount > 0 || c.gstBillNo.trim().isNotEmpty) s += 10;
+      if (c.paidAmount > 0) s += 5;
+      if (c.notes.trim().isNotEmpty) s += 3;
+      if (c.items.isNotEmpty) s += 2;
+      return s;
+    }
+
+    final sa = score(a);
+    final sb = score(b);
+    if (sb > sa) return b;
+    if (sa > sb) return a;
+    return b.createdAt.isAfter(a.createdAt) ? b : a;
+  }
+
+  /// Cleans up and upgrades existing local database records on startup or demand:
+  /// deduplicates Parties (remapping Challan partyIds), Challans, P&L entries,
+  /// Bank Accounts, and Cash Book entries without touching clean records.
+  Future<
+      ({
+        int partiesRemoved,
+        int challansRemoved,
+        int incomeExpenseRemoved,
+        int banksRemoved,
+        int cashBookRemoved,
+      })> cleanupAndUpgradeDatabase() async {
+    int partiesRemoved = 0;
+    int challansRemoved = 0;
+    int incomeExpenseRemoved = 0;
+    int banksRemoved = 0;
+    int cashBookRemoved = 0;
+
+    // 1. Deduplicate Parties by ID & normalized name
+    final dedupParties = <Party>[];
+    final partyIdRemap = <String, String>{};
+    bool partiesChanged = false;
+    for (final p in _parties) {
+      final normName = p.name.trim().toUpperCase();
+      final idx = dedupParties.indexWhere(
+        (x) => x.id == p.id || x.name.trim().toUpperCase() == normName,
+      );
+      if (idx == -1) {
+        dedupParties.add(p);
+        partyIdRemap[p.id] = p.id;
+      } else {
+        final kept = dedupParties[idx];
+        partyIdRemap[p.id] = kept.id;
+        if ((kept.phone.isEmpty && p.phone.isNotEmpty) ||
+            (kept.address.isEmpty && p.address.isNotEmpty) ||
+            (kept.gstNumber.isEmpty && p.gstNumber.isNotEmpty)) {
+          dedupParties[idx] = kept.copyWith(
+            phone: kept.phone.isEmpty ? p.phone : kept.phone,
+            address: kept.address.isEmpty ? p.address : kept.address,
+            gstNumber: kept.gstNumber.isEmpty ? p.gstNumber : kept.gstNumber,
+          );
+        }
+        partiesRemoved++;
+        partiesChanged = true;
+      }
+    }
+    if (partiesChanged) {
+      _parties = dedupParties;
+      await _storage.saveParties(_parties);
+    }
+
+    // 2. Deduplicate Challans & remap partyIds
+    final dedupChallans = <ChallanEntry>[];
+    bool challansChanged = false;
+    for (final rawC in _challans) {
+      final mappedPid = partyIdRemap[rawC.partyId] ?? rawC.partyId;
+      final c =
+          mappedPid != rawC.partyId ? rawC.copyWith(partyId: mappedPid) : rawC;
+      if (mappedPid != rawC.partyId) challansChanged = true;
+
+      final idx = dedupChallans.indexWhere(
+        (x) =>
+            x.id == c.id ||
+            isSameChallanContent(x, c) ||
+            isSameChallanIdentity(x, c),
+      );
+      if (idx == -1) {
+        dedupChallans.add(c);
+      } else {
+        dedupChallans[idx] = _preferBetterChallan(dedupChallans[idx], c);
+        challansRemoved++;
+        challansChanged = true;
+      }
+    }
+    if (challansChanged) {
+      dedupChallans.sort((a, b) => b.date.compareTo(a.date));
+      _challans = dedupChallans;
+      await _storage.saveChallans(_challans);
+    }
+
+    // 3. Deduplicate Income / Expense entries
+    final dedupIe = <IncomeExpenseEntry>[];
+    bool ieChanged = false;
+    for (final e in _incomeExpenseEntries) {
+      final dup = dedupIe.any(
+        (x) => x.id == e.id || isSameIncomeExpenseContent(x, e),
+      );
+      if (!dup) {
+        dedupIe.add(e);
+      } else {
+        incomeExpenseRemoved++;
+        ieChanged = true;
+      }
+    }
+    if (ieChanged) {
+      _incomeExpenseEntries = dedupIe;
+      await _storage.saveIncomeExpenseEntries(_incomeExpenseEntries);
+    }
+
+    // 4. Deduplicate Bank Accounts
+    final dedupBanks = <BankAccount>[];
+    bool banksChanged = false;
+    for (final b in _bankAccounts) {
+      final dup = dedupBanks.any(
+        (x) =>
+            x.id == b.id ||
+            (x.bankName.trim().toLowerCase() ==
+                    b.bankName.trim().toLowerCase() &&
+                x.accountNumber.trim().toUpperCase() ==
+                    b.accountNumber.trim().toUpperCase()),
+      );
+      if (!dup) {
+        dedupBanks.add(b);
+      } else {
+        banksRemoved++;
+        banksChanged = true;
+      }
+    }
+    if (banksChanged) {
+      _bankAccounts = dedupBanks;
+      await _storage.saveBankAccounts(_bankAccounts);
+    }
+
+    // 5. Deduplicate Cash Book entries & clean auto-synced challans
+    final dedupCb = <CashBookEntry>[];
+    bool cbChanged = false;
+    for (final e in _cashBookEntries) {
+      if (!_autoSyncCashToCashbook && isAutoSyncedChallanCashEntry(e)) {
+        cashBookRemoved++;
+        cbChanged = true;
+        continue;
+      }
+      final dup = dedupCb.any(
+        (x) => x.id == e.id || isSameCashBookContent(x, e),
+      );
+      if (!dup) {
+        dedupCb.add(e);
+      } else {
+        cashBookRemoved++;
+        cbChanged = true;
+      }
+    }
+    if (cbChanged) {
+      dedupCb.sort((a, b) => b.date.compareTo(a.date));
+      _cashBookEntries = dedupCb;
+      await _storage.saveCashBookEntries(_cashBookEntries);
+    }
+
+    return (
+      partiesRemoved: partiesRemoved,
+      challansRemoved: challansRemoved,
+      incomeExpenseRemoved: incomeExpenseRemoved,
+      banksRemoved: banksRemoved,
+      cashBookRemoved: cashBookRemoved,
+    );
   }
 
 }
