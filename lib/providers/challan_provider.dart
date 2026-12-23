@@ -1067,13 +1067,19 @@ class ChallanProvider extends ChangeNotifier {
       s.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
 
   static bool isSameCashBookContent(CashBookEntry a, CashBookEntry b) {
-    return a.type == b.type &&
+    final sameCore = a.type == b.type &&
         a.date.year == b.date.year &&
         a.date.month == b.date.month &&
         a.date.day == b.date.day &&
-        _normText(a.description) == _normText(b.description) &&
         (a.amount - b.amount).abs() < 0.01 &&
         a.effectiveSection.toLowerCase() == b.effectiveSection.toLowerCase();
+    if (!sameCore) return false;
+    if (_normText(a.description) == _normText(b.description)) return true;
+    // Also treat demo_cb_* entries with same type + date + amount as duplicates of real entries
+    if (a.id.startsWith('demo_cb_') != b.id.startsWith('demo_cb_')) {
+      return true;
+    }
+    return false;
   }
 
   static bool isSameIncomeExpenseContent(
@@ -1238,12 +1244,17 @@ class ChallanProvider extends ChangeNotifier {
         cbChanged = true;
         continue;
       }
-      final dup = dedupCb.any(
+      final dupIdx = dedupCb.indexWhere(
         (x) => x.id == e.id || isSameCashBookContent(x, e),
       );
-      if (!dup) {
+      if (dupIdx == -1) {
         dedupCb.add(e);
       } else {
+        // Prefer real entry over demo_cb_* entry
+        if (dedupCb[dupIdx].id.startsWith('demo_cb_') &&
+            !e.id.startsWith('demo_cb_')) {
+          dedupCb[dupIdx] = e;
+        }
         cashBookRemoved++;
         cbChanged = true;
       }
