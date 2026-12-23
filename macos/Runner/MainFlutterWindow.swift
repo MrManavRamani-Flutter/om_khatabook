@@ -14,6 +14,34 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 
+    let pickerChannel = FlutterMethodChannel(
+      name: "om_khatabook/file_picker",
+      binaryMessenger: flutterViewController.engine.binaryMessenger
+    )
+    pickerChannel.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "pickJsonFile" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      DispatchQueue.main.async {
+        let panel = NSOpenPanel()
+        panel.title = "Select OM Mavtar Backup JSON File"
+        panel.prompt = "Choose"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.resolvesAliases = true
+        if let window = self {
+          panel.beginSheetModal(for: window) { response in
+            result(response == .OK ? panel.url?.path : nil)
+          }
+        } else {
+          let response = panel.runModal()
+          result(response == .OK ? panel.url?.path : nil)
+        }
+      }
+    }
+
     let iconChannel = FlutterMethodChannel(
       name: "om_khatabook/app_icon",
       binaryMessenger: flutterViewController.engine.binaryMessenger

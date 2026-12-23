@@ -74,9 +74,36 @@ class _ImportBackupDialogState extends State<ImportBackupDialog> {
     });
 
     try {
+      if (Platform.isMacOS) {
+        const channel = MethodChannel('om_khatabook/file_picker');
+        final path = await channel.invokeMethod<String>('pickJsonFile');
+        if (path != null && path.isNotEmpty) {
+          final file = File(path);
+          if (await file.exists()) {
+            final content = await file.readAsString();
+            if (content.trim().isNotEmpty) {
+              final fileLength = await file.length();
+              _selectedFile = file;
+              setState(() {
+                _selectedFileName = file.uri.pathSegments.last;
+                _selectedFileSize = (fileLength / 1024).toStringAsFixed(1);
+                _selectedFilePath = path;
+                _textController.text = content;
+                _fileError = null;
+              });
+            } else {
+              setState(() {
+                _fileError = 'Selected file is empty.';
+              });
+            }
+          }
+        }
+        return;
+      }
+
       final picked = await FilePicker.pickFile(
-        type: Platform.isMacOS ? FileType.any : FileType.custom,
-        allowedExtensions: Platform.isMacOS ? null : const ['json'],
+        type: FileType.custom,
+        allowedExtensions: const ['json'],
         dialogTitle: 'Select OM Mavtar Backup JSON File',
       );
 
