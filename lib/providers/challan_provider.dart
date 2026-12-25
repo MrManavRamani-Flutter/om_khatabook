@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../models/audit_log_entry.dart';
 import '../models/bank_account.dart';
+import '../models/firm_account.dart';
 import '../models/cash_book_entry.dart';
 import '../models/challan_entry.dart';
 import '../models/income_expense_entry.dart';
@@ -140,6 +141,7 @@ class ChallanProvider extends ChangeNotifier {
   List<String> _cashBookSections = [CashBookEntry.defaultSection];
   List<DeletedCashBookSection> _deletedCashBookSections = [];
   List<PaymentReceiveEntry> _paymentReceiveEntries = [];
+  List<FirmAccount> _firms = FirmAccount.defaultFirms();
   double _cashBookAlertLimit = 0.0;
 
   List<DeletedCashBookSection> get deletedCashBookSections =>
@@ -540,6 +542,7 @@ class ChallanProvider extends ChangeNotifier {
     _cashBookAlertLimit = _storage.cashBookAlertLimit;
     _paymentReceiveEntries = (await _storage.loadPaymentReceiveEntries())
       ..sort((a, b) => b.aavelDate.compareTo(a.aavelDate));
+    _firms = _storage.loadFirms();
 
     if (!_storage.isCleanDataMigrated) {
       await _cleanAndSeedRealParties();

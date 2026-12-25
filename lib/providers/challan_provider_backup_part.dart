@@ -228,6 +228,7 @@ extension ChallanProviderBackupExt on ChallanProvider {
       final parsedCashSections = <String>[];
       final parsedDeletedCashSections = <DeletedCashBookSection>[];
       final parsedPaymentReceives = <PaymentReceiveEntry>[];
+      final parsedFirms = <FirmAccount>[];
       double? parsedCashLimit;
 
       if (decoded is Map) {
@@ -314,6 +315,21 @@ extension ChallanProviderBackupExt on ChallanProvider {
             }
           }
         }
+        final rawFirms = decoded['firms'];
+        if (rawFirms is List) {
+          for (final item in rawFirms) {
+            if (item is Map) {
+              try {
+                final firm = FirmAccount.fromJson(
+                  Map<String, dynamic>.from(item),
+                );
+                if (firm.name.isNotEmpty) parsedFirms.add(firm);
+              } catch (e) {
+                debugPrint('Backup skipped invalid FirmAccount: $e');
+              }
+            }
+          }
+        }
       }
 
       if (parsedChallans.isEmpty &&
@@ -343,6 +359,7 @@ extension ChallanProviderBackupExt on ChallanProvider {
         cashBookSections: parsedCashSections,
         deletedCashBookSections: parsedDeletedCashSections,
         paymentReceiveEntries: parsedPaymentReceives,
+        firms: parsedFirms,
         cashBookAlertLimit: parsedCashLimit,
         branding: brandingMap,
         isPartialOrLegacy: isPartial,
@@ -527,6 +544,10 @@ extension ChallanProviderBackupExt on ChallanProvider {
       await _storage.saveDeletedCashBookSectionsRaw(
         _deletedCashBookSections.map((d) => d.toJson()).toList(),
       );
+      if (analysis.firms.isNotEmpty) {
+        _firms = List.from(analysis.firms);
+        await _storage.saveFirms(_firms);
+      }
       final dedupPayRec = <PaymentReceiveEntry>[];
       for (final p in analysis.paymentReceiveEntries) {
         if (!dedupPayRec.any(
@@ -815,6 +836,21 @@ extension ChallanProviderBackupExt on ChallanProvider {
           await _storage.saveDeletedCashBookSectionsRaw(
             _deletedCashBookSections.map((d) => d.toJson()).toList(),
           );
+        }
+      }
+      if (analysis.firms.isNotEmpty) {
+        bool firmsChanged = false;
+        for (final f in analysis.firms) {
+          final exists = _firms.any(
+            (x) => x.name.trim().toUpperCase() == f.name.trim().toUpperCase(),
+          );
+          if (!exists) {
+            _firms.add(f);
+            firmsChanged = true;
+          }
+        }
+        if (firmsChanged) {
+          await _storage.saveFirms(_firms);
         }
       }
       if (analysis.paymentReceiveEntries.isNotEmpty) {

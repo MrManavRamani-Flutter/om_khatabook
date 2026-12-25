@@ -67,6 +67,7 @@ class BackupAnalysisResult {
   final List<String> cashBookSections;
   final List<DeletedCashBookSection> deletedCashBookSections;
   final List<PaymentReceiveEntry> paymentReceiveEntries;
+  final List<FirmAccount> firms;
   final double? cashBookAlertLimit;
   final Map<String, dynamic>? branding;
   final bool isPartialOrLegacy;
@@ -87,6 +88,7 @@ class BackupAnalysisResult {
     this.cashBookSections = const [],
     this.deletedCashBookSections = const [],
     this.paymentReceiveEntries = const [],
+    this.firms = const [],
     this.cashBookAlertLimit,
     this.branding,
     this.isPartialOrLegacy = false,

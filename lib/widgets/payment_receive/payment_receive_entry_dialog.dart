@@ -3,11 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../models/bank_account.dart';
 import '../../models/challan_entry.dart';
+import '../../models/firm_account.dart';
 import '../../models/party.dart';
 import '../../models/payment_receive_entry.dart';
 import '../../providers/challan_provider.dart';
 import '../../theme/app_colors.dart';
-import '../../theme/app_design_tokens.dart';
 import '../../utils/app_shortcuts.dart';
 import '../../utils/formatters.dart';
 import '../app_snack_bar.dart';
@@ -47,8 +47,6 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
   bool _isUpdatingMath = false;
   List<PaymentReceiveEntry> _duplicateMatches = const [];
 
-  static const List<String> _firmOptions = ['JK', 'OM', 'MK', 'KK'];
-
   @override
   void initState() {
     super.initState();
@@ -56,7 +54,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     _paymentMode = e?.paymentMode ?? 'cheque';
     _aavelDate = e?.aavelDate ?? DateTime.now();
     _gaiDate = e?.gaiDate;
-    _firmName = _firmOptions.contains(e?.firmName) ? e!.firmName : 'OM';
+    _firmName = (e?.firmName.trim().isNotEmpty ?? false) ? e!.firmName.trim() : '';
 
     _aavelChqNoController = TextEditingController(text: e?.aavelChqNo ?? '');
     _aavelBankController = TextEditingController(text: e?.aavelBankName ?? '');
@@ -66,8 +64,8 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     final double bill = e?.billAmount ?? 0.0;
     final double dis5 = e?.discountAmount ?? 0.0;
     final double disNet = (bill - dis5).clamp(0.0, double.infinity).toDouble();
-    final gst5 = e?.gstFivePctAmount ?? 0;
-    final gstTotal = e?.gstTotalAmount ?? 0;
+    final double gst5 = e?.gstFivePctAmount ?? 0.0;
+    final double gstTotal = e?.gstTotalAmount ?? 0.0;
 
     _billAmtController = TextEditingController(
       text: e != null ? _fmtNum(bill) : '',
@@ -171,14 +169,45 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     setState(() => _duplicateMatches = matches);
   }
 
-  void _onPickChallanBill(ChallanEntry challan) {
+  List<ChallanEntry> _partyFilteredGstChallans(
+    ChallanProvider provider, {
+    String billQuery = '',
+  }) {
+    final partyQ = _partyController.text.trim().toLowerCase();
+    final billQ = billQuery.trim().toLowerCase();
+    final allGst = provider.challans
+        .where((c) => c.gstBillNo.trim().isNotEmpty)
+        .toList();
+
+    if (partyQ.isEmpty) {
+      return const [];
+    }
+
+    final exactMatches = allGst.where((c) {
+      final pMatch = c.partyName.trim().toLowerCase() == partyQ;
+      final bMatch =
+          billQ.isEmpty || c.gstBillNo.toLowerCase().contains(billQ);
+      return pMatch && bMatch;
+    }).toList();
+
+    if (exactMatches.isNotEmpty) return exactMatches;
+
+    return allGst.where((c) {
+      final pMatch = c.partyName.trim().toLowerCase().contains(partyQ);
+      final bMatch =
+          billQ.isEmpty || c.gstBillNo.toLowerCase().contains(billQ);
+      return pMatch && bMatch;
+    }).toList();
+  }
+
+  void _onPickChallanBill(ChallanEntry challan, List<FirmAccount> firms) {
     _gstBillNoController.text = challan.gstBillNo;
     if (_partyController.text.trim().isEmpty) {
       _partyController.text = challan.partyName;
     }
-    for (final f in _firmOptions) {
-      if (challan.gstBillNo.toUpperCase().startsWith(f)) {
-        setState(() => _firmName = f);
+    for (final f in firms) {
+      if (challan.gstBillNo.toUpperCase().startsWith(f.name.toUpperCase())) {
+        _selectFirm(f);
         break;
       }
     }
@@ -186,6 +215,16 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
       _billAmtController.text = _fmtNum(challan.finalAmount);
       _recalculateFromBill();
     }
+  }
+
+  void _selectFirm(FirmAccount firm) {
+    setState(() {
+      _firmName = firm.name;
+      if (firm.defaultBankName.isNotEmpty &&
+          _gaiBankController.text.trim().isEmpty) {
+        _gaiBankController.text = firm.defaultBankName;
+      }
+    });
   }
 
   void _setMode(String mode) {
@@ -211,30 +250,31 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     final disPct = billAmt > 0 ? (dis5 / billAmt) * 100.0 : 5.0;
 
     final provider = context.read<ChallanProvider>();
+    final firms = provider.firms;
+    final effectiveFirm = _firmName.isNotEmpty
+        ? _firmName
+        : (firms.isNotEmpty ? firms.first.name : 'OM');
     final isEdit = widget.entryToEdit != null;
+    final isCash = _paymentMode == 'cash';
 
     final entry = PaymentReceiveEntry(
       id: widget.entryToEdit?.id ??
           DateTime.now().microsecondsSinceEpoch.toString(),
       paymentMode: _paymentMode,
       aavelDate: _aavelDate,
-      aavelChqNo: _paymentMode == 'cash'
-          ? ''
-          : _aavelChqNoController.text.trim(),
-      aavelBankName: _paymentMode == 'cash'
-          ? ''
-          : _aavelBankController.text.trim(),
+      aavelChqNo: isCash ? '' : _aavelChqNoController.text.trim(),
+      aavelBankName: isCash ? '' : _aavelBankController.text.trim(),
       partyName: _partyController.text.trim(),
       gstBillNo: _gstBillNoController.text.trim(),
       billAmount: billAmt,
       discountPct: disPct,
       discountAmount: dis5,
       gaiDate: _gaiDate,
-      gaiChqNo: _gaiChqNoController.text.trim(),
-      gaiBankName: _gaiBankController.text.trim(),
+      gaiChqNo: isCash ? '' : _gaiChqNoController.text.trim(),
+      gaiBankName: isCash ? '' : _gaiBankController.text.trim(),
       gstFivePctAmount: gst5,
       gstTotalAmount: gstTotal,
-      firmName: _firmName,
+      firmName: effectiveFirm,
       notes: _notesController.text.trim(),
       createdAt: widget.entryToEdit?.createdAt ?? DateTime.now(),
     );
@@ -276,7 +316,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
 
   Widget _shortcutChip(String keys, String label) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: AppColors.primary.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(5),
@@ -288,7 +328,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
           Text(
             keys,
             style: TextStyle(
-              fontSize: 10,
+              fontSize: 10.5,
               fontWeight: FontWeight.w700,
               color: AppColors.primary,
             ),
@@ -296,47 +336,66 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
           const SizedBox(width: 4),
           Text(
             label,
-            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w500),
+            style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500),
           ),
         ],
       ),
     );
   }
 
-  InputDecoration _compactDeco(String label, {String? hint}) {
+  InputDecoration _deco(String label, {String? hint, Widget? suffixIcon}) {
     return InputDecoration(
       labelText: label,
       hintText: hint,
       isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+      suffixIcon: suffixIcon,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
     );
   }
 
-  Widget _buildBankAutocomplete({
+  Widget _buildBankPicker({
     required TextEditingController controller,
     required String label,
     required List<BankAccount> banks,
-    bool enabled = true,
   }) {
-    final names = banks.map((b) => b.bankName.trim()).where((s) => s.isNotEmpty).toSet().toList();
+    final bankLabels = banks
+        .map((b) => b.displayLabel.trim())
+        .where((s) => s.isNotEmpty)
+        .toSet()
+        .toList();
+
     return RawAutocomplete<String>(
       textEditingController: controller,
       focusNode: FocusNode(),
       optionsBuilder: (value) {
         final q = value.text.trim().toLowerCase();
-        if (q.isEmpty) return names;
-        return names.where((n) => n.toLowerCase().contains(q));
+        if (q.isEmpty) return bankLabels;
+        return bankLabels.where((n) => n.toLowerCase().contains(q));
       },
       fieldViewBuilder: (ctx, ctrl, focusNode, onFieldSubmitted) {
         return TextFormField(
           controller: ctrl,
           focusNode: focusNode,
-          enabled: enabled,
           textInputAction: TextInputAction.next,
           onFieldSubmitted: (_) => onFieldSubmitted(),
-          style: const TextStyle(fontSize: 12),
-          decoration: _compactDeco(label),
+          style: const TextStyle(fontSize: 13),
+          decoration: _deco(
+            label,
+            hint: bankLabels.isEmpty ? 'Type or add in Banks' : 'Pick or type bank',
+            suffixIcon: bankLabels.isEmpty
+                ? null
+                : PopupMenuButton<String>(
+                    tooltip: 'Pick Bank',
+                    icon: const Icon(Icons.arrow_drop_down, size: 20),
+                    onSelected: (val) {
+                      ctrl.text = val;
+                    },
+                    itemBuilder: (_) => bankLabels
+                        .map((b) => PopupMenuItem(value: b, child: Text(b)))
+                        .toList(),
+                  ),
+          ),
         );
       },
       optionsViewBuilder: (ctx, onSelected, options) {
@@ -346,7 +405,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
             elevation: 6,
             borderRadius: BorderRadius.circular(8),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 220, maxHeight: 180),
+              constraints: const BoxConstraints(maxWidth: 280, maxHeight: 220),
               child: ListView.builder(
                 padding: EdgeInsets.zero,
                 shrinkWrap: true,
@@ -355,7 +414,8 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                   final opt = options.elementAt(i);
                   return ListTile(
                     dense: true,
-                    title: Text(opt, style: const TextStyle(fontSize: 12)),
+                    leading: const Icon(Icons.account_balance_outlined, size: 16),
+                    title: Text(opt, style: const TextStyle(fontSize: 12.5)),
                     onTap: () => onSelected(opt),
                   );
                 },
@@ -372,9 +432,11 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     final provider = context.watch<ChallanProvider>();
     final parties = provider.parties;
     final banks = provider.bankAccounts;
-    final allGstChallans = provider.challans
-        .where((c) => c.gstBillNo.trim().isNotEmpty)
-        .toList();
+    final firms = provider.firms;
+    final effectiveFirm = firms.any((f) => f.name == _firmName)
+        ? _firmName
+        : (firms.isNotEmpty ? firms.first.name : 'OM');
+    final partyBills = _partyFilteredGstChallans(provider);
     final isEdit = widget.entryToEdit != null;
     final isCash = _paymentMode == 'cash';
 
@@ -398,63 +460,73 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
           const SingleActivator(LogicalKeyboardKey.escape): () =>
               Navigator.of(context).pop(),
         },
-        child: Dialog(
-          insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppDesignTokens.radiusXl),
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1420),
-            child: Form(
-              key: _formKey,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Header + Shortcuts
-                    Row(
+        child: Dialog.fullscreen(
+          child: Scaffold(
+            appBar: AppBar(
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+              title: Row(
+                children: [
+                  Icon(Icons.payments_outlined, color: AppColors.primary, size: 22),
+                  const SizedBox(width: 10),
+                  Text(
+                    isEdit
+                        ? 'Edit Payment Receive Entry'
+                        : 'Add Payment Receive',
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
                       children: [
-                        Icon(
-                          Icons.payments_outlined,
-                          color: AppColors.primary,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          isEdit
-                              ? 'Edit Payment Receive Entry'
-                              : 'Add Payment Receive (Single-Row Entry)',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            children: [
-                              _shortcutChip('Alt+1/2', 'Cash/Cheque'),
-                              _shortcutChip('Ctrl+S', 'Save'),
-                              if (!isEdit)
-                                _shortcutChip('Ctrl+Shift+S', 'Save & Next'),
-                              _shortcutChip('Enter/Tab', 'Next'),
-                              _shortcutChip('Esc', 'Close'),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close, size: 18),
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
+                        _shortcutChip('Alt+1/2', 'Cash/Cheque'),
+                        _shortcutChip('Ctrl+S', 'Save'),
+                        if (!isEdit) _shortcutChip('Ctrl+Shift+S', 'Save & Next'),
+                        _shortcutChip('Enter/Tab', 'Next'),
+                        _shortcutChip('Esc', 'Close'),
                       ],
                     ),
-                    const SizedBox(height: 12),
-
-                    // Duplicate Date + Amount warning
+                  ),
+                ],
+              ),
+              actions: [
+                AppSecondaryButton(
+                  label: 'Cancel',
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+                if (!isEdit) ...[
+                  const SizedBox(width: 8),
+                  AppSecondaryButton(
+                    label: 'Save & Next',
+                    icon: Icons.add_circle_outline,
+                    onPressed: () => _save(addNext: true),
+                  ),
+                ],
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(right: 14),
+                  child: AppPrimaryButton(
+                    label: isEdit ? 'Update Entry' : 'Save Entry',
+                    icon: Icons.check,
+                    onPressed: () => _save(addNext: false),
+                  ),
+                ),
+              ],
+            ),
+            body: Form(
+              key: _formKey,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                     if (_duplicateMatches.isNotEmpty) ...[
                       AppAlertBanner(
                         icon: Icons.warning_amber_rounded,
@@ -464,78 +536,69 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                         subtitle:
                             'Already exists: ${_duplicateMatches.first.partyName} • ${Formatters.currency(_duplicateMatches.first.billAmount)} on ${Formatters.shortDate(_duplicateMatches.first.aavelDate)}',
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 14),
                     ],
 
-                    // Single-row Excel-style entry strip (all fields in 1 row)
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).cardColor,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: AppColors.dividerLine(context, alpha: 0.25),
-                        ),
-                      ),
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: SizedBox(
-                          width: 1360,
-                          child: Row(
+                    // SECTION 1: Mode, Aavel Date, Party, GST Bill (Filtered by Party) & Firm
+                    AppCard(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isCash
+                                ? '1. Cash Payment & Party Details'
+                                : '1. Cheque Receive, Party & GST Bill Details',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Mode: Cash / Cheque
+                              // Mode
                               SizedBox(
-                                width: 132,
+                                width: 150,
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     const Text(
-                                      'Mode',
+                                      'Payment Mode',
                                       style: TextStyle(
-                                        fontSize: 10,
+                                        fontSize: 11,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
-                                    const SizedBox(height: 3),
+                                    const SizedBox(height: 4),
                                     SegmentedButton<String>(
                                       segments: const [
                                         ButtonSegment(
                                           value: 'cash',
-                                          label: Text(
-                                            'Cash',
-                                            style: TextStyle(fontSize: 11),
-                                          ),
+                                          label: Text('Cash', style: TextStyle(fontSize: 12)),
                                         ),
                                         ButtonSegment(
                                           value: 'cheque',
-                                          label: Text(
-                                            'Chq',
-                                            style: TextStyle(fontSize: 11),
-                                          ),
+                                          label: Text('Cheque', style: TextStyle(fontSize: 12)),
                                         ),
                                       ],
                                       selected: {_paymentMode},
-                                      onSelectionChanged: (s) =>
-                                          _setMode(s.first),
+                                      onSelectionChanged: (s) => _setMode(s.first),
                                       showSelectedIcon: false,
                                       style: const ButtonStyle(
                                         visualDensity: VisualDensity.compact,
-                                        tapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
-                                        padding: WidgetStatePropertyAll(
-                                          EdgeInsets.symmetric(horizontal: 6),
-                                        ),
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: 12),
 
                               // Aavel Date
-                              SizedBox(
-                                width: 118,
+                              Expanded(
+                                flex: 2,
                                 child: AppDateInputField(
                                   labelText: 'Aavel Date *',
                                   compact: true,
@@ -548,65 +611,63 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                   },
                                 ),
                               ),
-                              const SizedBox(width: 6),
+                              const SizedBox(width: 10),
 
-                              // Aavel Chq No.
-                              SizedBox(
-                                width: 84,
-                                child: TextFormField(
-                                  controller: _aavelChqNoController,
-                                  enabled: !isCash,
-                                  textInputAction: TextInputAction.next,
-                                  style: const TextStyle(fontSize: 12),
-                                  decoration: _compactDeco(
-                                    'Chq No.',
-                                    hint: isCash ? 'Cash' : '',
+                              // Cheque-only fields: Aavel Chq No. + Aavel Bank Name
+                              if (!isCash) ...[
+                                Expanded(
+                                  flex: 2,
+                                  child: TextFormField(
+                                    controller: _aavelChqNoController,
+                                    textInputAction: TextInputAction.next,
+                                    style: const TextStyle(fontSize: 13),
+                                    decoration: _deco('Aavel Chq No.'),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 6),
-
-                              // Aavel Bank Name
-                              SizedBox(
-                                width: 108,
-                                child: _buildBankAutocomplete(
-                                  controller: _aavelBankController,
-                                  label: 'Bank Name',
-                                  banks: banks,
-                                  enabled: !isCash,
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  flex: 3,
+                                  child: _buildBankPicker(
+                                    controller: _aavelBankController,
+                                    label: 'Aavel Bank Name',
+                                    banks: banks,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 6),
+                                const SizedBox(width: 10),
+                              ],
 
                               // Party Name (Autocomplete)
-                              SizedBox(
-                                width: 135,
+                              Expanded(
+                                flex: 4,
                                 child: RawAutocomplete<Party>(
                                   textEditingController: _partyController,
                                   focusNode: FocusNode(),
                                   displayStringForOption: (p) => p.name,
                                   optionsBuilder: (value) {
                                     final q = value.text.trim().toLowerCase();
-                                    if (q.isEmpty) return parties.take(15);
+                                    if (q.isEmpty) return parties.take(20);
                                     return parties.where(
                                       (p) => p.name.toLowerCase().contains(q),
                                     );
                                   },
                                   onSelected: (p) {
-                                    _partyController.text = p.name;
+                                    setState(() {
+                                      _partyController.text = p.name;
+                                    });
                                   },
                                   fieldViewBuilder: (ctx, ctrl, focus, onSub) {
                                     return TextFormField(
                                       controller: ctrl,
                                       focusNode: focus,
                                       textInputAction: TextInputAction.next,
+                                      onChanged: (_) => setState(() {}),
                                       onFieldSubmitted: (_) => onSub(),
                                       validator: (v) =>
                                           (v == null || v.trim().isEmpty)
                                               ? 'Required'
                                               : null,
-                                      style: const TextStyle(fontSize: 12),
-                                      decoration: _compactDeco('Party Name *'),
+                                      style: const TextStyle(fontSize: 13),
+                                      decoration: _deco('Party Name *'),
                                     );
                                   },
                                   optionsViewBuilder: (ctx, onSel, opts) {
@@ -617,8 +678,8 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                         borderRadius: BorderRadius.circular(8),
                                         child: ConstrainedBox(
                                           constraints: const BoxConstraints(
-                                            maxWidth: 250,
-                                            maxHeight: 200,
+                                            maxWidth: 320,
+                                            maxHeight: 240,
                                           ),
                                           child: ListView.builder(
                                             padding: EdgeInsets.zero,
@@ -628,12 +689,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                               final p = opts.elementAt(i);
                                               return ListTile(
                                                 dense: true,
-                                                title: Text(
-                                                  p.name,
-                                                  style: const TextStyle(
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
+                                                title: Text(p.name, style: const TextStyle(fontSize: 12.5)),
                                                 onTap: () => onSel(p),
                                               );
                                             },
@@ -644,42 +700,53 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                   },
                                 ),
                               ),
-                              const SizedBox(width: 6),
+                              const SizedBox(width: 10),
 
-                              // GST Bill No. (Autocomplete from Party's GST Challans)
-                              SizedBox(
-                                width: 92,
+                              // GST Bill No. (Strictly filtered to selected Party!)
+                              Expanded(
+                                flex: 3,
                                 child: RawAutocomplete<ChallanEntry>(
                                   textEditingController: _gstBillNoController,
                                   focusNode: FocusNode(),
-                                  displayStringForOption: (c) =>
-                                      c.gstBillNo,
+                                  displayStringForOption: (c) => c.gstBillNo,
                                   optionsBuilder: (value) {
-                                    final partyQ =
-                                        _partyController.text.trim().toLowerCase();
-                                    final billQ =
-                                        value.text.trim().toLowerCase();
-                                    return allGstChallans.where((c) {
-                                      final partyMatch = partyQ.isEmpty ||
-                                          c.partyName
-                                              .toLowerCase()
-                                              .contains(partyQ);
-                                      final billMatch = billQ.isEmpty ||
-                                          c.gstBillNo
-                                              .toLowerCase()
-                                              .contains(billQ);
-                                      return partyMatch && billMatch;
-                                    }).take(20);
+                                    return _partyFilteredGstChallans(
+                                      provider,
+                                      billQuery: value.text,
+                                    ).take(25);
                                   },
-                                  onSelected: _onPickChallanBill,
+                                  onSelected: (ch) => _onPickChallanBill(ch, firms),
                                   fieldViewBuilder: (ctx, ctrl, focus, onSub) {
                                     return TextFormField(
                                       controller: ctrl,
                                       focusNode: focus,
                                       textInputAction: TextInputAction.next,
                                       onFieldSubmitted: (_) => onSub(),
-                                      style: const TextStyle(fontSize: 12),
-                                      decoration: _compactDeco('GST Bill No.'),
+                                      style: const TextStyle(fontSize: 13),
+                                      decoration: _deco(
+                                        'GST Bill No.',
+                                        hint: _partyController.text.trim().isEmpty
+                                            ? 'Select Party first'
+                                            : '${partyBills.length} bills',
+                                        suffixIcon: partyBills.isEmpty
+                                            ? null
+                                            : PopupMenuButton<ChallanEntry>(
+                                                tooltip: 'Pick Party GST Bill',
+                                                icon: const Icon(Icons.arrow_drop_down, size: 20),
+                                                onSelected: (ch) => _onPickChallanBill(ch, firms),
+                                                itemBuilder: (_) => partyBills
+                                                    .map(
+                                                      (ch) => PopupMenuItem(
+                                                        value: ch,
+                                                        child: Text(
+                                                          'Bill #${ch.gstBillNo} • ${Formatters.currency(ch.finalAmount)} (${Formatters.shortDate(ch.date)})',
+                                                          style: const TextStyle(fontSize: 12.5),
+                                                        ),
+                                                      ),
+                                                    )
+                                                    .toList(),
+                                              ),
+                                      ),
                                     );
                                   },
                                   optionsViewBuilder: (ctx, onSel, opts) {
@@ -690,8 +757,8 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                         borderRadius: BorderRadius.circular(8),
                                         child: ConstrainedBox(
                                           constraints: const BoxConstraints(
-                                            maxWidth: 280,
-                                            maxHeight: 200,
+                                            maxWidth: 340,
+                                            maxHeight: 240,
                                           ),
                                           child: ListView.builder(
                                             padding: EdgeInsets.zero,
@@ -704,15 +771,13 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                                 title: Text(
                                                   'Bill #${ch.gstBillNo} • ${Formatters.currency(ch.finalAmount)}',
                                                   style: const TextStyle(
-                                                    fontSize: 12,
+                                                    fontSize: 12.5,
                                                     fontWeight: FontWeight.w600,
                                                   ),
                                                 ),
                                                 subtitle: Text(
-                                                  ch.partyName,
-                                                  style: const TextStyle(
-                                                    fontSize: 10.5,
-                                                  ),
+                                                  '${ch.partyName} • ${Formatters.shortDate(ch.date)}',
+                                                  style: const TextStyle(fontSize: 11),
                                                 ),
                                                 onTap: () => onSel(ch),
                                               );
@@ -724,156 +789,27 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                   },
                                 ),
                               ),
-                              const SizedBox(width: 6),
+                              const SizedBox(width: 10),
 
-                              // Bill Amt.
-                              SizedBox(
-                                width: 88,
-                                child: TextFormField(
-                                  controller: _billAmtController,
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                                  textInputAction: TextInputAction.next,
-                                  onChanged: (_) => _recalculateFromBill(),
-                                  validator: (v) {
-                                    final n = _parseNum(v ?? '');
-                                    return n <= 0 ? '> 0' : null;
-                                  },
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  decoration: _compactDeco('Bill Amt *'),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-
-                              // Dis -5%
-                              SizedBox(
-                                width: 72,
-                                child: TextFormField(
-                                  controller: _disFivePctController,
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                                  textInputAction: TextInputAction.next,
-                                  onChanged: (_) =>
-                                      _recalculateFromDisFivePct(),
-                                  style: const TextStyle(fontSize: 12),
-                                  decoration: _compactDeco('Dis -5%'),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-
-                              // Dis. Amt. (Net after 5%)
-                              SizedBox(
-                                width: 82,
-                                child: TextFormField(
-                                  controller: _disNetAmtController,
-                                  readOnly: true,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  decoration: _compactDeco('Dis. Amt.'),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-
-                              // Gai Date
-                              SizedBox(
-                                width: 118,
-                                child: AppDateInputField(
-                                  labelText: 'Gai Date',
-                                  compact: true,
-                                  requiredField: false,
-                                  allowClear: true,
-                                  selectedDate: _gaiDate,
-                                  onDateChanged: (d) =>
-                                      setState(() => _gaiDate = d),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-
-                              // Gai Chq No.
-                              SizedBox(
-                                width: 82,
-                                child: TextFormField(
-                                  controller: _gaiChqNoController,
-                                  textInputAction: TextInputAction.next,
-                                  style: const TextStyle(fontSize: 12),
-                                  decoration: _compactDeco('Gai Chq'),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-
-                              // Gai Bank
-                              SizedBox(
-                                width: 102,
-                                child: _buildBankAutocomplete(
-                                  controller: _gaiBankController,
-                                  label: 'Gai Bank',
-                                  banks: banks,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-
-                              // GST +5%
-                              SizedBox(
-                                width: 74,
-                                child: TextFormField(
-                                  controller: _gstFivePctController,
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                                  textInputAction: TextInputAction.next,
-                                  onChanged: (_) =>
-                                      _recalculateFromGstFivePct(),
-                                  style: const TextStyle(fontSize: 12),
-                                  decoration: _compactDeco('GST +5%'),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-
-                              // GST Amt. (Total)
-                              SizedBox(
-                                width: 86,
-                                child: TextFormField(
-                                  controller: _gstTotalAmtController,
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                                  textInputAction: TextInputAction.next,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.primary,
-                                  ),
-                                  decoration: _compactDeco('GST Amt.'),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-
-                              // Firm Name (JK, OM, MK, KK)
-                              SizedBox(
-                                width: 72,
+                              // Firm Name (All 18+ Firms)
+                              Expanded(
+                                flex: 2,
                                 child: DropdownButtonFormField<String>(
-                                  initialValue: _firmName,
+                                  initialValue: effectiveFirm,
                                   isDense: true,
-                                  decoration: _compactDeco('Firm'),
-                                  items: _firmOptions
+                                  isExpanded: true,
+                                  decoration: _deco('Firm Name'),
+                                  items: firms
                                       .map(
                                         (f) => DropdownMenuItem(
-                                          value: f,
+                                          value: f.name,
                                           child: Text(
-                                            f,
+                                            f.defaultBankName.isNotEmpty
+                                                ? '${f.name} (${f.defaultBankName})'
+                                                : f.name,
+                                            overflow: TextOverflow.ellipsis,
                                             style: const TextStyle(
-                                              fontSize: 12,
+                                              fontSize: 12.5,
                                               fontWeight: FontWeight.bold,
                                             ),
                                           ),
@@ -881,7 +817,11 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                       )
                                       .toList(),
                                   onChanged: (v) {
-                                    if (v != null) {
+                                    if (v == null) return;
+                                    final found = firms.where((f) => f.name == v).firstOrNull;
+                                    if (found != null) {
+                                      _selectFirm(found);
+                                    } else {
                                       setState(() => _firmName = v);
                                     }
                                   },
@@ -889,45 +829,142 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                               ),
                             ],
                           ),
-                        ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 14),
 
-                    // Optional Notes + Action Buttons
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _notesController,
-                            textInputAction: TextInputAction.done,
-                            onFieldSubmitted: (_) => _save(addNext: false),
-                            style: const TextStyle(fontSize: 12),
-                            decoration: _compactDeco(
-                              'Notes / Remarks (Optional)',
+                    // SECTION 2: Bill Amount, Dis -5%, Gai Details (Deposit Bank) & GST +5%
+                    AppCard(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isCash
+                                ? '2. Bill Calculation, Discount (-5%) & GST (+5%)'
+                                : '2. Bill Calculation, Gai Deposit Bank & GST (+5%)',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primary,
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        AppSecondaryButton(
-                          label: 'Cancel',
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                        if (!isEdit) ...[
-                          const SizedBox(width: 8),
-                          AppSecondaryButton(
-                            label: 'Save & Next',
-                            icon: Icons.add_circle_outline,
-                            onPressed: () => _save(addNext: true),
+                          const SizedBox(height: 12),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                flex: 2,
+                                child: TextFormField(
+                                  controller: _billAmtController,
+                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                  textInputAction: TextInputAction.next,
+                                  onChanged: (_) => _recalculateFromBill(),
+                                  validator: (v) => _parseNum(v ?? '') <= 0 ? '> 0' : null,
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                                  decoration: _deco('Bill Amt *'),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                flex: 2,
+                                child: TextFormField(
+                                  controller: _disFivePctController,
+                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                  textInputAction: TextInputAction.next,
+                                  onChanged: (_) => _recalculateFromDisFivePct(),
+                                  style: const TextStyle(fontSize: 13),
+                                  decoration: _deco('Dis -5%'),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                flex: 2,
+                                child: TextFormField(
+                                  controller: _disNetAmtController,
+                                  readOnly: true,
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                                  decoration: _deco('Dis. Amt.'),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                flex: 2,
+                                child: AppDateInputField(
+                                  labelText: 'Gai Date',
+                                  compact: true,
+                                  requiredField: false,
+                                  allowClear: true,
+                                  selectedDate: _gaiDate,
+                                  onDateChanged: (d) => setState(() => _gaiDate = d),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              if (!isCash) ...[
+                                Expanded(
+                                  flex: 2,
+                                  child: TextFormField(
+                                    controller: _gaiChqNoController,
+                                    textInputAction: TextInputAction.next,
+                                    style: const TextStyle(fontSize: 13),
+                                    decoration: _deco('Gai Chq No.'),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  flex: 3,
+                                  child: _buildBankPicker(
+                                    controller: _gaiBankController,
+                                    label: 'Deposit Bank (Gai Bank)',
+                                    banks: banks,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                              ],
+                              Expanded(
+                                flex: 2,
+                                child: TextFormField(
+                                  controller: _gstFivePctController,
+                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                  textInputAction: TextInputAction.next,
+                                  onChanged: (_) => _recalculateFromGstFivePct(),
+                                  style: const TextStyle(fontSize: 13),
+                                  decoration: _deco('GST +5%'),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                flex: 2,
+                                child: TextFormField(
+                                  controller: _gstTotalAmtController,
+                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                  textInputAction: TextInputAction.next,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.primary,
+                                  ),
+                                  decoration: _deco('GST Amt.'),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
-                        const SizedBox(width: 8),
-                        AppPrimaryButton(
-                          label: isEdit ? 'Update Entry' : 'Save Entry',
-                          icon: Icons.check,
-                          onPressed: () => _save(addNext: false),
-                        ),
-                      ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // SECTION 3: Notes
+                    AppCard(
+                      padding: const EdgeInsets.all(16),
+                      child: TextFormField(
+                        controller: _notesController,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _save(addNext: false),
+                        style: const TextStyle(fontSize: 13),
+                        decoration: _deco('Notes / Remarks (Optional)'),
+                      ),
                     ),
                   ],
                 ),

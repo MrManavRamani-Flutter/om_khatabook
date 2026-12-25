@@ -756,4 +756,54 @@ extension ChallanProviderAnalyticsExt on ChallanProvider {
     notifyListeners();
   }
 
+  // --- FIRMS MASTER (18+ GST FIRMS & LINKED DEPOSIT BANKS) ---
+  List<FirmAccount> get firms => List.unmodifiable(_firms);
+
+  Future<bool> addFirm({
+    required String name,
+    String gstin = '',
+    String defaultBankId = '',
+    String defaultBankName = '',
+  }) async {
+    final cleanName = name.trim().toUpperCase();
+    if (cleanName.isEmpty) return false;
+    if (_firms.any((f) => f.name.trim().toUpperCase() == cleanName)) {
+      return false;
+    }
+    final firm = FirmAccount(
+      id: 'firm_${DateTime.now().microsecondsSinceEpoch}',
+      name: cleanName,
+      gstin: gstin.trim().toUpperCase(),
+      defaultBankId: defaultBankId.trim(),
+      defaultBankName: defaultBankName.trim(),
+      createdAt: DateTime.now(),
+    );
+    _firms.add(firm);
+    await _storage.saveFirms(_firms);
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> updateFirm(FirmAccount updated) async {
+    final idx = _firms.indexWhere((f) => f.id == updated.id);
+    if (idx == -1) return;
+    _firms[idx] = updated.copyWith(
+      name: updated.name.trim().toUpperCase(),
+      gstin: updated.gstin.trim().toUpperCase(),
+      defaultBankId: updated.defaultBankId.trim(),
+      defaultBankName: updated.defaultBankName.trim(),
+    );
+    await _storage.saveFirms(_firms);
+    notifyListeners();
+  }
+
+  Future<void> deleteFirm(String id) async {
+    _firms.removeWhere((f) => f.id == id);
+    if (_firms.isEmpty) {
+      _firms = FirmAccount.defaultFirms();
+    }
+    await _storage.saveFirms(_firms);
+    notifyListeners();
+  }
+
 }

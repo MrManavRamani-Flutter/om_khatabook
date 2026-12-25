@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../constants/app_strings.dart';
 import '../models/bank_account.dart';
 import '../models/challan_entry.dart';
+import '../models/firm_account.dart';
 import '../providers/challan_provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
@@ -49,6 +50,10 @@ class _BanksViewState extends State<BanksView> {
   final _accountNameController = TextEditingController();
   final _accountNumberController = TextEditingController();
   final _ifscController = TextEditingController();
+  final _firmNameController = TextEditingController();
+  final _firmGstinController = TextEditingController();
+  String _selectedFirmBankId = '';
+  int _activeTab = 0; // 0 = Bank Accounts, 1 = Firms Master (18+ Firms)
   String _searchQuery = '';
   int? _selectedIndex;
 
@@ -59,6 +64,8 @@ class _BanksViewState extends State<BanksView> {
     _accountNameController.dispose();
     _accountNumberController.dispose();
     _ifscController.dispose();
+    _firmNameController.dispose();
+    _firmGstinController.dispose();
     super.dispose();
   }
 
@@ -217,6 +224,113 @@ class _BanksViewState extends State<BanksView> {
     }
   }
 
+  Future<void> _addFirm(ChallanProvider provider) async {
+    final name = _firmNameController.text.trim().toUpperCase();
+    if (name.isEmpty) {
+      AppSnackBar.show(
+        context,
+        message: 'Please enter Firm Name',
+        backgroundColor: AppColors.warningText,
+      );
+      return;
+    }
+    final bank = provider.bankAccounts
+        .where((b) => b.id == _selectedFirmBankId)
+        .firstOrNull;
+    final added = await provider.addFirm(
+      name: name,
+      gstin: _firmGstinController.text.trim(),
+      defaultBankId: bank?.id ?? '',
+      defaultBankName: bank?.bankName ?? '',
+    );
+    if (!mounted) return;
+    if (!added) {
+      AppSnackBar.show(
+        context,
+        message: 'Firm "$name" already exists',
+        backgroundColor: AppColors.warningText,
+      );
+      return;
+    }
+    _firmNameController.clear();
+    _firmGstinController.clear();
+    setState(() => _selectedFirmBankId = '');
+    AppSnackBar.show(context, message: 'Firm "$name" added');
+  }
+
+  Future<void> _editFirm(ChallanProvider provider, FirmAccount firm) async {
+    final nameCtrl = TextEditingController(text: firm.name);
+    final gstCtrl = TextEditingController(text: firm.gstin);
+    String bankId = firm.defaultBankId;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: Text('Edit Firm: ${firm.name}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Firm Name *', isDense: true),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: gstCtrl,
+                decoration: const InputDecoration(labelText: 'GSTIN (Optional)', isDense: true),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: provider.bankAccounts.any((b) => b.id == bankId) ? bankId : '',
+                isDense: true,
+                decoration: const InputDecoration(labelText: 'Default Deposit Bank', isDense: true),
+                items: [
+                  const DropdownMenuItem(value: '', child: Text('None')),
+                  ...provider.bankAccounts.map(
+                    (b) => DropdownMenuItem(value: b.id, child: Text(b.displayLabel)),
+                  ),
+                ],
+                onChanged: (v) => setDlgState(() => bankId = v ?? ''),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            AppPrimaryButton(
+              label: 'Save',
+              onPressed: () async {
+                final bank = provider.bankAccounts.where((b) => b.id == bankId).firstOrNull;
+                await provider.updateFirm(
+                  firm.copyWith(
+                    name: nameCtrl.text.trim().toUpperCase(),
+                    gstin: gstCtrl.text.trim().toUpperCase(),
+                    defaultBankId: bank?.id ?? '',
+                    defaultBankName: bank?.bankName ?? '',
+                  ),
+                );
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+    nameCtrl.dispose();
+    gstCtrl.dispose();
+  }
+
+  Future<void> _deleteFirm(ChallanProvider provider, FirmAccount firm) async {
+    final confirmed = await promptPasswordConfirmation(
+      context,
+      title: 'Delete Firm',
+      message: 'Delete firm "${firm.name}"?',
+    );
+    if (!confirmed || !mounted) return;
+    await provider.deleteFirm(firm.id);
+    if (mounted) AppSnackBar.show(context, message: 'Firm "${firm.name}" deleted');
+  }
+
   void _openBankLedger(BankAccount account) {
     showDialog(
       context: context,
@@ -247,11 +361,158 @@ class _BanksViewState extends State<BanksView> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AppSectionHeader(
-              title: 'Bank Accounts',
-              subtitle:
-                  'Click any bank account to view Party-wise Cheque deposits & Jama (Cleared) hisab',
+              title: _activeTab == 0 ? 'Bank Accounts' : 'Firms & Deposit Banks (18+ Firms)',
+              subtitle: _activeTab == 0
+                  ? 'Click any bank account to view Party-wise Cheque deposits & Jama (Cleared) hisab'
+                  : 'Add all 18+ GST Firms and link each Firm to its Cheque Deposit Bank',
+              actions: [
+                SegmentedButton<int>(
+                  segments: [
+                    ButtonSegment(
+                      value: 0,
+                      label: Text('Banks (${provider.bankAccounts.length})'),
+                      icon: const Icon(Icons.account_balance_outlined, size: 16),
+                    ),
+                    ButtonSegment(
+                      value: 1,
+                      label: Text('Firms (${provider.firms.length})'),
+                      icon: const Icon(Icons.business_outlined, size: 16),
+                    ),
+                  ],
+                  selected: {_activeTab},
+                  onSelectionChanged: (s) => setState(() => _activeTab = s.first),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
+
+            if (_activeTab == 1) ...[
+              AppCard(
+                padding: const EdgeInsets.all(12),
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 200,
+                      child: TextField(
+                        controller: _firmNameController,
+                        style: const TextStyle(fontSize: 12.5),
+                        inputFormatters: [DynamicCaseTextInputFormatter(casing)],
+                        decoration: const InputDecoration(
+                          labelText: 'Firm Name * (e.g. OM / JK / FIRM-5)',
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 200,
+                      child: TextField(
+                        controller: _firmGstinController,
+                        style: const TextStyle(fontSize: 12.5),
+                        decoration: const InputDecoration(
+                          labelText: 'GSTIN (Optional)',
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 260,
+                      child: DropdownButtonFormField<String>(
+                        initialValue: provider.bankAccounts.any((b) => b.id == _selectedFirmBankId)
+                            ? _selectedFirmBankId
+                            : '',
+                        isDense: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Linked Deposit Bank',
+                          isDense: true,
+                        ),
+                        items: [
+                          const DropdownMenuItem(value: '', child: Text('Select Bank (Optional)')),
+                          ...provider.bankAccounts.map(
+                            (b) => DropdownMenuItem(
+                              value: b.id,
+                              child: Text(b.displayLabel, overflow: TextOverflow.ellipsis),
+                            ),
+                          ),
+                        ],
+                        onChanged: (v) => setState(() => _selectedFirmBankId = v ?? ''),
+                      ),
+                    ),
+                    AppPrimaryButton(
+                      label: 'Add Firm',
+                      icon: Icons.add,
+                      onPressed: () => _addFirm(provider),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: AppExcelDataGrid<FirmAccount>(
+                  items: provider.firms,
+                  minWidth: 700,
+                  emptyMessage: 'No firms added yet.',
+                  columns: [
+                    AppExcelColumn<FirmAccount>(
+                      label: '#',
+                      fixedWidth: 44,
+                      cellBuilder: (c, f, idx) => Text('${idx + 1}', style: const TextStyle(fontSize: 12)),
+                    ),
+                    AppExcelColumn<FirmAccount>(
+                      label: 'FIRM NAME',
+                      flex: 2,
+                      cellBuilder: (c, f, _) => Text(
+                        f.name,
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    AppExcelColumn<FirmAccount>(
+                      label: 'GSTIN',
+                      flex: 2,
+                      cellBuilder: (c, f, _) => Text(
+                        f.gstin.isEmpty ? '-' : f.gstin,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                    AppExcelColumn<FirmAccount>(
+                      label: 'DEFAULT DEPOSIT BANK',
+                      flex: 3,
+                      cellBuilder: (c, f, _) => Text(
+                        f.defaultBankName.isEmpty ? 'Not linked' : f.defaultBankName,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: f.defaultBankName.isEmpty
+                              ? AppColors.mutedBodyText(c)
+                              : AppColors.primary,
+                          fontWeight: f.defaultBankName.isEmpty ? FontWeight.normal : FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    AppExcelColumn<FirmAccount>(
+                      label: 'ACTIONS',
+                      fixedWidth: 84,
+                      cellBuilder: (c, f, _) => Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: Icon(Icons.edit_outlined, size: 17, color: AppColors.primary),
+                            tooltip: 'Edit Firm',
+                            onPressed: () => _editFirm(provider, f),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline, size: 17, color: AppColors.overdueRed),
+                            tooltip: 'Delete Firm',
+                            onPressed: () => _deleteFirm(provider, f),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ] else ...[
 
             // COMPACT INLINE ADD BANK BAR
             AppCard(
@@ -600,6 +861,7 @@ class _BanksViewState extends State<BanksView> {
                 ],
               ),
             ),
+            ],
           ],
         ),
       ),

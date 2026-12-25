@@ -27,7 +27,8 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
 
   String _searchQuery = '';
   String _modeFilter = 'all'; // 'all', 'cash', 'cheque'
-  String _firmFilter = 'ALL'; // 'ALL', 'JK', 'OM', 'MK', 'KK'
+  String _firmFilter = 'ALL'; // 'ALL' or firm name
+  String _bankFilter = 'ALL'; // 'ALL' or deposit bank name
   int? _selectedIndex;
 
   @override
@@ -118,6 +119,12 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
       }
       if (_firmFilter != 'ALL' && e.firmName.toUpperCase() != _firmFilter) {
         return false;
+      }
+      if (_bankFilter != 'ALL') {
+        final target = _bankFilter.toLowerCase();
+        final matchAavel = e.aavelBankName.toLowerCase().contains(target);
+        final matchGai = e.gaiBankName.toLowerCase().contains(target);
+        if (!matchAavel && !matchGai) return false;
       }
       if (_searchQuery.trim().isNotEmpty) {
         final q = _searchQuery.trim().toLowerCase();
@@ -284,12 +291,74 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                       onSelected: (_) => setState(() => _modeFilter = 'cheque'),
                     ),
                     const SizedBox(width: 8),
-                    for (final f in const ['ALL', 'JK', 'OM', 'MK', 'KK'])
-                      AppFilterChip(
-                        label: f == 'ALL' ? 'All Firms' : f,
-                        selected: _firmFilter == f,
-                        onSelected: (_) => setState(() => _firmFilter = f),
+                    SizedBox(
+                      width: 170,
+                      child: DropdownButtonFormField<String>(
+                        initialValue: (_firmFilter == 'ALL' ||
+                                provider.firms.any((f) => f.name == _firmFilter))
+                            ? _firmFilter
+                            : 'ALL',
+                        isDense: true,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: 'Firm (${provider.firms.length})',
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        items: [
+                          const DropdownMenuItem(value: 'ALL', child: Text('All Firms')),
+                          ...provider.firms.map(
+                            (f) => DropdownMenuItem(
+                              value: f.name,
+                              child: Text(f.name, overflow: TextOverflow.ellipsis),
+                            ),
+                          ),
+                        ],
+                        onChanged: (v) => setState(() => _firmFilter = v ?? 'ALL'),
                       ),
+                    ),
+                    SizedBox(
+                      width: 210,
+                      child: DropdownButtonFormField<String>(
+                        initialValue: (_bankFilter == 'ALL' ||
+                                provider.bankAccounts
+                                    .any((b) => b.bankName == _bankFilter))
+                            ? _bankFilter
+                            : 'ALL',
+                        isDense: true,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: 'Deposit Bank',
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        items: [
+                          const DropdownMenuItem(value: 'ALL', child: Text('All Banks')),
+                          ...provider.bankAccounts.map(
+                            (b) => DropdownMenuItem(
+                              value: b.bankName,
+                              child: Text(
+                                b.displayLabel,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                        onChanged: (v) => setState(() => _bankFilter = v ?? 'ALL'),
+                      ),
+                    ),
                   ],
                 ),
               ),

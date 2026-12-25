@@ -61,6 +61,7 @@ extension StorageServiceBackupExt on StorageService {
       'cashBookAlertLimit': cashBookAlertLimit,
       'paymentReceiveEntries':
           paymentReceives.map((e) => e.toJson()).toList(),
+      'firms': loadFirms().map((f) => f.toJson()).toList(),
       'branding': {
         'companyName': companyName,
         'companyTagline': companyTagline,
@@ -354,6 +355,16 @@ extension StorageServiceBackupExt on StorageService {
             .toList();
         await savePaymentReceiveEntries(parsed);
       }
+      if (data['firms'] is List) {
+        final parsedFirms = (data['firms'] as List)
+            .whereType<Map>()
+            .map((e) => FirmAccount.fromJson(Map<String, dynamic>.from(e)))
+            .where((f) => f.name.isNotEmpty)
+            .toList();
+        if (parsedFirms.isNotEmpty) {
+          await saveFirms(parsedFirms);
+        }
+      }
       if (data['cashBookAlertLimit'] is num) {
         await setCashBookAlertLimit((data['cashBookAlertLimit'] as num).toDouble());
       }
@@ -477,6 +488,8 @@ extension StorageServiceBackupExt on StorageService {
     await _prefs.remove(StorageService._keyDeletedCashBookSections);
     await _prefs.remove(StorageService._keyCashBookAlertLimit);
     await _prefs.remove(StorageService._keyPaymentReceiveEntries);
+    await _prefs.remove(StorageService._keyFirms);
     await _prefs.remove(StorageService._keyPaymentReceiveEntries);
+    await _prefs.remove(StorageService._keyFirms);
   }
 }
