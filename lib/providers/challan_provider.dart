@@ -10,6 +10,7 @@ import '../models/challan_entry.dart';
 import '../models/income_expense_entry.dart';
 import '../models/ledger_category_item.dart';
 import '../models/party.dart';
+import '../models/payment_receive_entry.dart';
 import '../services/app_icon_service.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
@@ -138,10 +139,13 @@ class ChallanProvider extends ChangeNotifier {
   List<CashBookEntry> _cashBookEntries = [];
   List<String> _cashBookSections = [CashBookEntry.defaultSection];
   List<DeletedCashBookSection> _deletedCashBookSections = [];
+  List<PaymentReceiveEntry> _paymentReceiveEntries = [];
   double _cashBookAlertLimit = 0.0;
 
   List<DeletedCashBookSection> get deletedCashBookSections =>
       List.unmodifiable(_deletedCashBookSections);
+  List<PaymentReceiveEntry> get paymentReceiveEntries =>
+      List.unmodifiable(_paymentReceiveEntries);
 
   ChallanProvider(this._storage);
 
@@ -534,6 +538,8 @@ class ChallanProvider extends ChangeNotifier {
       await _storage.saveCashBookSections(_cashBookSections);
     }
     _cashBookAlertLimit = _storage.cashBookAlertLimit;
+    _paymentReceiveEntries = _storage.loadPaymentReceiveEntries()
+      ..sort((a, b) => b.aavelDate.compareTo(a.aavelDate));
 
     if (!_storage.isCleanDataMigrated) {
       await _cleanAndSeedRealParties();
@@ -1054,6 +1060,36 @@ class ChallanProvider extends ChangeNotifier {
           e.date.month == date.month &&
           e.date.day == date.day &&
           (e.amount - amount).abs() < 0.01;
+    }).toList();
+  }
+
+  static bool isSamePaymentReceiveContent(
+    PaymentReceiveEntry a,
+    PaymentReceiveEntry b,
+  ) {
+    return a.paymentMode == b.paymentMode &&
+        a.aavelDate.year == b.aavelDate.year &&
+        a.aavelDate.month == b.aavelDate.month &&
+        a.aavelDate.day == b.aavelDate.day &&
+        _normText(a.partyName) == _normText(b.partyName) &&
+        _normText(a.gstBillNo) == _normText(b.gstBillNo) &&
+        _normText(a.aavelChqNo) == _normText(b.aavelChqNo) &&
+        (a.billAmount - b.billAmount).abs() < 0.01;
+  }
+
+  List<PaymentReceiveEntry> findPaymentReceiveDateAmountMatches(
+    DateTime date,
+    double amount, {
+    String? excludeId,
+  }) {
+    if (amount <= 0) return const [];
+    return _paymentReceiveEntries.where((e) {
+      if (excludeId != null && e.id == excludeId) return false;
+      return e.aavelDate.year == date.year &&
+          e.aavelDate.month == date.month &&
+          e.aavelDate.day == date.day &&
+          ((e.billAmount - amount).abs() < 0.01 ||
+              (e.gstTotalAmount - amount).abs() < 0.01);
     }).toList();
   }
 

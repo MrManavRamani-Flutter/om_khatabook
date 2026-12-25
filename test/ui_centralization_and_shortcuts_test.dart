@@ -13,6 +13,7 @@ import 'package:om_khatabook/models/challan_entry.dart';
 import 'package:om_khatabook/models/income_expense_entry.dart';
 import 'package:om_khatabook/models/ledger_category_item.dart';
 import 'package:om_khatabook/models/party.dart';
+import 'package:om_khatabook/models/payment_receive_entry.dart';
 import 'package:om_khatabook/providers/auth_provider.dart';
 import 'package:om_khatabook/providers/challan_provider.dart';
 import 'package:om_khatabook/services/export_service.dart';
@@ -396,9 +397,12 @@ void main() {
         'Ch. No *',
         'Party *',
         'Challan ₹ (Auto)',
-        'Disc %',
         'Final ₹ (Auto)',
       ];
+      expect(find.widgetWithText(TextFormField, 'Disc %'), findsNothing);
+      expect(find.widgetWithText(TextFormField, 'GST %'), findsNothing);
+      expect(find.text('Paid'), findsNothing);
+      expect(find.text('Partial'), findsNothing);
       final headerYValues = headerLabels
           .map((l) => tester.getTopLeft(find.widgetWithText(TextFormField, l)).dy)
           .toList();
@@ -2009,6 +2013,70 @@ void main() {
         ),
         isTrue,
       );
+    });
+
+    test('PaymentReceive CRUD, Date+Amount match, and Backup/Restore deduplication work', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+
+      final entry = PaymentReceiveEntry(
+        id: 'pr1',
+        paymentMode: 'cheque',
+        aavelDate: DateTime(2026, 12, 24),
+        aavelChqNo: '123456',
+        aavelBankName: 'HDFC BANK',
+        partyName: 'MANAV FAB',
+        gstBillNo: 'OM-101',
+        billAmount: 100.0,
+        discountPct: 5.0,
+        discountAmount: 5.0,
+        gaiDate: DateTime(2026, 12, 25),
+        gaiChqNo: '654321',
+        gaiBankName: 'SBI',
+        gstFivePctAmount: 4.75,
+        gstTotalAmount: 99.75,
+        firmName: 'OM',
+        createdAt: DateTime(2026, 12, 24),
+      );
+      await provider.addPaymentReceiveEntry(entry);
+      expect(provider.paymentReceiveEntries.length, 1);
+
+      // Date + Amount match helper
+      final matches = provider.findPaymentReceiveDateAmountMatches(
+        DateTime(2026, 12, 24),
+        100.0,
+      );
+      expect(matches.length, 1);
+      expect(
+        provider.findPaymentReceiveDateAmountMatches(
+          DateTime(2026, 12, 24),
+          100.0,
+          excludeId: 'pr1',
+        ),
+        isEmpty,
+      );
+
+      // Export & Merge deduplication
+      final jsonStr = await storage.exportBackupJson();
+      final analysis = provider.analyzeBackupJson(jsonStr);
+      expect(analysis.isValid, isTrue);
+      expect(analysis.paymentReceiveEntries.length, 1);
+
+      await provider.importBackupWithStrategy(
+        jsonString: jsonStr,
+        mode: BackupImportMode.merge,
+      );
+      expect(provider.paymentReceiveEntries.length, 1);
+
+      await provider.importBackupWithStrategy(
+        jsonString: jsonStr,
+        mode: BackupImportMode.replace,
+      );
+      expect(provider.paymentReceiveEntries.length, 1);
+      expect(provider.paymentReceiveEntries.first.gstTotalAmount, 99.75);
     });
   });
 }

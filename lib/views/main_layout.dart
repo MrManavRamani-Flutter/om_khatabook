@@ -17,6 +17,7 @@ import '../widgets/app_snack_bar.dart';
 import '../widgets/branding_dialogs.dart';
 import '../widgets/cash_book/cash_book_entry_dialog.dart';
 import '../widgets/export_report_dialog.dart';
+import '../widgets/payment_receive/payment_receive_entry_dialog.dart';
 import '../widgets/profit_loss/profit_loss_entry_dialog.dart';
 import 'banks_view.dart';
 import 'cash_book_view.dart';
@@ -24,6 +25,7 @@ import 'challan_list_view.dart';
 import 'ledger_categories_view.dart';
 import 'net_profit_loss_view.dart';
 import 'parties_view.dart';
+import 'payment_receive_view.dart';
 import 'pdf_bill_studio_view.dart';
 import 'recycle_bin_view.dart';
 import 'settings_view.dart';
@@ -98,6 +100,10 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
       }
       if (key == LogicalKeyboardKey.keyL) {
         _openAddCategoryItem(context);
+        return true;
+      }
+      if (key == LogicalKeyboardKey.keyR) {
+        _openAddPaymentReceive(context);
         return true;
       }
       return false;
@@ -207,6 +213,14 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
     );
   }
 
+  void _openAddPaymentReceive(BuildContext context) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PaymentReceiveEntryDialog(),
+    );
+  }
+
   void _openQuickInflow(BuildContext context) {
     if (_selectedIndex == 3) {
       ProfitLossEntryDialog.show(context, type: EntryType.income);
@@ -260,6 +274,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
           initialCategoryIndex: _settingsCategoryIndex,
         ),
       7 => const CashBookView(),
+      8 => const PaymentReceiveView(),
       9 => const BanksView(),
       10 => const PdfBillStudioView(),
       _ => const ChallanListView(),
@@ -603,6 +618,17 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                         ? Formatters.currency(provider.cashBookBalance)
                         : null),
                 isWarningBadge: provider.isCashBookLowBalance,
+                isCollapsed: isCollapsed,
+                isDrawer: isDrawer,
+              ),
+              _buildNavItem(
+                index: 8,
+                icon: Icons.payments_outlined,
+                activeIcon: Icons.payments,
+                label: AppStrings.navPaymentReceive,
+                badge: provider.paymentReceiveEntries.isNotEmpty
+                    ? '${provider.paymentReceiveEntries.length}'
+                    : null,
                 isCollapsed: isCollapsed,
                 isDrawer: isDrawer,
               ),

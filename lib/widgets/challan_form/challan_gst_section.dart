@@ -25,7 +25,6 @@ class ChallanGstSection extends StatelessWidget {
   ) onGstFieldBinding;
 
   static const _prefixes = ['JK', 'OM', 'MK', 'KK'];
-  static const _rates = ['5', '12', '18', '28'];
 
   const ChallanGstSection({
     super.key,
@@ -83,33 +82,6 @@ class ChallanGstSection extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              if (hasGst)
-                ValueListenableBuilder<int>(
-                  valueListenable: calcVersion,
-                  builder: (_, _, _) {
-                    final rate = gstPercentageController.text.trim().isEmpty
-                        ? '5'
-                        : gstPercentageController.text.trim();
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        'Auto-calculated ($rate%)',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    );
-                  },
-                ),
             ],
           ),
           if (hasGst) ...[
@@ -120,7 +92,7 @@ class ChallanGstSection extends StatelessWidget {
                 Row(
                   children: [
                     const Text(
-                      'Prefix (Choose 1): ',
+                      'Firm Name: ',
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.bold,
@@ -294,109 +266,6 @@ class ChallanGstSection extends StatelessWidget {
                       ),
                     );
                   },
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      TextFormField(
-                        controller: gstPercentageController,
-                        validator: (v) {
-                          if (v == null || v.trim().isEmpty) return null;
-                          final n = double.tryParse(v.trim());
-                          return (n == null || n < 0 || n > 100) ? 'Invalid %' : null;
-                        },
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'GST Rate %',
-                          suffixText: '%',
-                        ),
-                        onChanged: (_) => onRateChanged(),
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        children: _rates.map((rate) {
-                          final isSel = gstPercentageController.text == rate;
-                          return ChoiceChip(
-                            label: Text(
-                              '$rate%',
-                              style: const TextStyle(fontSize: 11),
-                            ),
-                            selected: isSel,
-                            selectedColor:
-                                AppColors.primary.withValues(alpha: 0.2),
-                            onSelected: (selected) {
-                              if (selected) onRateChipSelected(rate);
-                            },
-                          );
-                        }).toList(),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      TextFormField(
-                        controller: gstAmountController,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        onChanged: onManualGstAmountChanged,
-                        decoration: const InputDecoration(
-                          labelText: 'GST Amount (₹)',
-                          prefixIcon: Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 14,
-                            ),
-                            child: Text(
-                              '₹',
-                              style: TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                          prefixIconConstraints: BoxConstraints(
-                            minWidth: 0,
-                            minHeight: 0,
-                          ),
-                          hintText: '0.00 (Optional)',
-                        ),
-                        validator: (v) {
-                          if (v == null || v.trim().isEmpty) return null;
-                          final n = double.tryParse(v.trim());
-                          if (n == null || n < 0) return 'Invalid amount';
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 6),
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4),
-                        child: ValueListenableBuilder<int>(
-                          valueListenable: calcVersion,
-                          builder: (_, _, _) => Text(
-                            calcHintBuilder(),
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.primary,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
               ],
             ),

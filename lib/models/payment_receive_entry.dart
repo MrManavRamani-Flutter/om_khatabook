@@ -1,0 +1,135 @@
+class PaymentReceiveEntry {
+  final String id;
+  final String paymentMode; // 'cash' or 'cheque'
+  final DateTime aavelDate;
+  final String aavelChqNo;
+  final String aavelBankName;
+  final String partyName;
+  final String gstBillNo;
+  final double billAmount;
+  final double discountPct;
+  final double discountAmount;
+  final DateTime? gaiDate;
+  final String gaiChqNo;
+  final String gaiBankName;
+  final double gstFivePctAmount;
+  final double gstTotalAmount;
+  final String firmName;
+  final String notes;
+  final DateTime createdAt;
+
+  const PaymentReceiveEntry({
+    required this.id,
+    this.paymentMode = 'cheque',
+    required this.aavelDate,
+    this.aavelChqNo = '',
+    this.aavelBankName = '',
+    required this.partyName,
+    this.gstBillNo = '',
+    required this.billAmount,
+    this.discountPct = 5.0,
+    required this.discountAmount,
+    this.gaiDate,
+    this.gaiChqNo = '',
+    this.gaiBankName = '',
+    required this.gstFivePctAmount,
+    required this.gstTotalAmount,
+    this.firmName = '',
+    this.notes = '',
+    required this.createdAt,
+  });
+
+  bool get isCash => paymentMode.toLowerCase() == 'cash';
+
+  PaymentReceiveEntry copyWith({
+    String? id,
+    String? paymentMode,
+    DateTime? aavelDate,
+    String? aavelChqNo,
+    String? aavelBankName,
+    String? partyName,
+    String? gstBillNo,
+    double? billAmount,
+    double? discountPct,
+    double? discountAmount,
+    DateTime? gaiDate,
+    bool clearGaiDate = false,
+    String? gaiChqNo,
+    String? gaiBankName,
+    double? gstFivePctAmount,
+    double? gstTotalAmount,
+    String? firmName,
+    String? notes,
+    DateTime? createdAt,
+  }) {
+    return PaymentReceiveEntry(
+      id: id ?? this.id,
+      paymentMode: paymentMode ?? this.paymentMode,
+      aavelDate: aavelDate ?? this.aavelDate,
+      aavelChqNo: aavelChqNo ?? this.aavelChqNo,
+      aavelBankName: aavelBankName ?? this.aavelBankName,
+      partyName: partyName ?? this.partyName,
+      gstBillNo: gstBillNo ?? this.gstBillNo,
+      billAmount: billAmount ?? this.billAmount,
+      discountPct: discountPct ?? this.discountPct,
+      discountAmount: discountAmount ?? this.discountAmount,
+      gaiDate: clearGaiDate ? null : (gaiDate ?? this.gaiDate),
+      gaiChqNo: gaiChqNo ?? this.gaiChqNo,
+      gaiBankName: gaiBankName ?? this.gaiBankName,
+      gstFivePctAmount: gstFivePctAmount ?? this.gstFivePctAmount,
+      gstTotalAmount: gstTotalAmount ?? this.gstTotalAmount,
+      firmName: firmName ?? this.firmName,
+      notes: notes ?? this.notes,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'paymentMode': paymentMode,
+        'aavelDate': aavelDate.toIso8601String(),
+        'aavelChqNo': aavelChqNo,
+        'aavelBankName': aavelBankName,
+        'partyName': partyName,
+        'gstBillNo': gstBillNo,
+        'billAmount': billAmount,
+        'discountPct': discountPct,
+        'discountAmount': discountAmount,
+        'gaiDate': gaiDate?.toIso8601String(),
+        'gaiChqNo': gaiChqNo,
+        'gaiBankName': gaiBankName,
+        'gstFivePctAmount': gstFivePctAmount,
+        'gstTotalAmount': gstTotalAmount,
+        'firmName': firmName,
+        'notes': notes,
+        'createdAt': createdAt.toIso8601String(),
+      };
+
+  factory PaymentReceiveEntry.fromJson(Map<String, dynamic> json) {
+    return PaymentReceiveEntry(
+      id: (json['id'] ?? '').toString(),
+      paymentMode: (json['paymentMode'] as String? ?? 'cheque').toLowerCase(),
+      aavelDate: DateTime.tryParse(json['aavelDate']?.toString() ?? '') ??
+          DateTime.now(),
+      aavelChqNo: json['aavelChqNo']?.toString() ?? '',
+      aavelBankName: json['aavelBankName']?.toString() ?? '',
+      partyName: json['partyName']?.toString() ?? '',
+      gstBillNo: json['gstBillNo']?.toString() ?? '',
+      billAmount: (json['billAmount'] as num?)?.toDouble() ?? 0.0,
+      discountPct: (json['discountPct'] as num?)?.toDouble() ?? 5.0,
+      discountAmount: (json['discountAmount'] as num?)?.toDouble() ?? 0.0,
+      gaiDate: json['gaiDate'] != null
+          ? DateTime.tryParse(json['gaiDate'].toString())
+          : null,
+      gaiChqNo: json['gaiChqNo']?.toString() ?? '',
+      gaiBankName: json['gaiBankName']?.toString() ?? '',
+      gstFivePctAmount: (json['gstFivePctAmount'] as num?)?.toDouble() ?? 0.0,
+      gstTotalAmount: (json['gstTotalAmount'] as num?)?.toDouble() ?? 0.0,
+      firmName: json['firmName']?.toString() ?? '',
+      notes: json['notes']?.toString() ?? '',
+      createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
+          DateTime.now(),
+    );
+  }
+}
+

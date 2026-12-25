@@ -410,6 +410,63 @@ extension ChallanProviderAnalyticsExt on ChallanProvider {
     );
     notifyListeners();
   }
+
+  // --- PAYMENT RECEIVE CRUD ---
+  Future<void> addPaymentReceiveEntry(PaymentReceiveEntry entry) async {
+    _paymentReceiveEntries.insert(0, entry);
+    _paymentReceiveEntries.sort((a, b) => b.aavelDate.compareTo(a.aavelDate));
+    await _storage.savePaymentReceiveEntries(_paymentReceiveEntries);
+    await logAction(
+      action: AuditAction.create,
+      entityType: AuditEntityType.challan,
+      entityId: entry.id,
+      entityTitle:
+          'PAYMENT RECEIVE (${entry.isCash ? "CASH" : "CHEQUE"}): ${entry.partyName}',
+      performedBy: 'OM MAVTAR',
+      userRole: 'MASTER',
+      description:
+          'Added Payment Receive from ${entry.partyName} (Bill ${entry.gstBillNo}, Bill ₹${entry.billAmount.toStringAsFixed(0)}, Final ₹${entry.gstTotalAmount.toStringAsFixed(0)})',
+    );
+    notifyListeners();
+  }
+
+  Future<void> updatePaymentReceiveEntry(PaymentReceiveEntry updated) async {
+    final idx = _paymentReceiveEntries.indexWhere((e) => e.id == updated.id);
+    if (idx != -1) {
+      _paymentReceiveEntries[idx] = updated;
+      _paymentReceiveEntries.sort((a, b) => b.aavelDate.compareTo(a.aavelDate));
+      await _storage.savePaymentReceiveEntries(_paymentReceiveEntries);
+      await logAction(
+        action: AuditAction.update,
+        entityType: AuditEntityType.challan,
+        entityId: updated.id,
+        entityTitle: 'PAYMENT RECEIVE: ${updated.partyName}',
+        performedBy: 'OM MAVTAR',
+        userRole: 'MASTER',
+        description:
+            'Updated Payment Receive for ${updated.partyName} (Final ₹${updated.gstTotalAmount.toStringAsFixed(0)})',
+      );
+      notifyListeners();
+    }
+  }
+
+  Future<void> deletePaymentReceiveEntry(String id) async {
+    final idx = _paymentReceiveEntries.indexWhere((e) => e.id == id);
+    if (idx == -1) return;
+    final removed = _paymentReceiveEntries.removeAt(idx);
+    await _storage.savePaymentReceiveEntries(_paymentReceiveEntries);
+    await logAction(
+      action: AuditAction.permanentDelete,
+      entityType: AuditEntityType.challan,
+      entityId: removed.id,
+      entityTitle: 'PAYMENT RECEIVE DELETED: ${removed.partyName}',
+      performedBy: 'OM MAVTAR',
+      userRole: 'MASTER',
+      description:
+          'Deleted Payment Receive entry for ${removed.partyName} (₹${removed.gstTotalAmount.toStringAsFixed(0)})',
+    );
+    notifyListeners();
+  }
   List<CashBookEntry> get cashBookInEntries =>
       _cashBookEntries.where((e) => e.isCashIn).toList();
   List<CashBookEntry> get cashBookOutEntries =>

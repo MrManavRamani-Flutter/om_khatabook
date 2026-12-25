@@ -356,58 +356,20 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     return 'Optional: Manual or auto';
   }
 
-  String _discountHelperText() {
-    final challanAmt =
-        double.tryParse(_challanAmountController.text.trim()) ?? 0.0;
-    final pct = double.tryParse(_discountController.text.trim()) ?? 0.0;
-    if (challanAmt > 0 && pct > 0) {
-      final discAmt = _computeDiscountAmount(challanAmt);
-      final afterDisc = _roundHalfUp(
-        (challanAmt - discAmt).clamp(0.0, double.infinity),
-      );
-      return 'Disc: ${Formatters.currency(discAmt)} • Net: ${Formatters.currency(afterDisc)}';
-    }
-    return 'Challan - Discount (%) = Net';
-  }
-
   void _recalculateGst({bool updateFinalAmount = true}) {
     final challanAmt =
         double.tryParse(_challanAmountController.text.trim()) ?? 0.0;
-    if (!_hasGst) {
-      _gstAmountController.text = '0';
-      if (updateFinalAmount) {
-        if (challanAmt > 0) {
-          final netAmt = _roundHalfUp(
-            (challanAmt - _computeDiscountAmount(challanAmt))
-                .clamp(0.0, double.infinity),
-          );
-          _finalAmountController.text =
-              netAmt > 0 ? _formatCleanAmount(netAmt) : '';
-        } else if (_manualPreGstFinalAmt != null) {
-          final roundedManual = _roundHalfUp(_manualPreGstFinalAmt!);
-          _finalAmountController.text =
-              roundedManual > 0 ? _formatCleanAmount(roundedManual) : '';
-        }
-        _syncPaymentFieldsWithFinalAmount(_finalAmountController.text);
-      }
-      _calcVersion.value++;
-      return;
-    }
-
-    final baseAmt = _computePreGstBaseAmount();
-    if (baseAmt <= 0) {
-      _calcVersion.value++;
-      return;
-    }
-    final percent =
-        double.tryParse(_gstPercentageController.text.trim()) ?? 5.0;
-    final calculatedGst = _roundHalfUp((baseAmt * percent) / 100.0);
-    _gstAmountController.text = _formatCleanAmount(calculatedGst);
-
+    _gstAmountController.text = '0';
     if (updateFinalAmount) {
-      final totalWithGst = _roundHalfUp(baseAmt + calculatedGst);
-      _finalAmountController.text =
-          totalWithGst > 0 ? _formatCleanAmount(totalWithGst) : '';
+      if (challanAmt > 0) {
+        final netAmt = _roundHalfUp(challanAmt);
+        _finalAmountController.text =
+            netAmt > 0 ? _formatCleanAmount(netAmt) : '';
+      } else if (_manualPreGstFinalAmt != null) {
+        final roundedManual = _roundHalfUp(_manualPreGstFinalAmt!);
+        _finalAmountController.text =
+            roundedManual > 0 ? _formatCleanAmount(roundedManual) : '';
+      }
       _syncPaymentFieldsWithFinalAmount(_finalAmountController.text);
     }
     _calcVersion.value++;

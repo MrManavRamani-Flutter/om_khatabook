@@ -79,6 +79,11 @@ class AppShortcuts {
       category: 'Quick Entries (Anywhere)',
     ),
     (
+      keys: 'Ctrl + Shift + R',
+      description: 'New Payment Receive Entry',
+      category: 'Quick Entries (Anywhere)',
+    ),
+    (
       keys: 'Ctrl + E',
       description: 'Open Export Report (PDF / Excel)',
       category: 'Quick Entries (Anywhere)',

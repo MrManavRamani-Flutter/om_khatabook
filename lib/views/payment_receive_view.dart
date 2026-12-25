@@ -1,0 +1,563 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import '../models/payment_receive_entry.dart';
+import '../providers/challan_provider.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_design_tokens.dart';
+import '../utils/app_shortcuts.dart';
+import '../utils/formatters.dart';
+import '../widgets/app_snack_bar.dart';
+import '../widgets/common/app_ui.dart';
+import '../widgets/password_confirmation_dialog.dart';
+import '../widgets/payment_receive/payment_receive_entry_dialog.dart';
+
+class PaymentReceiveView extends StatefulWidget {
+  const PaymentReceiveView({super.key});
+
+  @override
+  State<PaymentReceiveView> createState() => _PaymentReceiveViewState();
+}
+
+class _PaymentReceiveViewState extends State<PaymentReceiveView> {
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
+
+  String _searchQuery = '';
+  String _modeFilter = 'all'; // 'all', 'cash', 'cheque'
+  String _firmFilter = 'ALL'; // 'ALL', 'JK', 'OM', 'MK', 'KK'
+  int? _selectedIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    AppShortcuts.registerSearchFocus(_searchFocusNode);
+  }
+
+  @override
+  void dispose() {
+    AppShortcuts.unregisterSearchFocus(_searchFocusNode);
+    _searchController.dispose();
+    _searchFocusNode.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openEntryDialog([PaymentReceiveEntry? entry]) async {
+    await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PaymentReceiveEntryDialog(entryToEdit: entry),
+    );
+  }
+
+  Future<void> _deleteEntry(PaymentReceiveEntry entry) async {
+    final confirmed = await promptPasswordConfirmation(
+      context,
+      title: 'Delete Payment Receive Entry',
+      message:
+          'Delete payment receive for "${entry.partyName}" (${Formatters.currency(entry.billAmount)})?',
+    );
+    if (!confirmed || !mounted) return;
+    await context.read<ChallanProvider>().deletePaymentReceiveEntry(entry.id);
+    if (mounted) {
+      AppSnackBar.show(context, message: 'Payment Receive entry deleted');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<ChallanProvider>();
+    final allEntries = provider.paymentReceiveEntries;
+
+    final filtered = allEntries.where((e) {
+      if (_modeFilter != 'all' && e.paymentMode.toLowerCase() != _modeFilter) {
+        return false;
+      }
+      if (_firmFilter != 'ALL' && e.firmName.toUpperCase() != _firmFilter) {
+        return false;
+      }
+      if (_searchQuery.trim().isNotEmpty) {
+        final q = _searchQuery.trim().toLowerCase();
+        final matches = e.partyName.toLowerCase().contains(q) ||
+            e.gstBillNo.toLowerCase().contains(q) ||
+            e.aavelChqNo.toLowerCase().contains(q) ||
+            e.aavelBankName.toLowerCase().contains(q) ||
+            e.gaiChqNo.toLowerCase().contains(q) ||
+            e.gaiBankName.toLowerCase().contains(q) ||
+            e.firmName.toLowerCase().contains(q) ||
+            e.notes.toLowerCase().contains(q);
+        if (!matches) return false;
+      }
+      return true;
+    }).toList()
+      ..sort((a, b) => b.aavelDate.compareTo(a.aavelDate));
+
+    final double totalBillAmt =
+        filtered.fold(0.0, (sum, e) => sum + e.billAmount);
+    final double totalDisFivePct =
+        filtered.fold(0.0, (sum, e) => sum + e.discountAmount);
+    final double totalDisNet =
+        filtered.fold(0.0, (sum, e) => sum + (e.billAmount - e.discountAmount));
+    final double totalGstFivePct =
+        filtered.fold(0.0, (sum, e) => sum + e.gstFivePctAmount);
+    final double totalGstAmt =
+        filtered.fold(0.0, (sum, e) => sum + e.gstTotalAmount);
+    final int cashCount = filtered.where((e) => e.isCash).length;
+    final int chqCount = filtered.length - cashCount;
+
+    return Focus(
+      autofocus: false,
+      child: CallbackShortcuts(
+        bindings: {
+          ...AppShortcuts.bothModifiers(
+            LogicalKeyboardKey.keyN,
+            () => _openEntryDialog(),
+            shift: true,
+          ),
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(AppDesignTokens.gapLg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppSectionHeader(
+                title: 'Payment Receive Register',
+                subtitle:
+                    'Single-row Cash & Cheque payment receive register with Dis -5%, Gai details & GST +5%',
+                actions: [
+                  AppPrimaryButton(
+                    label: 'Add Payment Receive (Ctrl+Shift+R)',
+                    icon: Icons.add,
+                    onPressed: () => _openEntryDialog(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+
+              // KPI Row
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  return Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      SizedBox(
+                        width: 220,
+                        child: AppKpiCard(
+                          label: 'TOTAL BILL AMT (${filtered.length})',
+                          value: Formatters.currency(totalBillAmt),
+                          subtitle: 'Cash: $cashCount • Cheque: $chqCount',
+                          icon: Icons.receipt_long_outlined,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      SizedBox(
+                        width: 210,
+                        child: AppKpiCard(
+                          label: 'TOTAL DIS (-5%)',
+                          value: Formatters.currency(totalDisFivePct),
+                          subtitle: 'Net: ${Formatters.currency(totalDisNet)}',
+                          icon: Icons.discount_outlined,
+                          color: AppColors.amberAccent,
+                        ),
+                      ),
+                      SizedBox(
+                        width: 210,
+                        child: AppKpiCard(
+                          label: 'TOTAL GST (+5%)',
+                          value: Formatters.currency(totalGstFivePct),
+                          subtitle: 'Tax component',
+                          icon: Icons.account_balance_outlined,
+                          color: AppColors.infoBlue,
+                        ),
+                      ),
+                      SizedBox(
+                        width: 220,
+                        child: AppKpiCard(
+                          label: 'TOTAL GST AMT',
+                          value: Formatters.currency(totalGstAmt),
+                          subtitle: 'Dis. Amt + GST 5%',
+                          icon: Icons.payments_outlined,
+                          color: AppColors.successText,
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: 10),
+
+              // Filter & Search bar
+              AppCard(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 290,
+                      child: AppSearchField(
+                        controller: _searchController,
+                        focusNode: _searchFocusNode,
+                        currentQuery: _searchQuery,
+                        hintText:
+                            'Search party, bill no, chq no, bank, firm...',
+                        onChanged: (v) => setState(() => _searchQuery = v),
+                        onClear: () {
+                          _searchController.clear();
+                          setState(() => _searchQuery = '');
+                        },
+                      ),
+                    ),
+                    AppFilterChip(
+                      label: 'All (${allEntries.length})',
+                      selected: _modeFilter == 'all',
+                      onSelected: (_) => setState(() => _modeFilter = 'all'),
+                    ),
+                    AppFilterChip(
+                      label: 'Cash',
+                      selected: _modeFilter == 'cash',
+                      onSelected: (_) => setState(() => _modeFilter = 'cash'),
+                    ),
+                    AppFilterChip(
+                      label: 'Cheque',
+                      selected: _modeFilter == 'cheque',
+                      onSelected: (_) => setState(() => _modeFilter = 'cheque'),
+                    ),
+                    const SizedBox(width: 8),
+                    for (final f in const ['ALL', 'JK', 'OM', 'MK', 'KK'])
+                      AppFilterChip(
+                        label: f == 'ALL' ? 'All Firms' : f,
+                        selected: _firmFilter == f,
+                        onSelected: (_) => setState(() => _firmFilter = f),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              // Single-row Excel Data Grid
+              Expanded(
+                child: SingleChildScrollView(
+                  child: AppExcelDataGrid<PaymentReceiveEntry>(
+                    items: filtered,
+                    selectedIndex: _selectedIndex,
+                    onSelectIndex: (idx) =>
+                        setState(() => _selectedIndex = idx),
+                    onActivate: (item) => _openEntryDialog(item),
+                    onEdit: (item) => _openEntryDialog(item),
+                    onDelete: _deleteEntry,
+                    minWidth: 1360,
+                    emptyMessage:
+                        'No Payment Receive entries yet. Click "Add Payment Receive" or press Ctrl+Shift+R.',
+                    columns: [
+                      AppExcelColumn<PaymentReceiveEntry>(
+                        label: 'MODE',
+                        fixedWidth: 66,
+                        cellBuilder: (c, e, _) => Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: (e.isCash
+                                    ? AppColors.successText
+                                    : AppColors.infoBlue)
+                                .withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            e.isCash ? 'CASH' : 'CHQ',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color:
+                                  e.isCash ? AppColors.successText : AppColors.infoBlue,
+                            ),
+                          ),
+                        ),
+                      ),
+                      AppExcelColumn<PaymentReceiveEntry>(
+                        label: 'AAVEL DATE',
+                        fixedWidth: 92,
+                        cellBuilder: (c, e, _) => Text(
+                          Formatters.shortDate(e.aavelDate),
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                      AppExcelColumn<PaymentReceiveEntry>(
+                        label: 'CHQ NO.',
+                        fixedWidth: 78,
+                        cellBuilder: (c, e, _) => Text(
+                          e.aavelChqNo.isEmpty ? '-' : e.aavelChqNo,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                      AppExcelColumn<PaymentReceiveEntry>(
+                        label: 'BANK NAME',
+                        fixedWidth: 105,
+                        cellBuilder: (c, e, _) => Text(
+                          e.aavelBankName.isEmpty ? '-' : e.aavelBankName,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                      AppExcelColumn<PaymentReceiveEntry>(
+                        label: 'PARTY NAME',
+                        flex: 3,
+                        cellBuilder: (c, e, _) => Text(
+                          e.partyName,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      AppExcelColumn<PaymentReceiveEntry>(
+                        label: 'GST BILL',
+                        fixedWidth: 78,
+                        cellBuilder: (c, e, _) => Text(
+                          e.gstBillNo.isEmpty ? '-' : e.gstBillNo,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                      AppExcelColumn<PaymentReceiveEntry>(
+                        label: 'BILL AMT',
+                        fixedWidth: 92,
+                        align: TextAlign.right,
+                        cellBuilder: (c, e, _) => Text(
+                          Formatters.currency(e.billAmount, showDecimals: false),
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      AppExcelColumn<PaymentReceiveEntry>(
+                        label: 'DIS -5%',
+                        fixedWidth: 78,
+                        align: TextAlign.right,
+                        cellBuilder: (c, e, _) => Text(
+                          Formatters.currency(
+                            e.discountAmount,
+                            showDecimals: true,
+                          ),
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.amberAccent,
+                          ),
+                        ),
+                      ),
+                      AppExcelColumn<PaymentReceiveEntry>(
+                        label: 'DIS. AMT',
+                        fixedWidth: 88,
+                        align: TextAlign.right,
+                        cellBuilder: (c, e, _) => Text(
+                          Formatters.currency(
+                            e.billAmount - e.discountAmount,
+                            showDecimals: true,
+                          ),
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      AppExcelColumn<PaymentReceiveEntry>(
+                        label: 'GAI DATE',
+                        fixedWidth: 88,
+                        cellBuilder: (c, e, _) => Text(
+                          e.gaiDate != null
+                              ? Formatters.shortDate(e.gaiDate!)
+                              : '-',
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                      AppExcelColumn<PaymentReceiveEntry>(
+                        label: 'GAI CHQ',
+                        fixedWidth: 76,
+                        cellBuilder: (c, e, _) => Text(
+                          e.gaiChqNo.isEmpty ? '-' : e.gaiChqNo,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                      AppExcelColumn<PaymentReceiveEntry>(
+                        label: 'GAI BANK',
+                        fixedWidth: 96,
+                        cellBuilder: (c, e, _) => Text(
+                          e.gaiBankName.isEmpty ? '-' : e.gaiBankName,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                      AppExcelColumn<PaymentReceiveEntry>(
+                        label: 'GST +5%',
+                        fixedWidth: 80,
+                        align: TextAlign.right,
+                        cellBuilder: (c, e, _) => Text(
+                          Formatters.currency(
+                            e.gstFivePctAmount,
+                            showDecimals: true,
+                          ),
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.infoBlue,
+                          ),
+                        ),
+                      ),
+                      AppExcelColumn<PaymentReceiveEntry>(
+                        label: 'GST AMT',
+                        fixedWidth: 92,
+                        align: TextAlign.right,
+                        cellBuilder: (c, e, _) => Text(
+                          Formatters.currency(
+                            e.gstTotalAmount,
+                            showDecimals: true,
+                          ),
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.successText,
+                          ),
+                        ),
+                      ),
+                      AppExcelColumn<PaymentReceiveEntry>(
+                        label: 'FIRM',
+                        fixedWidth: 52,
+                        cellBuilder: (c, e, _) => Text(
+                          e.firmName.isEmpty ? '-' : e.firmName,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      AppExcelColumn<PaymentReceiveEntry>(
+                        label: 'ACTIONS',
+                        fixedWidth: 74,
+                        cellBuilder: (c, e, _) => Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            InkWell(
+                              onTap: () => _openEntryDialog(e),
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: Icon(
+                                  Icons.edit_outlined,
+                                  size: 16,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                            InkWell(
+                              onTap: () => _deleteEntry(e),
+                              child: const Padding(
+                                padding: EdgeInsets.all(4),
+                                child: Icon(
+                                  Icons.delete_outline,
+                                  size: 16,
+                                  color: AppColors.overdueRed,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    footer: Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'TOTAL',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 92,
+                          child: Text(
+                            Formatters.currency(totalBillAmt),
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          width: 78,
+                          child: Text(
+                            Formatters.currency(totalDisFivePct, showDecimals: true),
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.amberAccent,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          width: 88,
+                          child: Text(
+                            Formatters.currency(totalDisNet, showDecimals: true),
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 274),
+                        SizedBox(
+                          width: 80,
+                          child: Text(
+                            Formatters.currency(totalGstFivePct, showDecimals: true),
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.infoBlue,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          width: 92,
+                          child: Text(
+                            Formatters.currency(totalGstAmt, showDecimals: true),
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.successText,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 132),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

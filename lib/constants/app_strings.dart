@@ -23,6 +23,7 @@ class AppStrings {
   static const String navReports = 'Reports';
   static const String navPdf = 'PDF';
   static const String navCashbook = 'Cashbook';
+  static const String navPaymentReceive = 'Payments';
   static const String navTrash = 'Trash';
   static const String navSettings = 'Settings';
   static const String appVersion = 'v2.5.0';

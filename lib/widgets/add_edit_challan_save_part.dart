@@ -394,10 +394,6 @@ extension _AddEditChallanSaveExt on _AddEditChallanDialogState {
             () => _saveEntry(addNext: true),
             shift: true,
           ),
-        const SingleActivator(LogicalKeyboardKey.digit1, alt: true): () =>
-            _updateState(() => _paymentOption = PaymentOption.cash),
-        const SingleActivator(LogicalKeyboardKey.digit2, alt: true): () =>
-            _updateState(() => _paymentOption = PaymentOption.cheque),
         const SingleActivator(LogicalKeyboardKey.escape): () =>
             Navigator.of(context).pop(),
       },
@@ -431,8 +427,6 @@ extension _AddEditChallanSaveExt on _AddEditChallanDialogState {
                             const SizedBox(width: 6),
                             _shortcutHintChip('${AppShortcuts.primaryModifierLabel}+⇧+S', 'Save & Next'),
                           ],
-                          const SizedBox(width: 6),
-                          _shortcutHintChip('Alt+1/2', 'Cash/Cheque'),
                           const SizedBox(width: 6),
                           _shortcutHintChip('Enter/Tab', 'Next Field'),
                           const SizedBox(width: 6),

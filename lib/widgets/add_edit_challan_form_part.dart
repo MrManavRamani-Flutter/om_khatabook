@@ -240,71 +240,6 @@ extension _AddEditChallanFormExt on _AddEditChallanDialogState {
       onChanged: _onChallanAmountChanged,
     );
 
-    final discountField = TextFormField(
-      controller: _discountController,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      textInputAction: TextInputAction.next,
-      onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
-      style: TextStyle(fontSize: useExcelRow ? 12.5 : 13),
-      decoration: InputDecoration(
-        labelText: useExcelRow ? 'Disc %' : 'Discount (%)',
-        isDense: true,
-        contentPadding: useExcelRow ? compactPadding : null,
-        labelStyle: TextStyle(
-          fontSize: useExcelRow ? 12 : null,
-          color: isDark ? AppColors.amberAccentDark : AppColors.amberAccent,
-        ),
-        floatingLabelStyle: TextStyle(
-          fontSize: useExcelRow ? 11 : null,
-          color: isDark ? AppColors.amberAccentDark : AppColors.amberAccent,
-        ),
-        hintStyle: useExcelRow ? compactHintStyle : null,
-        prefixIcon: useExcelRow
-            ? null
-            : const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                child: Text('%', style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-        prefixIconConstraints: useExcelRow
-            ? null
-            : const BoxConstraints(minWidth: 0, minHeight: 0),
-        hintText: '0',
-        suffix: ValueListenableBuilder<int>(
-          valueListenable: _calcVersion,
-          builder: (_, _, _) {
-            final challanAmt =
-                double.tryParse(_challanAmountController.text.trim()) ?? 0.0;
-            final discAmt = _computeDiscountAmount(challanAmt);
-            if (discAmt <= 0) return const SizedBox.shrink();
-            return Text(
-              '-₹${_formatCleanAmount(discAmt)}',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: isDark ? AppColors.amberAccentDark : AppColors.amberAccent,
-              ),
-            );
-          },
-        ),
-        helper: useExcelRow
-            ? null
-            : ValueListenableBuilder<int>(
-                valueListenable: _calcVersion,
-                builder: (_, _, _) => Text(
-                  _discountHelperText(),
-                  style: const TextStyle(fontSize: 10),
-                ),
-              ),
-      ),
-      validator: (v) {
-        if (v == null || v.trim().isEmpty) return null;
-        final n = double.tryParse(v.trim());
-        if (n == null || n < 0 || n > 100) return 'Enter 0-100%';
-        return null;
-      },
-      onChanged: _onDiscountChanged,
-    );
-
     final finalAmtField = TextFormField(
       controller: _finalAmountController,
       readOnly: true,
@@ -455,59 +390,7 @@ extension _AddEditChallanFormExt on _AddEditChallanDialogState {
       ),
     );
 
-    final paymentSection = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ChallanPaymentSection(
-          isDark: isDark,
-          casingStyle: casingStyle,
-          paymentOption: _paymentOption,
-          cashPaymentMode: _cashPaymentMode,
-          chequeStatus: _chequeStatus,
-          selectedDate: _selectedDate,
-          chequeDate: _chequeDate,
-          paymentDueDate: _paymentDueDate,
-          finalAmountController: _finalAmountController,
-          paidAmountController: _paidAmountController,
-          chequeNoController: _chequeNoController,
-          bankNameController: _bankNameController,
-          chequeAmountController: _chequeAmountController,
-          customDaysController: _customDaysController,
-          onPaymentOptionChanged: (opt) => _updateState(() => _paymentOption = opt),
-          onCashPaymentModeChanged: (mode) {
-            _updateState(() {
-              _cashPaymentMode = mode;
-              final finalAmt =
-                  double.tryParse(_finalAmountController.text.trim()) ?? 0.0;
-              if (mode == CashPaymentMode.fullyPaid) {
-                _paidAmountController.text =
-                    finalAmt > 0 ? _formatCleanAmount(finalAmt) : '';
-              } else if (mode == CashPaymentMode.unpaid) {
-                _paidAmountController.text = '0';
-              } else if (_paidAmountController.text == '0' ||
-                  _paidAmountController.text.isEmpty) {
-                _paidAmountController.text = '';
-              }
-            });
-          },
-          onPaidAmountChanged: () => _updateState(() {}),
-          onChequeDateChanged: (d) => _updateState(() => _chequeDate = d),
-          onChequeStatusChanged: (s) => _updateState(() => _chequeStatus = s),
-          onPaymentDueDateChanged: (d) => _updateState(() {
-            _dueDateManuallyEdited = true;
-            _paymentDueDate = d;
-          }),
-        ),
-      ],
-    );
-
-    final needsDueDate = (_paymentOption == PaymentOption.cash &&
-            _cashPaymentMode != CashPaymentMode.fullyPaid) ||
-        (_paymentOption == PaymentOption.cheque &&
-            _chequeStatus != ChequeStatus.cleared);
-
-    final dueDateSection = needsDueDate
-        ? PaymentDueDateSection(
+    final dueDateSection = PaymentDueDateSection(
             isDark: isDark,
             selectedDate: _selectedDate,
             paymentDueDate: _paymentDueDate,
@@ -516,8 +399,7 @@ extension _AddEditChallanFormExt on _AddEditChallanDialogState {
               _dueDateManuallyEdited = true;
               _paymentDueDate = d;
             }),
-          )
-        : null;
+          );
 
     if (useExcelRow) {
       Widget ordered(double order, Widget child) => FocusTraversalOrder(
@@ -548,8 +430,6 @@ extension _AddEditChallanFormExt on _AddEditChallanDialogState {
                     Expanded(flex: _hasGst ? 22 : 26, child: ordered(3, partyAutocomplete)),
                     const SizedBox(width: 8),
                     Expanded(flex: 11, child: ordered(8, challanAmtField)),
-                    const SizedBox(width: 8),
-                    Expanded(flex: 10, child: ordered(9, discountField)),
                     const SizedBox(width: 8),
                     ..._buildInlineGstAfterDiscount(
                       context: context,
@@ -590,7 +470,7 @@ extension _AddEditChallanFormExt on _AddEditChallanDialogState {
             context: context,
             isDark: isDark,
             casingStyle: casingStyle,
-            needsDueDate: needsDueDate,
+            needsDueDate: true,
             ordered: ordered,
           ),
         ],
@@ -625,8 +505,6 @@ extension _AddEditChallanFormExt on _AddEditChallanDialogState {
         if (isMobile) ...[
           challanAmtField,
           const SizedBox(height: 10),
-          discountField,
-          const SizedBox(height: 10),
           gstSection,
           const SizedBox(height: 10),
           finalAmtField,
@@ -636,8 +514,6 @@ extension _AddEditChallanFormExt on _AddEditChallanDialogState {
             children: [
               Expanded(flex: 3, child: challanAmtField),
               const SizedBox(width: 10),
-              Expanded(flex: 2, child: discountField),
-              const SizedBox(width: 10),
               Expanded(flex: 3, child: finalAmtField),
             ],
           ),
@@ -646,12 +522,8 @@ extension _AddEditChallanFormExt on _AddEditChallanDialogState {
         ],
         const SizedBox(height: 14),
         notesField,
-        const SizedBox(height: 16),
-        paymentSection,
-        if (dueDateSection != null) ...[
-          const SizedBox(height: 14),
-          dueDateSection,
-        ],
+        const SizedBox(height: 14),
+        dueDateSection,
       ],
     );
   }

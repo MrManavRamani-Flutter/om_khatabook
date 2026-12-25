@@ -227,6 +227,7 @@ extension ChallanProviderBackupExt on ChallanProvider {
       final parsedCashBook = <CashBookEntry>[];
       final parsedCashSections = <String>[];
       final parsedDeletedCashSections = <DeletedCashBookSection>[];
+      final parsedPaymentReceives = <PaymentReceiveEntry>[];
       double? parsedCashLimit;
 
       if (decoded is Map) {
@@ -297,6 +298,22 @@ extension ChallanProviderBackupExt on ChallanProvider {
         if (decoded['cashBookAlertLimit'] is num) {
           parsedCashLimit = (decoded['cashBookAlertLimit'] as num).toDouble();
         }
+        final rawPayRec = decoded['paymentReceiveEntries'];
+        if (rawPayRec is List) {
+          for (final item in rawPayRec) {
+            if (item is Map) {
+              try {
+                parsedPaymentReceives.add(
+                  PaymentReceiveEntry.fromJson(
+                    Map<String, dynamic>.from(item),
+                  ),
+                );
+              } catch (e) {
+                debugPrint('Backup skipped invalid PaymentReceiveEntry: $e');
+              }
+            }
+          }
+        }
       }
 
       if (parsedChallans.isEmpty &&
@@ -305,6 +322,7 @@ extension ChallanProviderBackupExt on ChallanProvider {
           parsedCategoryItems.isEmpty &&
           parsedBanks.isEmpty &&
           parsedCashBook.isEmpty &&
+          parsedPaymentReceives.isEmpty &&
           brandingMap == null) {
         return BackupAnalysisResult(
           isValid: false,
@@ -324,6 +342,7 @@ extension ChallanProviderBackupExt on ChallanProvider {
         cashBookEntries: parsedCashBook,
         cashBookSections: parsedCashSections,
         deletedCashBookSections: parsedDeletedCashSections,
+        paymentReceiveEntries: parsedPaymentReceives,
         cashBookAlertLimit: parsedCashLimit,
         branding: brandingMap,
         isPartialOrLegacy: isPartial,
@@ -508,6 +527,19 @@ extension ChallanProviderBackupExt on ChallanProvider {
       await _storage.saveDeletedCashBookSectionsRaw(
         _deletedCashBookSections.map((d) => d.toJson()).toList(),
       );
+      final dedupPayRec = <PaymentReceiveEntry>[];
+      for (final p in analysis.paymentReceiveEntries) {
+        if (!dedupPayRec.any(
+          (x) =>
+              x.id == p.id ||
+              ChallanProvider.isSamePaymentReceiveContent(x, p),
+        )) {
+          dedupPayRec.add(p);
+        }
+      }
+      dedupPayRec.sort((a, b) => b.aavelDate.compareTo(a.aavelDate));
+      _paymentReceiveEntries = dedupPayRec;
+      await _storage.savePaymentReceiveEntries(_paymentReceiveEntries);
       if (analysis.cashBookAlertLimit != null) {
         _cashBookAlertLimit = analysis.cashBookAlertLimit!;
         await _storage.setCashBookAlertLimit(_cashBookAlertLimit);
@@ -783,6 +815,25 @@ extension ChallanProviderBackupExt on ChallanProvider {
           await _storage.saveDeletedCashBookSectionsRaw(
             _deletedCashBookSections.map((d) => d.toJson()).toList(),
           );
+        }
+      }
+      if (analysis.paymentReceiveEntries.isNotEmpty) {
+        bool payRecChanged = false;
+        for (final p in analysis.paymentReceiveEntries) {
+          final exists = _paymentReceiveEntries.any(
+            (x) =>
+                x.id == p.id ||
+                ChallanProvider.isSamePaymentReceiveContent(x, p),
+          );
+          if (!exists) {
+            _paymentReceiveEntries.add(p);
+            payRecChanged = true;
+          }
+        }
+        if (payRecChanged) {
+          _paymentReceiveEntries
+              .sort((a, b) => b.aavelDate.compareTo(a.aavelDate));
+          await _storage.savePaymentReceiveEntries(_paymentReceiveEntries);
         }
       }
 

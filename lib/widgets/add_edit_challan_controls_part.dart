@@ -22,322 +22,54 @@ extension _AddEditChallanControlsExt on _AddEditChallanDialogState {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                // PAYMENT OPTION (CASH / CHEQUE)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // 1. DUE DAYS / DUE DATE
+              if (needsDueDate) ...[
                 ordered(
-                  16,
-                  SegmentedButton<PaymentOption>(
-                    style: SegmentedButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      textStyle: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(
-                        value: PaymentOption.cash,
-                        label: Text('Cash'),
-                      ),
-                      ButtonSegment(
-                        value: PaymentOption.cheque,
-                        label: Text('Cheque'),
-                      ),
-                    ],
-                    selected: {_paymentOption},
-                    onSelectionChanged: (s) =>
-                        _updateState(() => _paymentOption = s.first),
+                  19,
+                  PaymentDueDateSection(
+                    isDark: isDark,
+                    compact: true,
+                    selectedDate: _selectedDate,
+                    paymentDueDate: _paymentDueDate,
+                    customDaysController: _customDaysController,
+                    onPaymentDueDateChanged: (d) => _updateState(() {
+                      _dueDateManuallyEdited = true;
+                      _paymentDueDate = d;
+                    }),
                   ),
                 ),
+                const SizedBox(width: 12),
+              ],
 
-                // 3. CASH PAYMENT MODE (PAID / PARTIAL / DUE) + PARTIAL AMOUNT
-                if (_paymentOption == PaymentOption.cash) ...[
-                  const SizedBox(width: 8),
-                  ordered(
-                    17,
-                    SegmentedButton<CashPaymentMode>(
-                      style: SegmentedButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        textStyle: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      showSelectedIcon: false,
-                      segments: const [
-                        ButtonSegment(
-                          value: CashPaymentMode.fullyPaid,
-                          label: Text('Paid'),
-                        ),
-                        ButtonSegment(
-                          value: CashPaymentMode.partiallyPaid,
-                          label: Text('Partial'),
-                        ),
-                        ButtonSegment(
-                          value: CashPaymentMode.unpaid,
-                          label: Text('Due'),
-                        ),
-                      ],
-                      selected: {_cashPaymentMode},
-                      onSelectionChanged: (s) {
-                        _updateState(() {
-                          _cashPaymentMode = s.first;
-                          final finalAmt = double.tryParse(
-                                _finalAmountController.text.trim(),
-                              ) ??
-                              0.0;
-                          if (_cashPaymentMode == CashPaymentMode.fullyPaid) {
-                            _paidAmountController.text =
-                                finalAmt > 0 ? _formatCleanAmount(finalAmt) : '';
-                          } else if (_cashPaymentMode == CashPaymentMode.unpaid) {
-                            _paidAmountController.text = '0';
-                          } else if (_paidAmountController.text == '0' ||
-                              _paidAmountController.text.isEmpty) {
-                            _paidAmountController.text = '';
-                          }
-                        });
-                      },
-                    ),
-                  ),
-                  if (_cashPaymentMode == CashPaymentMode.partiallyPaid) ...[
-                    const SizedBox(width: 8),
-                    ordered(
-                      18,
-                      SizedBox(
-                        width: 110,
-                        child: TextFormField(
-                          controller: _paidAmountController,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          textInputAction: TextInputAction.next,
-                          onFieldSubmitted: (_) =>
-                              FocusScope.of(context).nextFocus(),
-                          style: const TextStyle(fontSize: 12),
-                          decoration: const InputDecoration(
-                            labelText: 'Paid ₹ *',
-                            hintText: '0',
-                            isDense: true,
-                            labelStyle: lbl,
-                            floatingLabelStyle: flt,
-                            contentPadding: pad,
-                          ),
-                          onChanged: (_) => _updateState(() {}),
-                          validator: (v) {
-                            if (_paymentOption != PaymentOption.cash ||
-                                _cashPaymentMode !=
-                                    CashPaymentMode.partiallyPaid) {
-                              return null;
-                            }
-                            final paid = double.tryParse((v ?? '').trim());
-                            if (paid == null || paid <= 0) return '> 0';
-                            return null;
-                          },
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-
-                // 4. COMPACT DUE DAYS (AUTO-CALC FROM CHALLAN DATE)
-                if (needsDueDate) ...[
-                  const SizedBox(width: 10),
-                  ordered(
-                    19,
-                    PaymentDueDateSection(
-                      isDark: isDark,
-                      compact: true,
-                      selectedDate: _selectedDate,
-                      paymentDueDate: _paymentDueDate,
-                      customDaysController: _customDaysController,
-                      onPaymentDueDateChanged: (d) => _updateState(() {
-                        _dueDateManuallyEdited = true;
-                        _paymentDueDate = d;
-                      }),
-                    ),
-                  ),
-                ],
-
-                // 5. NOTES / REMARKS (SINGLE LINE)
-                const SizedBox(width: 10),
-                ordered(
+              // 2. NOTES / REMARKS (SINGLE LINE)
+              Expanded(
+                child: ordered(
                   20,
-                  SizedBox(
-                    width: 240,
-                    child: TextFormField(
-                      validator: (_) => null,
-                      controller: _notesController,
-                      textInputAction: TextInputAction.next,
-                      onFieldSubmitted: (_) =>
-                          FocusScope.of(context).nextFocus(),
-                      style: const TextStyle(fontSize: 12),
-                      inputFormatters: [
-                        DynamicCaseTextInputFormatter(casingStyle),
-                      ],
-                      decoration: InputDecoration(
-                        labelText: 'Notes / Remarks',
-                        hintText: casingStyle.apply('Optional remarks'),
-                        isDense: true,
-                        labelStyle: lbl,
-                        floatingLabelStyle: flt,
-                        contentPadding: pad,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // COMPACT SINGLE-LINE CHEQUE ROW (ONLY WHEN CHEQUE IS SELECTED)
-          if (_paymentOption == PaymentOption.cheque) ...[
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: ordered(
-                    21,
-                    AppDateInputField(
-                      labelText: 'Cheque Date *',
-                      compact: true,
-                      selectedDate: _chequeDate,
-                      onDateChanged: (d) {
-                        if (d != null) _updateState(() => _chequeDate = d);
-                      },
-                      onFieldSubmitted: (_) =>
-                          FocusScope.of(context).nextFocus(),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  flex: 3,
-                  child: ordered(
-                    22,
-                    TextFormField(
-                      controller: _chequeNoController,
-                      keyboardType: TextInputType.number,
-                      textInputAction: TextInputAction.next,
-                      onFieldSubmitted: (_) =>
-                          FocusScope.of(context).nextFocus(),
-                      style: const TextStyle(fontSize: 12),
-                      decoration: const InputDecoration(
-                        labelText: 'Cheque No. *',
-                        isDense: true,
-                        labelStyle: lbl,
-                        floatingLabelStyle: flt,
-                        contentPadding: pad,
-                      ),
-                      validator: (v) {
-                        if (_paymentOption == PaymentOption.cheque &&
-                            (v == null || v.trim().isEmpty)) {
-                          return 'Required';
-                        }
-                        return null;
-                      },
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  flex: 4,
-                  child: ordered(
-                    23,
-                    BankAccountAutocompleteField(
-                      bankAccounts:
-                          context.watch<ChallanProvider>().bankAccounts,
-                      controller: _bankNameController,
-                      casingStyle: casingStyle,
-                      compact: true,
-                      requiredField: _paymentOption == PaymentOption.cheque,
-                      onFieldSubmitted: (_) =>
-                          FocusScope.of(context).nextFocus(),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  flex: 3,
-                  child: ordered(
-                    24,
-                    TextFormField(
-                      controller: _chequeAmountController,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      textInputAction: TextInputAction.next,
-                      onFieldSubmitted: (_) =>
-                          FocusScope.of(context).nextFocus(),
-                      style: const TextStyle(fontSize: 12),
-                      decoration: const InputDecoration(
-                        labelText: 'Cheque ₹',
-                        isDense: true,
-                        labelStyle: lbl,
-                        floatingLabelStyle: flt,
-                        contentPadding: pad,
-                      ),
-                      validator: (v) {
-                        if (_paymentOption != PaymentOption.cheque) return null;
-                        if (v == null || v.trim().isEmpty) return null;
-                        final n = double.tryParse(v.trim());
-                        if (n == null || n < 0) return 'Invalid';
-                        return null;
-                      },
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  flex: 3,
-                  child: ordered(
-                    25,
-                    DropdownButtonFormField<ChequeStatus>(
-                      initialValue: _chequeStatus,
+                  TextFormField(
+                    validator: (_) => null,
+                    controller: _notesController,
+                    textInputAction: TextInputAction.next,
+                    onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                    style: const TextStyle(fontSize: 12),
+                    inputFormatters: [
+                      DynamicCaseTextInputFormatter(casingStyle),
+                    ],
+                    decoration: InputDecoration(
+                      labelText: 'Notes / Remarks',
+                      hintText: casingStyle.apply('Optional remarks'),
                       isDense: true,
-                      icon: const SizedBox.shrink(),
-                      iconSize: 0,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isDark ? AppColors.white : AppColors.lightText,
-                      ),
-                      decoration: const InputDecoration(
-                        labelText: 'Status',
-                        isDense: true,
-                        labelStyle: lbl,
-                        floatingLabelStyle: flt,
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 8,
-                        ),
-                      ),
-                      items: ChequeStatus.values
-                          .map(
-                            (s) => DropdownMenuItem(
-                              value: s,
-                              child: Text(
-                                s.label,
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (s) {
-                        if (s != null) _updateState(() => _chequeStatus = s);
-                      },
+                      labelStyle: lbl,
+                      floatingLabelStyle: flt,
+                      contentPadding: pad,
                     ),
                   ),
                 ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -399,7 +131,43 @@ extension _AddEditChallanControlsExt on _AddEditChallanDialogState {
         ordered(
           11,
           SizedBox(
-            width: 122,
+            width: 82,
+            child: DropdownButtonFormField<String>(
+              initialValue: _activePrefix,
+              isDense: true,
+              icon: const SizedBox.shrink(),
+              iconSize: 0,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: isDark ? AppColors.white : AppColors.lightText,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Firm',
+                isDense: true,
+                labelStyle: lbl,
+                floatingLabelStyle: flt,
+                contentPadding: pad,
+              ),
+              items: _AddEditChallanDialogState._gstPrefixes
+                  .map(
+                    (p) => DropdownMenuItem(
+                      value: p,
+                      child: Text(p, style: const TextStyle(fontSize: 12.5)),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (p) {
+                if (p != null) _selectPrefix(p);
+              },
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        ordered(
+          12,
+          SizedBox(
+            width: 126,
             child: Autocomplete<String>(
               initialValue: TextEditingValue(text: _gstBillNoController.text),
               optionsBuilder: (TextEditingValue textVal) {
@@ -442,54 +210,6 @@ extension _AddEditChallanControlsExt on _AddEditChallanDialogState {
                   },
                 );
               },
-            ),
-          ),
-        ),
-        const SizedBox(width: 6),
-        ordered(
-          13,
-          SizedBox(
-            width: 64,
-            child: TextFormField(
-              validator: (_) => null,
-              controller: _gstPercentageController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              textInputAction: TextInputAction.next,
-              onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
-              style: const TextStyle(fontSize: 12.5),
-              decoration: const InputDecoration(
-                labelText: 'GST %',
-                hintText: '5',
-                isDense: true,
-                labelStyle: lbl,
-                floatingLabelStyle: flt,
-                contentPadding: pad,
-              ),
-              onChanged: (_) => _updateState(() => _recalculateGst()),
-            ),
-          ),
-        ),
-        const SizedBox(width: 6),
-        ordered(
-          14,
-          SizedBox(
-            width: 88,
-            child: TextFormField(
-              validator: (_) => null,
-              controller: _gstAmountController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              textInputAction: TextInputAction.next,
-              onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
-              style: const TextStyle(fontSize: 12.5),
-              decoration: const InputDecoration(
-                labelText: 'GST ₹',
-                hintText: '0',
-                isDense: true,
-                labelStyle: lbl,
-                floatingLabelStyle: flt,
-                contentPadding: pad,
-              ),
-              onChanged: _onManualGstAmountChanged,
             ),
           ),
         ),

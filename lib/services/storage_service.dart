@@ -13,6 +13,7 @@ import '../models/challan_entry.dart';
 import '../models/income_expense_entry.dart';
 import '../models/ledger_category_item.dart';
 import '../models/party.dart';
+import '../models/payment_receive_entry.dart';
 
 part 'storage_backup_part.dart';
 
@@ -64,6 +65,7 @@ class StorageService {
   static const String _keyCashBookSections = 'om_cash_book_sections_v1';
   static const String _keyDeletedCashBookSections = 'om_deleted_cash_book_sections_v1';
   static const String _keyCashBookAlertLimit = 'om_cash_book_alert_limit_v1';
+  static const String _keyPaymentReceiveEntries = 'om_payment_receive_entries_v1';
   static const String _keyUiScale = 'om_ui_scale_v1';
 
   late SharedPreferences _prefs;
@@ -889,6 +891,33 @@ class StorageService {
     List<Map<String, dynamic>> sections,
   ) async {
     await _prefs.setString(_keyDeletedCashBookSections, jsonEncode(sections));
+  }
+
+  // --- PAYMENT RECEIVE ENTRIES ---
+  List<PaymentReceiveEntry> loadPaymentReceiveEntries() {
+    final raw = _prefs.getString(_keyPaymentReceiveEntries);
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        return decoded
+            .whereType<Map>()
+            .map((e) => PaymentReceiveEntry.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+      }
+    } catch (e) {
+      debugPrint('Error loading payment receive entries: $e');
+    }
+    return [];
+  }
+
+  Future<void> savePaymentReceiveEntries(
+    List<PaymentReceiveEntry> entries,
+  ) async {
+    await _prefs.setString(
+      _keyPaymentReceiveEntries,
+      jsonEncode(entries.map((e) => e.toJson()).toList()),
+    );
   }
 
   // --- LEDGER CATEGORY ITEMS (EXPENSE & INCOME PRESETS) ---
