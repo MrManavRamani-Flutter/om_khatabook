@@ -11,6 +11,7 @@ extension StorageServiceBackupExt on StorageService {
       loadLedgerCategoryItems(),
       loadBankAccounts(),
       loadCashBookEntries(),
+      loadPaymentReceiveEntries(),
     ]);
 
     final parties = results[0] as List<Party>;
@@ -20,6 +21,7 @@ extension StorageServiceBackupExt on StorageService {
     final categories = results[4] as List<LedgerCategoryItem>;
     final banks = results[5] as List<BankAccount>;
     final cashBook = results[6] as List<CashBookEntry>;
+    final paymentReceives = results[7] as List<PaymentReceiveEntry>;
 
     final usersStr = _prefs.getString(StorageService._keyUsers) ?? '[]';
     final permissionsStr = _prefs.getString(StorageService._keyRolePermissions) ?? '{}';
@@ -58,7 +60,7 @@ extension StorageServiceBackupExt on StorageService {
       'deletedCashBookSections': loadDeletedCashBookSectionsRaw(),
       'cashBookAlertLimit': cashBookAlertLimit,
       'paymentReceiveEntries':
-          loadPaymentReceiveEntries().map((e) => e.toJson()).toList(),
+          paymentReceives.map((e) => e.toJson()).toList(),
       'branding': {
         'companyName': companyName,
         'companyTagline': companyTagline,
@@ -346,10 +348,11 @@ extension StorageServiceBackupExt on StorageService {
         );
       }
       if (data['paymentReceiveEntries'] is List) {
-        await _prefs.setString(
-          StorageService._keyPaymentReceiveEntries,
-          jsonEncode(data['paymentReceiveEntries']),
-        );
+        final parsed = (data['paymentReceiveEntries'] as List)
+            .whereType<Map>()
+            .map((e) => PaymentReceiveEntry.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+        await savePaymentReceiveEntries(parsed);
       }
       if (data['cashBookAlertLimit'] is num) {
         await setCashBookAlertLimit((data['cashBookAlertLimit'] as num).toDouble());
@@ -438,6 +441,13 @@ extension StorageServiceBackupExt on StorageService {
         'cashbook',
       ),
     );
+    await _db.replaceAllPaymentReceiveEntries(
+      _safeDecodeList(
+        _prefs.getString(StorageService._keyPaymentReceiveEntries),
+        PaymentReceiveEntry.fromJson,
+        'payment_receive',
+      ),
+    );
   }
 
   Future<void> clearAllData() async {
@@ -448,6 +458,7 @@ extension StorageServiceBackupExt on StorageService {
     await _db.replaceAllCategories([]);
     await _db.replaceAllBanks([]);
     await _db.replaceAllCashBookEntries([]);
+    await _db.replaceAllPaymentReceiveEntries([]);
     await _prefs.remove(StorageService._keyParties);
     await _prefs.remove(StorageService._keyChallans);
     await _prefs.remove(StorageService._keyFirstRun);
@@ -465,6 +476,7 @@ extension StorageServiceBackupExt on StorageService {
     await _prefs.remove(StorageService._keyCashBookSections);
     await _prefs.remove(StorageService._keyDeletedCashBookSections);
     await _prefs.remove(StorageService._keyCashBookAlertLimit);
+    await _prefs.remove(StorageService._keyPaymentReceiveEntries);
     await _prefs.remove(StorageService._keyPaymentReceiveEntries);
   }
 }

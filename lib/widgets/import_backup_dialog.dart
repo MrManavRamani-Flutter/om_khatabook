@@ -658,6 +658,16 @@ class _ImportBackupDialogState extends State<ImportBackupDialog> {
                           children: [
                             _buildInfoChip(Icons.receipt_long, '${_analysis!.totalChallans} Challan Records'),
                             _buildInfoChip(Icons.people, '${_analysis!.totalParties} Parties'),
+                            if (_analysis!.paymentReceiveEntries.isNotEmpty)
+                              _buildInfoChip(Icons.payments_outlined, '${_analysis!.paymentReceiveEntries.length} Payment Receives'),
+                            if (_analysis!.cashBookEntries.isNotEmpty)
+                              _buildInfoChip(Icons.account_balance_wallet_outlined, '${_analysis!.cashBookEntries.length} Cashbook'),
+                            if (_analysis!.incomeExpenseEntries.isNotEmpty)
+                              _buildInfoChip(Icons.analytics_outlined, '${_analysis!.incomeExpenseEntries.length} P&L Entries'),
+                            if (_analysis!.bankAccounts.isNotEmpty)
+                              _buildInfoChip(Icons.account_balance_outlined, '${_analysis!.bankAccounts.length} Banks'),
+                            if (_analysis!.ledgerCategoryItems.isNotEmpty)
+                              _buildInfoChip(Icons.category_outlined, '${_analysis!.ledgerCategoryItems.length} Categories'),
                             if (_analysis!.branding != null)
                               _buildInfoChip(Icons.palette, 'Includes Branding & Settings'),
                           ],

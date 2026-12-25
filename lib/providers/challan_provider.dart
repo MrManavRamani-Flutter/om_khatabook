@@ -538,7 +538,7 @@ class ChallanProvider extends ChangeNotifier {
       await _storage.saveCashBookSections(_cashBookSections);
     }
     _cashBookAlertLimit = _storage.cashBookAlertLimit;
-    _paymentReceiveEntries = _storage.loadPaymentReceiveEntries()
+    _paymentReceiveEntries = (await _storage.loadPaymentReceiveEntries())
       ..sort((a, b) => b.aavelDate.compareTo(a.aavelDate));
 
     if (!_storage.isCleanDataMigrated) {

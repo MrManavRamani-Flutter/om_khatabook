@@ -153,62 +153,77 @@ class SettingsBackupTab extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    if (isMobile) ...[
-                      AppKpiCard(
-                        label: 'Active Challans',
-                        value: '${provider.challans.length}',
-                        icon: Icons.receipt_long,
-                        color: AppColors.primary,
-                      ),
-                      const SizedBox(height: 10),
-                      AppKpiCard(
-                        label: 'Registered Parties',
-                        value: '${provider.parties.length}',
-                        icon: Icons.people,
-                        color: AppColors.primary,
-                      ),
-                      const SizedBox(height: 10),
-                      AppKpiCard(
-                        label: 'Recycle Bin Items',
-                        value: '${provider.recycleBinCount}',
-                        icon: Icons.delete_outline,
-                        color: provider.recycleBinCount > 0
-                            ? AppColors.warningText
-                            : AppColors.primary,
-                      ),
-                    ] else
-                      Row(
-                        children: [
-                          Expanded(
-                            child: AppKpiCard(
-                              label: 'Active Challans',
-                              value: '${provider.challans.length}',
-                              icon: Icons.receipt_long,
-                              color: AppColors.primary,
-                            ),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        SizedBox(
+                          width: isMobile ? double.infinity : 230,
+                          child: AppKpiCard(
+                            label: 'Active Challans',
+                            value: '${provider.challans.length}',
+                            icon: Icons.receipt_long,
+                            color: AppColors.primary,
                           ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: AppKpiCard(
-                              label: 'Registered Parties',
-                              value: '${provider.parties.length}',
-                              icon: Icons.people,
-                              color: AppColors.primary,
-                            ),
+                        ),
+                        SizedBox(
+                          width: isMobile ? double.infinity : 230,
+                          child: AppKpiCard(
+                            label: 'Registered Parties',
+                            value: '${provider.parties.length}',
+                            icon: Icons.people,
+                            color: AppColors.primary,
                           ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: AppKpiCard(
-                              label: 'Recycle Bin Items',
-                              value: '${provider.recycleBinCount}',
-                              icon: Icons.delete_outline,
-                              color: provider.recycleBinCount > 0
-                                  ? AppColors.warningText
-                                  : AppColors.primary,
-                            ),
+                        ),
+                        SizedBox(
+                          width: isMobile ? double.infinity : 230,
+                          child: AppKpiCard(
+                            label: 'Payment Receive',
+                            value: '${provider.paymentReceiveEntries.length}',
+                            icon: Icons.payments_outlined,
+                            color: AppColors.successText,
                           ),
-                        ],
-                      ),
+                        ),
+                        SizedBox(
+                          width: isMobile ? double.infinity : 230,
+                          child: AppKpiCard(
+                            label: 'Cashbook Entries',
+                            value: '${provider.cashBookEntries.length}',
+                            icon: Icons.account_balance_wallet_outlined,
+                            color: AppColors.infoBlue,
+                          ),
+                        ),
+                        SizedBox(
+                          width: isMobile ? double.infinity : 230,
+                          child: AppKpiCard(
+                            label: 'P&L Entries',
+                            value: '${provider.incomeExpenseEntries.length}',
+                            icon: Icons.analytics_outlined,
+                            color: AppColors.amberAccent,
+                          ),
+                        ),
+                        SizedBox(
+                          width: isMobile ? double.infinity : 230,
+                          child: AppKpiCard(
+                            label: 'Bank Accounts',
+                            value: '${provider.bankAccounts.length}',
+                            icon: Icons.account_balance_outlined,
+                            color: AppColors.infoBlue,
+                          ),
+                        ),
+                        SizedBox(
+                          width: isMobile ? double.infinity : 230,
+                          child: AppKpiCard(
+                            label: 'Recycle Bin Items',
+                            value: '${provider.recycleBinCount}',
+                            icon: Icons.delete_outline,
+                            color: provider.recycleBinCount > 0
+                                ? AppColors.warningText
+                                : AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),

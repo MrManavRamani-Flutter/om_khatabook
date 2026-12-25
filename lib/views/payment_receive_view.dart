@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/payment_receive_entry.dart';
 import '../providers/challan_provider.dart';
+import '../services/export_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_design_tokens.dart';
 import '../utils/app_shortcuts.dart';
@@ -11,6 +12,7 @@ import '../widgets/app_snack_bar.dart';
 import '../widgets/common/app_ui.dart';
 import '../widgets/password_confirmation_dialog.dart';
 import '../widgets/payment_receive/payment_receive_entry_dialog.dart';
+import '../widgets/report_pdf_preview_dialog.dart';
 
 class PaymentReceiveView extends StatefulWidget {
   const PaymentReceiveView({super.key});
@@ -62,6 +64,47 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
     if (mounted) {
       AppSnackBar.show(context, message: 'Payment Receive entry deleted');
     }
+  }
+
+  Future<void> _exportExcel(
+    ChallanProvider provider,
+    List<PaymentReceiveEntry> entries,
+  ) async {
+    final path = await ExportService.generatePaymentReceiveExcel(
+      entries: entries,
+      title: provider.companyName,
+    );
+    if (mounted) {
+      AppSnackBar.show(
+        context,
+        message: 'Excel saved: $path',
+        backgroundColor: AppColors.excel,
+      );
+    }
+  }
+
+  void _exportPdf(
+    ChallanProvider provider,
+    List<PaymentReceiveEntry> entries,
+  ) {
+    final filterParts = <String>[
+      if (_modeFilter != 'all') _modeFilter.toUpperCase(),
+      if (_firmFilter != 'ALL') 'Firm: $_firmFilter',
+    ];
+    final filterLabel =
+        filterParts.isEmpty ? 'All Records' : filterParts.join(' • ');
+    showDialog(
+      context: context,
+      builder: (_) => ReportPdfPreviewDialog(
+        dialogTitle: 'Payment Receive Register PDF',
+        fileNamePrefix: 'OM_Mavtar_Payment_Receive',
+        pdfBuilder: () => ExportService.generatePaymentReceivePdfData(
+          entries: entries,
+          companyName: provider.companyName,
+          filterLabel: filterLabel,
+        ),
+      ),
+    );
   }
 
   @override
@@ -125,6 +168,20 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                 subtitle:
                     'Single-row Cash & Cheque payment receive register with Dis -5%, Gai details & GST +5%',
                 actions: [
+                  AppSecondaryButton(
+                    label: 'Excel',
+                    icon: Icons.table_view_outlined,
+                    onPressed: filtered.isEmpty
+                        ? null
+                        : () => _exportExcel(provider, filtered),
+                  ),
+                  AppSecondaryButton(
+                    label: 'PDF',
+                    icon: Icons.picture_as_pdf_outlined,
+                    onPressed: filtered.isEmpty
+                        ? null
+                        : () => _exportPdf(provider, filtered),
+                  ),
                   AppPrimaryButton(
                     label: 'Add Payment Receive (Ctrl+Shift+R)',
                     icon: Icons.add,

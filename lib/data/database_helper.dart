@@ -11,12 +11,13 @@ import '../models/challan_entry.dart';
 import '../models/income_expense_entry.dart';
 import '../models/ledger_category_item.dart';
 import '../models/party.dart';
+import '../models/payment_receive_entry.dart';
 
 /// Indexed SQLite persistence engine for 1,00,000–10,00,000+ records.
 /// Uses `sqflite_common_ffi` on macOS/Windows/Linux and supports isolated
 /// in-memory databases during `flutter test`.
 class DatabaseHelper {
-  static const int _dbVersion = 1;
+  static const int _dbVersion = 2;
   static const String _dbFileName = 'om_khatabook_v3.db';
 
   Database? _db;
@@ -55,6 +56,7 @@ class DatabaseHelper {
         version: _dbVersion,
         singleInstance: !isTest,
         onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
         onConfigure: (db) async {
           await db.execute('PRAGMA journal_mode = WAL;');
           await db.execute('PRAGMA synchronous = NORMAL;');
@@ -166,6 +168,32 @@ class DatabaseHelper {
     ''');
     await db.execute(
       'CREATE INDEX idx_audit_ts ON audit_logs (timestamp_ms DESC)',
+    );
+    await _createPaymentReceiveTable(db);
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await _createPaymentReceiveTable(db);
+    }
+  }
+
+  Future<void> _createPaymentReceiveTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS payment_receive_entries (
+        id TEXT PRIMARY KEY,
+        payment_mode TEXT NOT NULL,
+        aavel_date_ms INTEGER NOT NULL,
+        party_name TEXT NOT NULL,
+        firm_name TEXT NOT NULL,
+        json_data TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_payment_receive_date ON payment_receive_entries (aavel_date_ms DESC)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_payment_receive_party ON payment_receive_entries (party_name)',
     );
   }
 
@@ -693,6 +721,52 @@ class DatabaseHelper {
             'id': log.id,
             'timestamp_ms': log.timestamp.millisecondsSinceEpoch,
             'json_data': jsonEncode(log.toJson()),
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      await batch.commit(noResult: true);
+    });
+  }
+
+  // --- PAYMENT RECEIVE ENTRIES ---
+
+  Future<List<PaymentReceiveEntry>> loadPaymentReceiveEntries() async {
+    final db = await database;
+    final rows = await db.query(
+      'payment_receive_entries',
+      columns: ['json_data'],
+      orderBy: 'aavel_date_ms DESC',
+    );
+    final result = <PaymentReceiveEntry>[];
+    for (final row in rows) {
+      try {
+        final map = jsonDecode(row['json_data'] as String) as Map<String, dynamic>;
+        result.add(PaymentReceiveEntry.fromJson(map));
+      } catch (e) {
+        debugPrint('SQLite payment receive decode warning: $e');
+      }
+    }
+    return result;
+  }
+
+  Future<void> replaceAllPaymentReceiveEntries(
+    List<PaymentReceiveEntry> entries,
+  ) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('payment_receive_entries');
+      final batch = txn.batch();
+      for (final e in entries) {
+        batch.insert(
+          'payment_receive_entries',
+          {
+            'id': e.id,
+            'payment_mode': e.paymentMode,
+            'aavel_date_ms': e.aavelDate.millisecondsSinceEpoch,
+            'party_name': e.partyName,
+            'firm_name': e.firmName,
+            'json_data': jsonEncode(e.toJson()),
           },
           conflictAlgorithm: ConflictAlgorithm.replace,
         );

@@ -894,16 +894,23 @@ class StorageService {
   }
 
   // --- PAYMENT RECEIVE ENTRIES ---
-  List<PaymentReceiveEntry> loadPaymentReceiveEntries() {
+  Future<List<PaymentReceiveEntry>> loadPaymentReceiveEntries() async {
+    final existing = await _db.loadPaymentReceiveEntries();
+    if (existing.isNotEmpty) return existing;
+
     final raw = _prefs.getString(_keyPaymentReceiveEntries);
     if (raw == null || raw.isEmpty) return [];
     try {
       final decoded = jsonDecode(raw);
       if (decoded is List) {
-        return decoded
+        final parsed = decoded
             .whereType<Map>()
             .map((e) => PaymentReceiveEntry.fromJson(Map<String, dynamic>.from(e)))
             .toList();
+        if (parsed.isNotEmpty) {
+          await _db.replaceAllPaymentReceiveEntries(parsed);
+        }
+        return parsed;
       }
     } catch (e) {
       debugPrint('Error loading payment receive entries: $e');
@@ -914,6 +921,7 @@ class StorageService {
   Future<void> savePaymentReceiveEntries(
     List<PaymentReceiveEntry> entries,
   ) async {
+    await _db.replaceAllPaymentReceiveEntries(entries);
     await _prefs.setString(
       _keyPaymentReceiveEntries,
       jsonEncode(entries.map((e) => e.toJson()).toList()),
