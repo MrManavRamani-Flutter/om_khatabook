@@ -668,6 +668,8 @@ class _ImportBackupDialogState extends State<ImportBackupDialog> {
                               _buildInfoChip(Icons.account_balance_outlined, '${_analysis!.bankAccounts.length} Banks'),
                             if (_analysis!.ledgerCategoryItems.isNotEmpty)
                               _buildInfoChip(Icons.category_outlined, '${_analysis!.ledgerCategoryItems.length} Categories'),
+                            if (_analysis!.firms.isNotEmpty)
+                              _buildInfoChip(Icons.business_outlined, '${_analysis!.firms.length} Firms'),
                             if (_analysis!.branding != null)
                               _buildInfoChip(Icons.palette, 'Includes Branding & Settings'),
                           ],
