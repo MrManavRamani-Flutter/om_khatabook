@@ -11,6 +11,7 @@ import '../../theme/app_colors.dart';
 import '../../utils/app_shortcuts.dart';
 import '../../utils/formatters.dart';
 import '../app_snack_bar.dart';
+import '../challan_form/challan_party_autocomplete.dart';
 import '../common/app_ui.dart';
 
 class PaymentReceiveEntryDialog extends StatefulWidget {
@@ -43,6 +44,11 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
   late final TextEditingController _gstFivePctController;
   late final TextEditingController _gstTotalAmtController;
   late final TextEditingController _notesController;
+
+  late final FocusNode _aavelBankFocusNode;
+  late final FocusNode _partyFocusNode;
+  late final FocusNode _gstBillFocusNode;
+  late final FocusNode _gaiBankFocusNode;
 
   bool _isUpdatingMath = false;
   List<PaymentReceiveEntry> _duplicateMatches = const [];
@@ -85,10 +91,18 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
       text: e != null ? _fmtNum(gstTotal) : '',
     );
     _notesController = TextEditingController(text: e?.notes ?? '');
+    _aavelBankFocusNode = FocusNode();
+    _partyFocusNode = FocusNode();
+    _gstBillFocusNode = FocusNode();
+    _gaiBankFocusNode = FocusNode();
   }
 
   @override
   void dispose() {
+    _aavelBankFocusNode.dispose();
+    _partyFocusNode.dispose();
+    _gstBillFocusNode.dispose();
+    _gaiBankFocusNode.dispose();
     _aavelChqNoController.dispose();
     _aavelBankController.dispose();
     _partyController.dispose();
@@ -356,6 +370,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
 
   Widget _buildBankPicker({
     required TextEditingController controller,
+    required FocusNode focusNode,
     required String label,
     required List<BankAccount> banks,
   }) {
@@ -367,16 +382,16 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
 
     return RawAutocomplete<String>(
       textEditingController: controller,
-      focusNode: FocusNode(),
+      focusNode: focusNode,
       optionsBuilder: (value) {
         final q = value.text.trim().toLowerCase();
         if (q.isEmpty) return bankLabels;
         return bankLabels.where((n) => n.toLowerCase().contains(q));
       },
-      fieldViewBuilder: (ctx, ctrl, focusNode, onFieldSubmitted) {
+      fieldViewBuilder: (ctx, ctrl, fNode, onFieldSubmitted) {
         return TextFormField(
           controller: ctrl,
-          focusNode: focusNode,
+          focusNode: fNode,
           textInputAction: TextInputAction.next,
           onFieldSubmitted: (_) => onFieldSubmitted(),
           style: const TextStyle(fontSize: 13),
@@ -399,6 +414,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
         );
       },
       optionsViewBuilder: (ctx, onSelected, options) {
+        final highlightedIndex = AutocompleteHighlightedOption.of(ctx);
         return Align(
           alignment: Alignment.topLeft,
           child: Material(
@@ -412,11 +428,18 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                 itemCount: options.length,
                 itemBuilder: (c, i) {
                   final opt = options.elementAt(i);
-                  return ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.account_balance_outlined, size: 16),
-                    title: Text(opt, style: const TextStyle(fontSize: 12.5)),
-                    onTap: () => onSelected(opt),
+                  final isHighlighted = i == highlightedIndex;
+                  return HighlightedScrollOption(
+                    isHighlighted: isHighlighted,
+                    child: ListTile(
+                      dense: true,
+                      tileColor: isHighlighted
+                          ? AppColors.primary.withValues(alpha: 0.16)
+                          : null,
+                      leading: const Icon(Icons.account_balance_outlined, size: 16),
+                      title: Text(opt, style: const TextStyle(fontSize: 12.5)),
+                      onTap: () => onSelected(opt),
+                    ),
                   );
                 },
               ),
@@ -629,6 +652,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                   flex: 3,
                                   child: _buildBankPicker(
                                     controller: _aavelBankController,
+                                    focusNode: _aavelBankFocusNode,
                                     label: 'Aavel Bank Name',
                                     banks: banks,
                                   ),
@@ -641,7 +665,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                 flex: 4,
                                 child: RawAutocomplete<Party>(
                                   textEditingController: _partyController,
-                                  focusNode: FocusNode(),
+                                  focusNode: _partyFocusNode,
                                   displayStringForOption: (p) => p.name,
                                   optionsBuilder: (value) {
                                     final q = value.text.trim().toLowerCase();
@@ -671,6 +695,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                     );
                                   },
                                   optionsViewBuilder: (ctx, onSel, opts) {
+                                    final highlightedIndex = AutocompleteHighlightedOption.of(ctx);
                                     return Align(
                                       alignment: Alignment.topLeft,
                                       child: Material(
@@ -687,10 +712,17 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                             itemCount: opts.length,
                                             itemBuilder: (c, i) {
                                               final p = opts.elementAt(i);
-                                              return ListTile(
-                                                dense: true,
-                                                title: Text(p.name, style: const TextStyle(fontSize: 12.5)),
-                                                onTap: () => onSel(p),
+                                              final isHighlighted = i == highlightedIndex;
+                                              return HighlightedScrollOption(
+                                                isHighlighted: isHighlighted,
+                                                child: ListTile(
+                                                  dense: true,
+                                                  tileColor: isHighlighted
+                                                      ? AppColors.primary.withValues(alpha: 0.16)
+                                                      : null,
+                                                  title: Text(p.name, style: const TextStyle(fontSize: 12.5)),
+                                                  onTap: () => onSel(p),
+                                                ),
                                               );
                                             },
                                           ),
@@ -707,7 +739,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                 flex: 3,
                                 child: RawAutocomplete<ChallanEntry>(
                                   textEditingController: _gstBillNoController,
-                                  focusNode: FocusNode(),
+                                  focusNode: _gstBillFocusNode,
                                   displayStringForOption: (c) => c.gstBillNo,
                                   optionsBuilder: (value) {
                                     return _partyFilteredGstChallans(
@@ -750,6 +782,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                     );
                                   },
                                   optionsViewBuilder: (ctx, onSel, opts) {
+                                    final highlightedIndex = AutocompleteHighlightedOption.of(ctx);
                                     return Align(
                                       alignment: Alignment.topLeft,
                                       child: Material(
@@ -766,20 +799,27 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                             itemCount: opts.length,
                                             itemBuilder: (c, i) {
                                               final ch = opts.elementAt(i);
-                                              return ListTile(
-                                                dense: true,
-                                                title: Text(
-                                                  'Bill #${ch.gstBillNo} • ${Formatters.currency(ch.finalAmount)}',
-                                                  style: const TextStyle(
-                                                    fontSize: 12.5,
-                                                    fontWeight: FontWeight.w600,
+                                              final isHighlighted = i == highlightedIndex;
+                                              return HighlightedScrollOption(
+                                                isHighlighted: isHighlighted,
+                                                child: ListTile(
+                                                  dense: true,
+                                                  tileColor: isHighlighted
+                                                      ? AppColors.primary.withValues(alpha: 0.16)
+                                                      : null,
+                                                  title: Text(
+                                                    'Bill #${ch.gstBillNo} • ${Formatters.currency(ch.finalAmount)}',
+                                                    style: const TextStyle(
+                                                      fontSize: 12.5,
+                                                      fontWeight: FontWeight.w600,
+                                                    ),
                                                   ),
+                                                  subtitle: Text(
+                                                    '${ch.partyName} • ${Formatters.shortDate(ch.date)}',
+                                                    style: const TextStyle(fontSize: 11),
+                                                  ),
+                                                  onTap: () => onSel(ch),
                                                 ),
-                                                subtitle: Text(
-                                                  '${ch.partyName} • ${Formatters.shortDate(ch.date)}',
-                                                  style: const TextStyle(fontSize: 11),
-                                                ),
-                                                onTap: () => onSel(ch),
                                               );
                                             },
                                           ),
@@ -916,6 +956,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                   flex: 3,
                                   child: _buildBankPicker(
                                     controller: _gaiBankController,
+                                    focusNode: _gaiBankFocusNode,
                                     label: 'Deposit Bank (Gai Bank)',
                                     banks: banks,
                                   ),
