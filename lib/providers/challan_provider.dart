@@ -143,6 +143,16 @@ class ChallanProvider extends ChangeNotifier {
   List<PaymentReceiveEntry> _paymentReceiveEntries = [];
   List<FirmAccount> _firms = FirmAccount.defaultFirms();
   double _cashBookAlertLimit = 0.0;
+  ({
+    String label,
+    List<FirmAccount> firms,
+    List<BankAccount> banks,
+    List<PaymentReceiveEntry> paymentReceives,
+    List<ChallanEntry> challans,
+  })? _lastMergeUndoSnapshot;
+
+  bool get canUndoMerge => _lastMergeUndoSnapshot != null;
+  String? get lastMergeUndoLabel => _lastMergeUndoSnapshot?.label;
 
   List<DeletedCashBookSection> get deletedCashBookSections =>
       List.unmodifiable(_deletedCashBookSections);

@@ -2080,5 +2080,87 @@ void main() {
       expect(provider.paymentReceiveEntries.length, 1);
       expect(provider.paymentReceiveEntries.first.gstTotalAmount, 99.75);
     });
+
+    test('mergeFirms, mergeBanks, and undoLastMerge update and revert all references cleanly', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+
+      await provider.addBankAccount(bankName: 'HDFC', accountName: 'A1', accountNumber: '111');
+      await provider.addBankAccount(bankName: 'HDFC BANK', accountName: 'A2', accountNumber: '222');
+      final bankTarget = provider.bankAccounts.firstWhere((b) => b.bankName == 'HDFC BANK');
+      final bankSource = provider.bankAccounts.firstWhere((b) => b.bankName == 'HDFC');
+
+      await provider.addFirm(name: 'OMM', defaultBankId: bankSource.id, defaultBankName: bankSource.bankName);
+      final firmSource = provider.firms.firstWhere((f) => f.name == 'OMM');
+      final firmTarget = provider.firms.firstWhere((f) => f.name == 'OM');
+
+      final party = await provider.addParty(name: 'MERGE TEST PARTY');
+      await provider.addChallan(
+        date: DateTime(2026, 12, 26),
+        challanNo: '901',
+        partyId: party.id,
+        partyName: party.name,
+        challanAmount: 1000,
+        finalAmount: 1000,
+        gstBillNo: 'OMM-901',
+        paymentOption: PaymentOption.cash,
+      );
+      await provider.addPaymentReceiveEntry(
+        PaymentReceiveEntry(
+          id: 'pr_merge_1',
+          paymentMode: 'cheque',
+          aavelDate: DateTime(2026, 12, 26),
+          aavelBankName: bankSource.displayLabel,
+          partyName: party.name,
+          gstBillNo: 'OMM-901',
+          billAmount: 1000,
+          discountAmount: 50,
+          gaiBankName: bankSource.displayLabel,
+          gstFivePctAmount: 47.5,
+          gstTotalAmount: 997.5,
+          firmName: 'OMM',
+          createdAt: DateTime(2026, 12, 26),
+        ),
+      );
+
+      // 1. Merge Firms: OMM -> OM
+      final firmRes = await provider.mergeFirms(
+        sourceFirmId: firmSource.id,
+        targetFirmId: firmTarget.id,
+      );
+      expect(firmRes.paymentReceivesUpdated, 1);
+      expect(firmRes.challansUpdated, 1);
+      expect(provider.firms.any((f) => f.name == 'OMM'), isFalse);
+      expect(provider.paymentReceiveEntries.first.firmName, 'OM');
+      expect(provider.challans.firstWhere((c) => c.challanNo == '901').gstBillNo, 'OM-901');
+      expect(provider.canUndoMerge, isTrue);
+
+      // Undo Firm merge
+      await provider.undoLastMerge();
+      expect(provider.firms.any((f) => f.name == 'OMM'), isTrue);
+      expect(provider.paymentReceiveEntries.first.firmName, 'OMM');
+      expect(provider.challans.firstWhere((c) => c.challanNo == '901').gstBillNo, 'OMM-901');
+      expect(provider.canUndoMerge, isFalse);
+
+      // 2. Merge Banks: HDFC -> HDFC BANK
+      final bankRes = await provider.mergeBanks(
+        sourceBankId: bankSource.id,
+        targetBankId: bankTarget.id,
+      );
+      expect(bankRes.paymentReceivesUpdated, 1);
+      expect(bankRes.firmsUpdated, 1);
+      expect(provider.bankAccounts.any((b) => b.id == bankSource.id), isFalse);
+      expect(provider.paymentReceiveEntries.first.gaiBankName, bankTarget.displayLabel);
+      expect(provider.firms.firstWhere((f) => f.name == 'OMM').defaultBankId, bankTarget.id);
+
+      // Undo Bank merge
+      await provider.undoLastMerge();
+      expect(provider.bankAccounts.any((b) => b.id == bankSource.id), isTrue);
+      expect(provider.paymentReceiveEntries.first.gaiBankName, bankSource.displayLabel);
+      expect(provider.firms.firstWhere((f) => f.name == 'OMM').defaultBankId, bankSource.id);
+    });
   });
 }
