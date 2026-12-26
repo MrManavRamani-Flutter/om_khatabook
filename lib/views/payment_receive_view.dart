@@ -13,6 +13,7 @@ import '../widgets/common/app_ui.dart';
 import '../widgets/password_confirmation_dialog.dart';
 import '../widgets/payment_receive/payment_receive_entry_dialog.dart';
 import '../widgets/report_pdf_preview_dialog.dart';
+import 'banks_view.dart';
 
 class PaymentReceiveView extends StatefulWidget {
   const PaymentReceiveView({super.key});
@@ -29,6 +30,7 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
   String _modeFilter = 'all'; // 'all', 'cash', 'cheque'
   String _firmFilter = 'ALL'; // 'ALL' or firm name
   String _bankFilter = 'ALL'; // 'ALL' or deposit bank name
+  int _activeTab = 0; // 0 = Register, 1 = Banks & Firms
   int? _selectedIndex;
 
   @override
@@ -171,32 +173,56 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AppSectionHeader(
-                title: 'Payment Receive Register',
-                subtitle:
-                    'Single-row Cash & Cheque payment receive register with Dis -5%, Gai details & GST +5%',
+                title: _activeTab == 0
+                    ? 'Payment Receive Register'
+                    : 'Banks & Firms Master',
+                subtitle: _activeTab == 0
+                    ? 'Single-row Cash & Cheque payment receive register with Dis %, Gai details & GST +5%'
+                    : 'Manage Deposit Bank Accounts and 18+ GST Firms',
                 actions: [
-                  AppSecondaryButton(
-                    label: 'Excel',
-                    icon: Icons.table_view_outlined,
-                    onPressed: filtered.isEmpty
-                        ? null
-                        : () => _exportExcel(provider, filtered),
+                  SegmentedButton<int>(
+                    segments: [
+                      const ButtonSegment(
+                        value: 0,
+                        label: Text('Register'),
+                        icon: Icon(Icons.payments_outlined, size: 16),
+                      ),
+                      ButtonSegment(
+                        value: 1,
+                        label: Text('Banks & Firms (${provider.bankAccounts.length}/${provider.firms.length})'),
+                        icon: const Icon(Icons.account_balance_outlined, size: 16),
+                      ),
+                    ],
+                    selected: {_activeTab},
+                    onSelectionChanged: (s) => setState(() => _activeTab = s.first),
                   ),
-                  AppSecondaryButton(
-                    label: 'PDF',
-                    icon: Icons.picture_as_pdf_outlined,
-                    onPressed: filtered.isEmpty
-                        ? null
-                        : () => _exportPdf(provider, filtered),
-                  ),
-                  AppPrimaryButton(
-                    label: 'Add Payment Receive (Ctrl+Shift+R)',
-                    icon: Icons.add,
-                    onPressed: () => _openEntryDialog(),
-                  ),
+                  if (_activeTab == 0) ...[
+                    AppSecondaryButton(
+                      label: 'Excel',
+                      icon: Icons.table_view_outlined,
+                      onPressed: filtered.isEmpty
+                          ? null
+                          : () => _exportExcel(provider, filtered),
+                    ),
+                    AppSecondaryButton(
+                      label: 'PDF',
+                      icon: Icons.picture_as_pdf_outlined,
+                      onPressed: filtered.isEmpty
+                          ? null
+                          : () => _exportPdf(provider, filtered),
+                    ),
+                    AppPrimaryButton(
+                      label: 'Add Payment Receive (Ctrl+Shift+R)',
+                      icon: Icons.add,
+                      onPressed: () => _openEntryDialog(),
+                    ),
+                  ],
                 ],
               ),
               const SizedBox(height: 10),
+              if (_activeTab == 1)
+                const Expanded(child: BanksView())
+              else ...[
 
               // KPI Row
               LayoutBuilder(
@@ -680,6 +706,7 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                   ),
                 ),
               ),
+              ],
             ],
           ),
         ),

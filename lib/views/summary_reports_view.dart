@@ -15,9 +15,17 @@ import '../widgets/common/app_ui.dart';
 import '../widgets/export_report_dialog.dart';
 import '../widgets/report_pdf_preview_dialog.dart';
 import '../widgets/app_snack_bar.dart';
+import 'pdf_bill_studio_view.dart';
 
-class SummaryReportsView extends StatelessWidget {
+class SummaryReportsView extends StatefulWidget {
   const SummaryReportsView({super.key});
+
+  @override
+  State<SummaryReportsView> createState() => _SummaryReportsViewState();
+}
+
+class _SummaryReportsViewState extends State<SummaryReportsView> {
+  int _activeTab = 0; // 0 = Reports, 1 = PDF Bill Studio
 
   void _openCustomReportDialog(BuildContext context) {
     showDialog(
@@ -231,18 +239,59 @@ class SummaryReportsView extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.transparent,
-      body: SingleChildScrollView(
-        padding: EdgeInsets.all(isMobile ? 14 : 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AppSectionHeader(
-              title: AppStrings.reportsTitle,
-              subtitle: AppStrings.reportsCardSubtitle,
-              actions: exportButtons,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              isMobile ? 14 : 24,
+              isMobile ? 14 : 24,
+              isMobile ? 14 : 24,
+              12,
             ),
-            const SizedBox(height: 20),
-            if (isMobile) ...[
+            child: AppSectionHeader(
+              title: _activeTab == 0
+                  ? AppStrings.reportsTitle
+                  : 'PDF Bill Format & Owner Studio',
+              subtitle: _activeTab == 0
+                  ? AppStrings.reportsCardSubtitle
+                  : 'Customize Invoice / Challan PDF layout, logo & owner details',
+              actions: [
+                SegmentedButton<int>(
+                  segments: const [
+                    ButtonSegment(
+                      value: 0,
+                      label: Text('Reports'),
+                      icon: Icon(Icons.bar_chart_outlined, size: 16),
+                    ),
+                    ButtonSegment(
+                      value: 1,
+                      label: Text('PDF Studio'),
+                      icon: Icon(Icons.picture_as_pdf_outlined, size: 16),
+                    ),
+                  ],
+                  selected: {_activeTab},
+                  onSelectionChanged: (s) => setState(() => _activeTab = s.first),
+                ),
+                if (_activeTab == 0) ...exportButtons,
+              ],
+            ),
+          ),
+          if (_activeTab == 1)
+            const Expanded(child: PdfBillStudioView())
+          else
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  isMobile ? 14 : 24,
+                  4,
+                  isMobile ? 14 : 24,
+                  isMobile ? 14 : 24,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (isMobile) ...[
               metricTiles[0],
               const SizedBox(height: 12),
               metricTiles[1],
@@ -278,6 +327,9 @@ class SummaryReportsView extends StatelessWidget {
             BillingProgressChartCard(challans: challans),
           ],
         ),
+      ),
+            ),
+        ],
       ),
     );
   }

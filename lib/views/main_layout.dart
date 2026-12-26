@@ -379,6 +379,11 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
               tooltip: AppStrings.navSettings,
               onPressed: () => _navigateToSettings(categoryIndex: 0),
             ),
+            IconButton(
+              icon: const Icon(Icons.logout_rounded, size: 20, color: AppColors.warningText),
+              tooltip: 'Logout',
+              onPressed: () => auth.logout(),
+            ),
           ],
         ),
         drawer: Drawer(
@@ -425,7 +430,135 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
               isDrawer: false,
             ),
           ),
-          Expanded(child: contentBody),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildDesktopTopHeader(context, provider, auth),
+                Expanded(child: contentBody),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDesktopTopHeader(
+    BuildContext context,
+    ChallanProvider provider,
+    AuthProvider auth,
+  ) {
+    final userName = auth.currentUser?.displayName.isNotEmpty == true
+        ? auth.currentUser!.displayName
+        : AppStrings.defaultAdminName;
+
+    return Container(
+      height: 46,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        border: Border(
+          bottom: BorderSide(
+            color: AppColors.dividerLine(context),
+            width: 1,
+          ),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.verified_user_outlined, size: 16, color: AppColors.primary),
+          const SizedBox(width: 6),
+          Text(
+            userName,
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: Text(
+              AppStrings.appVersion,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
+              ),
+            ),
+          ),
+          const Spacer(),
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => _navigateToSettings(categoryIndex: 0),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+              decoration: BoxDecoration(
+                color: _selectedIndex == 6
+                    ? AppColors.primary.withValues(alpha: 0.14)
+                    : AppColors.dividerLine(context, alpha: 0.06),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: _selectedIndex == 6
+                      ? AppColors.primary.withValues(alpha: 0.45)
+                      : AppColors.dividerLine(context, alpha: 0.18),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _selectedIndex == 6
+                        ? Icons.settings
+                        : Icons.settings_outlined,
+                    size: 16,
+                    color: _selectedIndex == 6 ? AppColors.primary : null,
+                  ),
+                  const SizedBox(width: 6),
+                  const Text(
+                    AppStrings.navSettings,
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => auth.logout(),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.warningBgLight.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: AppColors.warningBorder.withValues(alpha: 0.45),
+                ),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.logout_rounded,
+                    size: 15,
+                    color: AppColors.warningText,
+                  ),
+                  SizedBox(width: 5),
+                  Text(
+                    'Logout',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.warningText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -440,9 +573,6 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
     required int recycleBinCount,
     required bool isDrawer,
   }) {
-    final userName =
-        provider.adminName.isNotEmpty ? provider.adminName : AppStrings.defaultAdminName;
-
     return Column(
       children: [
         isCollapsed
@@ -563,15 +693,6 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                   isDrawer: isDrawer,
                 ),
               ],
-              _buildNavItem(
-                index: 9,
-                icon: Icons.account_balance_outlined,
-                activeIcon: Icons.account_balance,
-                label: AppStrings.navBanks,
-                badge: '${provider.bankAccounts.length}',
-                isCollapsed: isCollapsed,
-                isDrawer: isDrawer,
-              ),
               if (!isDrawer) ...[
                 _buildNavItem(
                   index: 3,
@@ -590,14 +711,6 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                   isDrawer: isDrawer,
                 ),
               ],
-              _buildNavItem(
-                index: 10,
-                icon: Icons.picture_as_pdf_outlined,
-                activeIcon: Icons.picture_as_pdf,
-                label: AppStrings.navPdf,
-                isCollapsed: isCollapsed,
-                isDrawer: isDrawer,
-              ),
               _buildNavItem(
                 index: 7,
                 icon: Icons.account_balance_wallet_outlined,
@@ -687,162 +800,18 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
 
         const Divider(height: 1),
 
-        // BOTTOM FOOTER: SETTINGS, LOGOUT & APP VERSION
-        isCollapsed
-            ? Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Column(
-                  children: [
-                    IconButton(
-                      icon: Icon(
-                        _selectedIndex == 6
-                            ? Icons.settings
-                            : Icons.settings_outlined,
-                        size: 20,
-                        color: _selectedIndex == 6 ? AppColors.primary : null,
-                      ),
-                      tooltip: AppStrings.navSettings,
-                      onPressed: () => _navigateToSettings(categoryIndex: 0),
-                    ),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.logout_rounded,
-                        size: 19,
-                        color: AppColors.warningText,
-                      ),
-                      tooltip: 'Logout',
-                      onPressed: () => context.read<AuthProvider>().logout(),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      AppStrings.appVersion,
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        color: AppColors.mutedBodyText(context, alpha: 0.7),
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            : Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    InkWell(
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: () {
-                        if (isDrawer) Navigator.of(context).pop();
-                        _navigateToSettings(categoryIndex: 0);
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _selectedIndex == 6
-                              ? AppColors.primary.withValues(alpha: 0.14)
-                              : AppColors.dividerLine(context, alpha: 0.06),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: _selectedIndex == 6
-                                ? AppColors.primary.withValues(alpha: 0.45)
-                                : AppColors.dividerLine(context, alpha: 0.14),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              _selectedIndex == 6
-                                  ? Icons.settings
-                                  : Icons.settings_outlined,
-                              size: 16,
-                              color: _selectedIndex == 6
-                                  ? AppColors.primary
-                                  : null,
-                            ),
-                            const SizedBox(width: 8),
-                            const Expanded(
-                              child: Text(
-                                AppStrings.navSettings,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            Text(
-                              AppStrings.appVersion,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.mutedBodyText(context, alpha: 0.75),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            userName,
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              color: AppColors.mutedBodyText(context, alpha: 0.75),
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        InkWell(
-                          borderRadius: BorderRadius.circular(6),
-                          onTap: () {
-                            if (isDrawer) Navigator.of(context).pop();
-                            context.read<AuthProvider>().logout();
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.warningBgLight.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: AppColors.warningBorder.withValues(alpha: 0.45),
-                              ),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.logout_rounded,
-                                  size: 13,
-                                  color: AppColors.warningText,
-                                ),
-                                SizedBox(width: 4),
-                                Text(
-                                  'Logout',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.warningText,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+        // BOTTOM VERSION BADGE
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Text(
+            AppStrings.appVersion,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 10,
+              color: AppColors.mutedBodyText(context, alpha: 0.65),
+            ),
+          ),
+        ),
       ],
     );
   }
