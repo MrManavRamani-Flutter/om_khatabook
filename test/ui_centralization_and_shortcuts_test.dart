@@ -1995,7 +1995,8 @@ void main() {
       expect(provider2.parties.where((p) => p.name == 'DUP PARTY').length, 1);
       expect(provider2.parties.firstWhere((p) => p.name == 'DUP PARTY').phone, '9999900000');
       expect(provider2.challans.where((c) => c.challanNo == '13').length, 1);
-      expect(provider2.challans.firstWhere((c) => c.challanNo == '13').finalAmount, 168084);
+      expect(provider2.challans.firstWhere((c) => c.challanNo == '13').finalAmount, 160080);
+      expect(provider2.challans.firstWhere((c) => c.challanNo == '13').gstBillNo, 'OMC-20');
 
       // Verify same CashBook desc + amount + date deduplicates even if notes/spaces differ
       expect(

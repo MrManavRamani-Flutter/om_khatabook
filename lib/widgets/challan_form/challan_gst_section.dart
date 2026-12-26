@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../models/challan_entry.dart';
+import '../../providers/challan_provider.dart';
 import '../../theme/app_colors.dart';
 
 /// GST Bill checkbox, company bill prefix selector (`JK`, `OM`, `MK`, `KK`),
@@ -24,8 +26,6 @@ class ChallanGstSection extends StatelessWidget {
     VoidCallback onEditingComplete,
   ) onGstFieldBinding;
 
-  static const _prefixes = ['JK', 'OM', 'MK', 'KK'];
-
   const ChallanGstSection({
     super.key,
     required this.hasGst,
@@ -46,6 +46,12 @@ class ChallanGstSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final prefixes = context
+        .watch<ChallanProvider>()
+        .firms
+        .map((f) => f.name.trim().toUpperCase())
+        .where((s) => s.isNotEmpty)
+        .toList();
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -99,7 +105,7 @@ class ChallanGstSection extends StatelessWidget {
                         color: AppColors.grey,
                       ),
                     ),
-                    ..._prefixes.map((prefix) {
+                    ...prefixes.map((prefix) {
                       final isSelected = activePrefix == prefix;
                       return Padding(
                         padding: const EdgeInsets.only(right: 6),
@@ -167,8 +173,8 @@ class ChallanGstSection extends StatelessWidget {
                   initialValue: TextEditingValue(text: gstBillNoController.text),
                   optionsBuilder: (TextEditingValue textVal) {
                     final q = textVal.text.trim().toUpperCase();
-                    if (q.isEmpty) return _prefixes;
-                    return _prefixes
+                    if (q.isEmpty) return prefixes;
+                    return prefixes
                         .where((p) => p.startsWith(q) || q.startsWith(p));
                   },
                   onSelected: onSelectPrefix,

@@ -88,7 +88,12 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   final _chequeAmountController = TextEditingController();
   ChequeStatus _chequeStatus = ChequeStatus.pending;
 
-  static const _gstPrefixes = ['JK', 'OM', 'MK', 'KK'];
+  List<String> get _gstPrefixes => context
+      .read<ChallanProvider>()
+      .firms
+      .map((f) => f.name.trim().toUpperCase())
+      .where((s) => s.isNotEmpty)
+      .toList();
 
   String? get _activePrefix {
     final current = _gstBillNoController.text.trim().toUpperCase();
@@ -118,10 +123,6 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
       if (widget.initialParty != null) {
         _selectedParty = widget.initialParty;
         _partySearchController.text = widget.initialParty!.name;
-        if (widget.initialParty!.defaultDiscountPercent > 0) {
-          final pct = widget.initialParty!.defaultDiscountPercent;
-          _discountController.text = _formatCleanAmount(pct);
-        }
       }
     }
   }
@@ -179,20 +180,8 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
 
     if (e.challanAmount > 0) {
       _challanAmountController.text = _formatCleanAmount(e.challanAmount);
-    }
-
-    final rawPct = e.discountPercent > 0
-        ? e.discountPercent
-        : (e.discountAmount > 0 && e.challanAmount > 0
-            ? (e.discountAmount / e.challanAmount) * 100.0
-            : 0.0);
-    final pct = (rawPct - rawPct.round()).abs() < 0.02
-        ? rawPct.round().toDouble()
-        : rawPct;
-    if (pct > 0) {
-      _discountController.text = _formatCleanAmount(pct);
-    }
-    if (e.finalAmount > 0) {
+      _finalAmountController.text = _formatCleanAmount(e.challanAmount);
+    } else if (e.finalAmount > 0) {
       _finalAmountController.text = _formatCleanAmount(e.finalAmount);
     }
 
@@ -203,9 +192,8 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
         break;
       }
     }
-    _gstAmountController.text =
-        e.gstAmount > 0 ? _formatCleanAmount(e.gstAmount) : '0';
-    _hasGst = e.gstAmount > 0 || e.gstBillNo.isNotEmpty;
+    _gstAmountController.text = '0';
+    _hasGst = e.gstBillNo.isNotEmpty;
     if (_hasGst) {
       final netAfterDisc =
           (e.challanAmount - e.discountAmount).clamp(0.0, double.infinity);
@@ -416,14 +404,7 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
   }
 
   void _applyPartyDefaultDiscount(Party party) {
-    if (widget.entryToEdit != null) return;
-    if (party.defaultDiscountPercent > 0) {
-      _discountController.text =
-          _formatCleanAmount(party.defaultDiscountPercent);
-    } else {
-      _discountController.clear();
-    }
-    _onDiscountChanged(_discountController.text);
+    // Discount calculation removed from Challan entry; Final ₹ equals Challan ₹ directly.
   }
 
   void _onPartySelected(Party selection) {
@@ -639,45 +620,15 @@ class _AddEditChallanDialogState extends State<AddEditChallanDialog> {
     final challanAmt = double.tryParse(val.trim()) ?? 0.0;
     if (challanAmt > 0) {
       _manualPreGstFinalAmt = null;
-      if (_hasGst) {
-        _recalculateGst(updateFinalAmount: true);
-      } else {
-        final discountAmt = _computeDiscountAmount(challanAmt);
-        final finalAmt = _roundHalfUp(
-          (challanAmt - discountAmt).clamp(0.0, double.infinity),
-        );
-        _finalAmountController.text =
-            finalAmt > 0 ? _formatCleanAmount(finalAmt) : '';
-        _syncPaymentFieldsWithFinalAmount(_finalAmountController.text);
-        _calcVersion.value++;
-      }
+      _finalAmountController.text = _formatCleanAmount(challanAmt);
+      _gstAmountController.text = '0';
+      _syncPaymentFieldsWithFinalAmount(_finalAmountController.text);
+      _calcVersion.value++;
     } else {
       _manualPreGstFinalAmt = null;
       _finalAmountController.clear();
       _syncPaymentFieldsWithFinalAmount('');
       if (_hasGst) _gstAmountController.text = '0';
-      _calcVersion.value++;
-    }
-  }
-
-  void _onDiscountChanged(String val) {
-    final challanAmt =
-        double.tryParse(_challanAmountController.text.trim()) ?? 0.0;
-    if (challanAmt > 0) {
-      _manualPreGstFinalAmt = null;
-      if (_hasGst) {
-        _recalculateGst(updateFinalAmount: true);
-      } else {
-        final discountAmt = _computeDiscountAmount(challanAmt);
-        final finalAmt = _roundHalfUp(
-          (challanAmt - discountAmt).clamp(0.0, double.infinity),
-        );
-        _finalAmountController.text =
-            finalAmt > 0 ? _formatCleanAmount(finalAmt) : '';
-        _syncPaymentFieldsWithFinalAmount(_finalAmountController.text);
-        _calcVersion.value++;
-      }
-    } else {
       _calcVersion.value++;
     }
   }

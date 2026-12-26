@@ -56,14 +56,12 @@ extension _AddEditChallanSaveExt on _AddEditChallanDialogState {
 
     final challanAmt =
         double.tryParse(_challanAmountController.text.trim()) ?? 0.0;
-    final discountPct =
-        (double.tryParse(_discountController.text.trim()) ?? 0.0)
-            .clamp(0.0, 100.0);
-    final discountAmt = _computeDiscountAmount(challanAmt);
-    final finalAmt =
+    const double discountPct = 0.0;
+    const double discountAmt = 0.0;
+    final rawFinal =
         double.tryParse(_finalAmountController.text.trim()) ?? 0.0;
-    final gstAmt =
-        _hasGst ? (double.tryParse(_gstAmountController.text.trim()) ?? 0.0) : 0.0;
+    final finalAmt = challanAmt > 0 ? challanAmt : rawFinal;
+    const double gstAmt = 0.0;
     final formattedGstBillNo =
         _hasGst ? _gstBillNoController.text.trim().toUpperCase() : '';
 

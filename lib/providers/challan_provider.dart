@@ -491,6 +491,31 @@ class ChallanProvider extends ChangeNotifier {
     ]);
     _parties = loaded[0] as List<Party>;
     _challans = loaded[1] as List<ChallanEntry>;
+    bool challansRecalculated = false;
+    for (int i = 0; i < _challans.length; i++) {
+      final c = _challans[i];
+      if (c.discountAmount > 0 || c.discountPercent > 0 || c.gstAmount > 0) {
+        final itemsSum = c.items.fold<double>(0.0, (s, item) => s + item.amount);
+        final baseAmt = itemsSum > 0
+            ? itemsSum
+            : (c.challanAmount > 0 ? c.challanAmount : c.finalAmount);
+        final wasFullyPaid = c.isFullyPaid;
+        _challans[i] = c.copyWith(
+          challanAmount: baseAmt,
+          discountAmount: 0.0,
+          discountPercent: 0.0,
+          gstAmount: 0.0,
+          finalAmount: baseAmt,
+          paidAmount: wasFullyPaid
+              ? baseAmt
+              : c.paidAmount.clamp(0.0, baseAmt),
+        );
+        challansRecalculated = true;
+      }
+    }
+    if (challansRecalculated) {
+      await _storage.saveChallans(_challans);
+    }
     _challans.sort((a, b) => b.date.compareTo(a.date));
     _auditLogs = loaded[2] as List<AuditLogEntry>;
     _incomeExpenseEntries = loaded[3] as List<IncomeExpenseEntry>;

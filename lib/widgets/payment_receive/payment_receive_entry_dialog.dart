@@ -37,6 +37,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
   late final TextEditingController _partyController;
   late final TextEditingController _gstBillNoController;
   late final TextEditingController _billAmtController;
+  late final TextEditingController _disPctController;
   late final TextEditingController _disFivePctController;
   late final TextEditingController _disNetAmtController;
   late final TextEditingController _gaiChqNoController;
@@ -76,6 +77,9 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     _billAmtController = TextEditingController(
       text: e != null ? _fmtNum(bill) : '',
     );
+    _disPctController = TextEditingController(
+      text: e != null ? _fmtNum(e.discountPct) : '5',
+    );
     _disFivePctController = TextEditingController(
       text: e != null ? _fmtNum(dis5) : '',
     );
@@ -108,6 +112,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     _partyController.dispose();
     _gstBillNoController.dispose();
     _billAmtController.dispose();
+    _disPctController.dispose();
     _disFivePctController.dispose();
     _disNetAmtController.dispose();
     _gaiChqNoController.dispose();
@@ -131,11 +136,12 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     if (_isUpdatingMath) return;
     _isUpdatingMath = true;
     final bill = _parseNum(_billAmtController.text);
-    final dis5 = bill * 0.05;
-    final disNet = bill - dis5;
+    final disPct = _parseNum(_disPctController.text).clamp(0.0, 100.0);
+    final disAmt = bill * (disPct / 100.0);
+    final disNet = (bill - disAmt).clamp(0.0, double.infinity);
     final gst5 = disNet * 0.05;
     final gstTotal = disNet + gst5;
-    _disFivePctController.text = bill == 0 ? '' : _fmtNum(dis5);
+    _disFivePctController.text = bill == 0 ? '' : _fmtNum(disAmt);
     _disNetAmtController.text = bill == 0 ? '' : _fmtNum(disNet);
     _gstFivePctController.text = bill == 0 ? '' : _fmtNum(gst5);
     _gstTotalAmtController.text = bill == 0 ? '' : _fmtNum(gstTotal);
@@ -147,10 +153,13 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     if (_isUpdatingMath) return;
     _isUpdatingMath = true;
     final bill = _parseNum(_billAmtController.text);
-    final dis5 = _parseNum(_disFivePctController.text);
-    final disNet = (bill - dis5).clamp(0.0, double.infinity);
+    final disAmt = _parseNum(_disFivePctController.text);
+    final disNet = (bill - disAmt).clamp(0.0, double.infinity);
     final gst5 = disNet * 0.05;
     final gstTotal = disNet + gst5;
+    if (bill > 0) {
+      _disPctController.text = _fmtNum((disAmt / bill) * 100.0);
+    }
     _disNetAmtController.text = _fmtNum(disNet);
     _gstFivePctController.text = _fmtNum(gst5);
     _gstTotalAmtController.text = _fmtNum(gstTotal);
@@ -261,7 +270,9 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     final dis5 = _parseNum(_disFivePctController.text);
     final gst5 = _parseNum(_gstFivePctController.text);
     final gstTotal = _parseNum(_gstTotalAmtController.text);
-    final disPct = billAmt > 0 ? (dis5 / billAmt) * 100.0 : 5.0;
+    final disPct = _disPctController.text.trim().isNotEmpty
+        ? _parseNum(_disPctController.text).clamp(0.0, 100.0)
+        : (billAmt > 0 ? (dis5 / billAmt) * 100.0 : 5.0);
 
     final provider = context.read<ChallanProvider>();
     final firms = provider.firms;
@@ -311,6 +322,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
       _partyController.clear();
       _gstBillNoController.clear();
       _billAmtController.clear();
+      _disPctController.text = '5';
       _disFivePctController.clear();
       _disNetAmtController.clear();
       _gaiChqNoController.clear();
@@ -908,6 +920,18 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                               ),
                               const SizedBox(width: 10),
                               Expanded(
+                                flex: 1,
+                                child: TextFormField(
+                                  controller: _disPctController,
+                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                  textInputAction: TextInputAction.next,
+                                  onChanged: (_) => _recalculateFromBill(),
+                                  style: const TextStyle(fontSize: 13),
+                                  decoration: _deco('Dis %'),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
                                 flex: 2,
                                 child: TextFormField(
                                   controller: _disFivePctController,
@@ -915,17 +939,17 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                   textInputAction: TextInputAction.next,
                                   onChanged: (_) => _recalculateFromDisFivePct(),
                                   style: const TextStyle(fontSize: 13),
-                                  decoration: _deco('Dis -5%'),
+                                  decoration: _deco('Dis. Amt.'),
                                 ),
                               ),
-                              const SizedBox(width: 10),
+                              const SizedBox(width: 8),
                               Expanded(
                                 flex: 2,
                                 child: TextFormField(
                                   controller: _disNetAmtController,
                                   readOnly: true,
                                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                                  decoration: _deco('Dis. Amt.'),
+                                  decoration: _deco('After Dis.'),
                                 ),
                               ),
                               const SizedBox(width: 10),

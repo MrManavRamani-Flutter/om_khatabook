@@ -83,6 +83,15 @@ extension _AddEditChallanControlsExt on _AddEditChallanDialogState {
     const pad = EdgeInsets.symmetric(horizontal: 9, vertical: 10);
     const lbl = TextStyle(fontSize: 12);
     const flt = TextStyle(fontSize: 11);
+    final firmNames = context
+        .watch<ChallanProvider>()
+        .firms
+        .map((f) => f.name.trim().toUpperCase())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    final selectedFirm = (_activePrefix != null && firmNames.contains(_activePrefix))
+        ? _activePrefix
+        : null;
 
     return [
       ordered(
@@ -131,10 +140,11 @@ extension _AddEditChallanControlsExt on _AddEditChallanDialogState {
         ordered(
           11,
           SizedBox(
-            width: 82,
+            width: 92,
             child: DropdownButtonFormField<String>(
-              initialValue: _activePrefix,
+              initialValue: selectedFirm,
               isDense: true,
+              isExpanded: true,
               icon: const SizedBox.shrink(),
               iconSize: 0,
               style: TextStyle(
@@ -149,11 +159,15 @@ extension _AddEditChallanControlsExt on _AddEditChallanDialogState {
                 floatingLabelStyle: flt,
                 contentPadding: pad,
               ),
-              items: _AddEditChallanDialogState._gstPrefixes
+              items: firmNames
                   .map(
                     (p) => DropdownMenuItem(
                       value: p,
-                      child: Text(p, style: const TextStyle(fontSize: 12.5)),
+                      child: Text(
+                        p,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
                     ),
                   )
                   .toList(),
@@ -172,8 +186,8 @@ extension _AddEditChallanControlsExt on _AddEditChallanDialogState {
               initialValue: TextEditingValue(text: _gstBillNoController.text),
               optionsBuilder: (TextEditingValue textVal) {
                 final q = textVal.text.trim().toUpperCase();
-                if (q.isEmpty) return _AddEditChallanDialogState._gstPrefixes;
-                return _AddEditChallanDialogState._gstPrefixes
+                if (q.isEmpty) return firmNames;
+                return firmNames
                     .where((p) => p.startsWith(q) || q.startsWith(p));
               },
               onSelected: _selectPrefix,

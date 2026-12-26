@@ -47,10 +47,9 @@ class ChallanExcelTable extends StatelessWidget {
     final auth = context.read<AuthProvider>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    double sumChallan = 0, sumDiscount = 0, sumGst = 0, sumFinal = 0, sumPaid = 0, sumDue = 0;
+    double sumChallan = 0, sumGst = 0, sumFinal = 0, sumPaid = 0, sumDue = 0;
     for (final c in entries) {
       sumChallan += c.challanAmount;
-      sumDiscount += c.discountAmount;
       sumGst += c.gstAmount;
       sumFinal += c.finalAmount;
       sumPaid += c.paidAmount;
@@ -113,14 +112,6 @@ class ChallanExcelTable extends StatelessWidget {
             child: AppTableHeaderCell(
               AppStrings.colDesign,
               padding: EdgeInsets.only(left: 4),
-            ),
-          ),
-          const Expanded(
-            flex: 2,
-            child: AppTableHeaderCell(
-              AppStrings.colDiscount,
-              alignment: Alignment.centerRight,
-              padding: EdgeInsets.symmetric(horizontal: 4),
             ),
           ),
           const Expanded(
@@ -288,18 +279,6 @@ class ChallanExcelTable extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: AppTableAmountCell(
-                        text: item.discountAmount > 0
-                            ? Formatters.currency(item.discountAmount)
-                            : '-',
-                        fontSize: 11.5,
-                        color: item.discountAmount > 0
-                            ? (isDark ? AppColors.amberAccentDark : AppColors.amberAccent)
-                            : AppColors.grey,
                       ),
                     ),
                     Expanded(
@@ -499,17 +478,6 @@ class ChallanExcelTable extends StatelessWidget {
               fontWeight: FontWeight.w600,
               alignment: Alignment.centerLeft,
               padding: const EdgeInsets.only(left: 8, right: 4),
-            ),
-          ),
-          Expanded(
-            flex: 2,
-            child: AppTableAmountCell(
-              text: sumDiscount > 0 ? Formatters.currency(sumDiscount) : '-',
-              fontSize: 11.5,
-              fontWeight: FontWeight.bold,
-              color: sumDiscount > 0
-                  ? (isDark ? AppColors.amberAccentDark : AppColors.amberAccent)
-                  : AppColors.grey,
             ),
           ),
           Expanded(
