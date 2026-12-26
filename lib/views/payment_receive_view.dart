@@ -158,6 +158,10 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
         filtered.fold(0.0, (sum, e) => sum + e.gstFivePctAmount);
     final double totalGstAmt =
         filtered.fold(0.0, (sum, e) => sum + e.gstTotalAmount);
+    final double totalTdsAmt =
+        filtered.fold(0.0, (sum, e) => sum + e.tdsAmount);
+    final double totalFinalNetAmt =
+        filtered.fold(0.0, (sum, e) => sum + e.effectiveFinalAmount);
     final int cashCount = filtered.where((e) => e.isCash).length;
     final int chqCount = filtered.length - cashCount;
 
@@ -431,7 +435,7 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                     onActivate: (item) => _openEntryDialog(item),
                     onEdit: (item) => _openEntryDialog(item),
                     onDelete: _deleteEntry,
-                    minWidth: 1360,
+                    minWidth: 1520,
                     emptyMessage:
                         'No Payment Receive entries yet. Click "Add Payment Receive" or press Ctrl+Shift+R.',
                     columns: [
@@ -616,7 +620,7 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                         ),
                       ),
                       AppExcelColumn<PaymentReceiveEntry>(
-                        label: 'GST AMT',
+                        label: 'WITH GST',
                         fixedWidth: 92,
                         align: TextAlign.right,
                         cellBuilder: (c, e, _) => Text(
@@ -627,8 +631,41 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                           textAlign: TextAlign.right,
                           style: const TextStyle(
                             fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      AppExcelColumn<PaymentReceiveEntry>(
+                        label: 'TDS (-1%)',
+                        fixedWidth: 78,
+                        align: TextAlign.right,
+                        cellBuilder: (c, e, _) => Text(
+                          e.tdsAmount > 0
+                              ? '-${Formatters.currency(e.tdsAmount, showDecimals: true)}'
+                              : '-',
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.amberAccent,
+                          ),
+                        ),
+                      ),
+                      AppExcelColumn<PaymentReceiveEntry>(
+                        label: 'FINAL AMT',
+                        fixedWidth: 98,
+                        align: TextAlign.right,
+                        cellBuilder: (c, e, _) => Text(
+                          Formatters.currency(
+                            e.effectiveFinalAmount,
+                            showDecimals: true,
+                          ),
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.successText,
+                            color: Theme.of(c).brightness == Brightness.dark
+                                ? Colors.white
+                                : Colors.black87,
                           ),
                         ),
                       ),
@@ -743,8 +780,37 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                             textAlign: TextAlign.right,
                             style: const TextStyle(
                               fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          width: 78,
+                          child: Text(
+                            totalTdsAmt > 0
+                                ? '-${Formatters.currency(totalTdsAmt, showDecimals: true)}'
+                                : '-',
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              fontSize: 11.5,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.successText,
+                              color: AppColors.amberAccent,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          width: 98,
+                          child: Text(
+                            Formatters.currency(totalFinalNetAmt, showDecimals: true),
+                            textAlign: TextAlign.right,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(context).brightness == Brightness.dark
+                                  ? Colors.white
+                                  : Colors.black87,
                             ),
                           ),
                         ),

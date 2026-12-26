@@ -35,6 +35,8 @@ class _PaymentReceiveLedgerTabState extends State<_PaymentReceiveLedgerTab> {
     PaymentReceiveField.depositBank,
     PaymentReceiveField.gst5Pct,
     PaymentReceiveField.gstTotalAmt,
+    PaymentReceiveField.tdsAmt,
+    PaymentReceiveField.finalNetAmt,
     PaymentReceiveField.firmName,
   };
 
@@ -95,6 +97,8 @@ class _PaymentReceiveLedgerTabState extends State<_PaymentReceiveLedgerTab> {
           PaymentReceiveField.afterDis,
           PaymentReceiveField.gst5Pct,
           PaymentReceiveField.gstTotalAmt,
+          PaymentReceiveField.tdsAmt,
+          PaymentReceiveField.finalNetAmt,
           PaymentReceiveField.firmName,
         ]);
       } else {
@@ -113,6 +117,8 @@ class _PaymentReceiveLedgerTabState extends State<_PaymentReceiveLedgerTab> {
           PaymentReceiveField.depositBank,
           PaymentReceiveField.gst5Pct,
           PaymentReceiveField.gstTotalAmt,
+          PaymentReceiveField.tdsAmt,
+          PaymentReceiveField.finalNetAmt,
           PaymentReceiveField.firmName,
         ]);
       }
@@ -212,6 +218,12 @@ class _PaymentReceiveLedgerTabState extends State<_PaymentReceiveLedgerTab> {
         return Formatters.currency(e.gstFivePctAmount, showDecimals: true);
       case PaymentReceiveField.gstTotalAmt:
         return Formatters.currency(e.gstTotalAmount, showDecimals: true);
+      case PaymentReceiveField.tdsAmt:
+        return e.tdsAmount > 0
+            ? '-${Formatters.currency(e.tdsAmount, showDecimals: true)}'
+            : '-';
+      case PaymentReceiveField.finalNetAmt:
+        return Formatters.currency(e.effectiveFinalAmount, showDecimals: true);
       case PaymentReceiveField.firmName:
         return e.firmName.isEmpty ? '-' : e.firmName;
       case PaymentReceiveField.notes:
@@ -268,7 +280,8 @@ class _PaymentReceiveLedgerTabState extends State<_PaymentReceiveLedgerTab> {
 
     final totalBill = filtered.fold(0.0, (s, e) => s + e.billAmount);
     final totalChqAmt = filtered.fold(0.0, (s, e) => s + e.aavelChqAmount);
-    final totalGstAmt = filtered.fold(0.0, (s, e) => s + e.gstTotalAmount);
+    final totalTdsAmt = filtered.fold(0.0, (s, e) => s + e.tdsAmount);
+    final totalFinalAmt = filtered.fold(0.0, (s, e) => s + e.effectiveFinalAmount);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -478,12 +491,16 @@ class _PaymentReceiveLedgerTabState extends State<_PaymentReceiveLedgerTab> {
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: f == PaymentReceiveField.partyName ||
-                                  f == PaymentReceiveField.gstTotalAmt
+                                  f == PaymentReceiveField.finalNetAmt
                               ? FontWeight.w600
                               : FontWeight.normal,
-                          color: f == PaymentReceiveField.gstTotalAmt
-                              ? AppColors.successText
-                              : null,
+                          color: f == PaymentReceiveField.finalNetAmt
+                              ? (Theme.of(c).brightness == Brightness.dark
+                                  ? Colors.white
+                                  : Colors.black87)
+                              : (f == PaymentReceiveField.tdsAmt
+                                  ? AppColors.amberAccent
+                                  : null),
                         ),
                       ),
                     );
@@ -500,11 +517,13 @@ class _PaymentReceiveLedgerTabState extends State<_PaymentReceiveLedgerTab> {
                         ),
                       ),
                       Text(
-                        'Rec. Chq Amt: ${Formatters.currency(totalChqAmt)}  •  Bill Amt: ${Formatters.currency(totalBill)}  •  GST Amt: ${Formatters.currency(totalGstAmt, showDecimals: true)}',
+                        'Rec. Chq Amt: ${Formatters.currency(totalChqAmt)}  •  Bill Amt: ${Formatters.currency(totalBill)}  •  TDS (-1%): ${Formatters.currency(totalTdsAmt, showDecimals: true)}  •  Final Amt: ${Formatters.currency(totalFinalAmt, showDecimals: true)}',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: AppColors.primary,
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? Colors.white
+                              : Colors.black87,
                         ),
                       ),
                     ],

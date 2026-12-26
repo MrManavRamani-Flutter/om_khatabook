@@ -2224,6 +2224,15 @@ void main() {
       expect(prPreview.validEntries.first.aavelChqAmount, 10000);
       expect(prPreview.validEntries.first.discountAmount, 500);
       expect(prPreview.validEntries.first.gstTotalAmount, 9975);
+      expect(prPreview.validEntries.first.tdsApplied, isTrue);
+      expect(prPreview.validEntries.first.tdsAmount, 95);
+      expect(prPreview.validEntries.first.effectiveFinalAmount, 9880);
+
+      // Verify JSON roundtrip preserves TDS & Final Net Amount
+      final roundtripPr = PaymentReceiveEntry.fromJson(prPreview.validEntries.first.toJson());
+      expect(roundtripPr.tdsApplied, isTrue);
+      expect(roundtripPr.tdsAmount, 95);
+      expect(roundtripPr.effectiveFinalAmount, 9880);
 
       // 2b. Custom Payment Receive Ledger PDF with user-selected columns
       final customPdfBytes = await ExportService.generateCustomPaymentReceivePdfData(
@@ -2232,9 +2241,10 @@ void main() {
           PaymentReceiveField.receivedDate,
           PaymentReceiveField.receivedChqAmt,
           PaymentReceiveField.partyName,
-          PaymentReceiveField.gstTotalAmt,
+          PaymentReceiveField.tdsAmt,
+          PaymentReceiveField.finalNetAmt,
         ],
-        filterLabel: 'Cheque • Firm: OM',
+        filterLabel: 'Cheque | Firm: OM',
       );
       expect(customPdfBytes.isNotEmpty, isTrue);
 

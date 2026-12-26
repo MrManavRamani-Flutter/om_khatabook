@@ -15,6 +15,9 @@ class PaymentReceiveEntry {
   final String gaiBankName;
   final double gstFivePctAmount;
   final double gstTotalAmount;
+  final bool tdsApplied;
+  final double tdsAmount;
+  final double finalNetAmount;
   final String firmName;
   final String notes;
   final DateTime createdAt;
@@ -36,12 +39,19 @@ class PaymentReceiveEntry {
     this.gaiBankName = '',
     required this.gstFivePctAmount,
     required this.gstTotalAmount,
+    this.tdsApplied = false,
+    this.tdsAmount = 0.0,
+    this.finalNetAmount = 0.0,
     this.firmName = '',
     this.notes = '',
     required this.createdAt,
   });
 
   bool get isCash => paymentMode.toLowerCase() == 'cash';
+
+  double get effectiveFinalAmount => finalNetAmount > 0
+      ? finalNetAmount
+      : (gstTotalAmount - tdsAmount).clamp(0.0, double.infinity);
 
   PaymentReceiveEntry copyWith({
     String? id,
@@ -61,6 +71,9 @@ class PaymentReceiveEntry {
     String? gaiBankName,
     double? gstFivePctAmount,
     double? gstTotalAmount,
+    bool? tdsApplied,
+    double? tdsAmount,
+    double? finalNetAmount,
     String? firmName,
     String? notes,
     DateTime? createdAt,
@@ -82,6 +95,9 @@ class PaymentReceiveEntry {
       gaiBankName: gaiBankName ?? this.gaiBankName,
       gstFivePctAmount: gstFivePctAmount ?? this.gstFivePctAmount,
       gstTotalAmount: gstTotalAmount ?? this.gstTotalAmount,
+      tdsApplied: tdsApplied ?? this.tdsApplied,
+      tdsAmount: tdsAmount ?? this.tdsAmount,
+      finalNetAmount: finalNetAmount ?? this.finalNetAmount,
       firmName: firmName ?? this.firmName,
       notes: notes ?? this.notes,
       createdAt: createdAt ?? this.createdAt,
@@ -105,6 +121,9 @@ class PaymentReceiveEntry {
         'gaiBankName': gaiBankName,
         'gstFivePctAmount': gstFivePctAmount,
         'gstTotalAmount': gstTotalAmount,
+        'tdsApplied': tdsApplied,
+        'tdsAmount': tdsAmount,
+        'finalNetAmount': effectiveFinalAmount,
         'firmName': firmName,
         'notes': notes,
         'createdAt': createdAt.toIso8601String(),
@@ -131,6 +150,9 @@ class PaymentReceiveEntry {
       gaiBankName: json['gaiBankName']?.toString() ?? '',
       gstFivePctAmount: (json['gstFivePctAmount'] as num?)?.toDouble() ?? 0.0,
       gstTotalAmount: (json['gstTotalAmount'] as num?)?.toDouble() ?? 0.0,
+      tdsApplied: json['tdsApplied'] == true,
+      tdsAmount: (json['tdsAmount'] as num?)?.toDouble() ?? 0.0,
+      finalNetAmount: (json['finalNetAmount'] as num?)?.toDouble() ?? 0.0,
       firmName: json['firmName']?.toString() ?? '',
       notes: json['notes']?.toString() ?? '',
       createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ??

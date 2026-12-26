@@ -31,6 +31,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
   late DateTime _aavelDate;
   DateTime? _gaiDate;
   late String _firmName;
+  late bool _tdsApplied;
 
   late final TextEditingController _aavelChqNoController;
   late final TextEditingController _aavelBankController;
@@ -45,6 +46,8 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
   late final TextEditingController _gaiBankController;
   late final TextEditingController _gstFivePctController;
   late final TextEditingController _gstTotalAmtController;
+  late final TextEditingController _tdsAmtController;
+  late final TextEditingController _finalNetAmtController;
   late final TextEditingController _notesController;
 
   late final FocusNode _aavelBankFocusNode;
@@ -63,6 +66,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     _aavelDate = e?.aavelDate ?? DateTime.now();
     _gaiDate = e?.gaiDate;
     _firmName = (e?.firmName.trim().isNotEmpty ?? false) ? e!.firmName.trim() : '';
+    _tdsApplied = e?.tdsApplied ?? false;
 
     _aavelChqNoController = TextEditingController(text: e?.aavelChqNo ?? '');
     _aavelBankController = TextEditingController(text: e?.aavelBankName ?? '');
@@ -77,6 +81,8 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     final double disNet = (bill - dis5).clamp(0.0, double.infinity).toDouble();
     final double gst5 = e?.gstFivePctAmount ?? 0.0;
     final double gstTotal = e?.gstTotalAmount ?? 0.0;
+    final double tdsAmt = e?.tdsAmount ?? 0.0;
+    final double finalNet = e?.effectiveFinalAmount ?? 0.0;
 
     _billAmtController = TextEditingController(
       text: e != null ? _fmtNum(bill) : '',
@@ -97,6 +103,12 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     );
     _gstTotalAmtController = TextEditingController(
       text: e != null ? _fmtNum(gstTotal) : '',
+    );
+    _tdsAmtController = TextEditingController(
+      text: e != null && tdsAmt > 0 ? _fmtNum(tdsAmt) : '',
+    );
+    _finalNetAmtController = TextEditingController(
+      text: e != null ? _fmtNum(finalNet) : '',
     );
     _notesController = TextEditingController(text: e?.notes ?? '');
     _aavelBankFocusNode = FocusNode();
@@ -124,6 +136,8 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     _gaiBankController.dispose();
     _gstFivePctController.dispose();
     _gstTotalAmtController.dispose();
+    _tdsAmtController.dispose();
+    _finalNetAmtController.dispose();
     _notesController.dispose();
     super.dispose();
   }
@@ -136,6 +150,15 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
 
   double _parseNum(String s) =>
       double.tryParse(s.replaceAll(',', '').trim()) ?? 0.0;
+
+  void _syncTdsAndFinal(double disNet, double gstTotal, {bool clearIfZero = false}) {
+    final tdsAmt = _tdsApplied ? (disNet * 0.01) : 0.0;
+    final finalNet = (gstTotal - tdsAmt).clamp(0.0, double.infinity);
+    _tdsAmtController.text =
+        (clearIfZero && disNet == 0) || !_tdsApplied ? '' : _fmtNum(tdsAmt);
+    _finalNetAmtController.text =
+        (clearIfZero && gstTotal == 0) ? '' : _fmtNum(finalNet);
+  }
 
   void _recalculateFromBill() {
     if (_isUpdatingMath) return;
@@ -150,6 +173,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     _disNetAmtController.text = bill == 0 ? '' : _fmtNum(disNet);
     _gstFivePctController.text = bill == 0 ? '' : _fmtNum(gst5);
     _gstTotalAmtController.text = bill == 0 ? '' : _fmtNum(gstTotal);
+    _syncTdsAndFinal(disNet, gstTotal, clearIfZero: bill == 0);
     _isUpdatingMath = false;
     _checkDuplicateMatch();
   }
@@ -168,6 +192,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     _disNetAmtController.text = _fmtNum(disNet);
     _gstFivePctController.text = _fmtNum(gst5);
     _gstTotalAmtController.text = _fmtNum(gstTotal);
+    _syncTdsAndFinal(disNet, gstTotal);
     _isUpdatingMath = false;
   }
 
@@ -176,7 +201,37 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     _isUpdatingMath = true;
     final disNet = _parseNum(_disNetAmtController.text);
     final gst5 = _parseNum(_gstFivePctController.text);
-    _gstTotalAmtController.text = _fmtNum(disNet + gst5);
+    final gstTotal = disNet + gst5;
+    _gstTotalAmtController.text = _fmtNum(gstTotal);
+    _syncTdsAndFinal(disNet, gstTotal);
+    _isUpdatingMath = false;
+  }
+
+  void _recalculateFromGstTotal() {
+    if (_isUpdatingMath) return;
+    _isUpdatingMath = true;
+    final disNet = _parseNum(_disNetAmtController.text);
+    final gstTotal = _parseNum(_gstTotalAmtController.text);
+    _syncTdsAndFinal(disNet, gstTotal);
+    _isUpdatingMath = false;
+  }
+
+  void _recalculateFromTds() {
+    if (_isUpdatingMath) return;
+    _isUpdatingMath = true;
+    final gstTotal = _parseNum(_gstTotalAmtController.text);
+    final tdsAmt = _parseNum(_tdsAmtController.text);
+    final finalNet = (gstTotal - tdsAmt).clamp(0.0, double.infinity);
+    _finalNetAmtController.text = _fmtNum(finalNet);
+    _isUpdatingMath = false;
+  }
+
+  void _toggleTds(bool applied) {
+    setState(() => _tdsApplied = applied);
+    _isUpdatingMath = true;
+    final disNet = _parseNum(_disNetAmtController.text);
+    final gstTotal = _parseNum(_gstTotalAmtController.text);
+    _syncTdsAndFinal(disNet, gstTotal, clearIfZero: gstTotal == 0);
     _isUpdatingMath = false;
   }
 
@@ -275,6 +330,10 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     final dis5 = _parseNum(_disFivePctController.text);
     final gst5 = _parseNum(_gstFivePctController.text);
     final gstTotal = _parseNum(_gstTotalAmtController.text);
+    final tdsAmt = _tdsApplied ? _parseNum(_tdsAmtController.text) : 0.0;
+    final finalNet = _finalNetAmtController.text.trim().isNotEmpty
+        ? _parseNum(_finalNetAmtController.text)
+        : (gstTotal - tdsAmt).clamp(0.0, double.infinity);
     final disPct = _disPctController.text.trim().isNotEmpty
         ? _parseNum(_disPctController.text).clamp(0.0, 100.0)
         : (billAmt > 0 ? (dis5 / billAmt) * 100.0 : 5.0);
@@ -305,6 +364,9 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
       gaiBankName: isCash ? '' : _gaiBankController.text.trim(),
       gstFivePctAmount: gst5,
       gstTotalAmount: gstTotal,
+      tdsApplied: _tdsApplied,
+      tdsAmount: tdsAmt,
+      finalNetAmount: finalNet,
       firmName: effectiveFirm,
       notes: _notesController.text.trim(),
       createdAt: widget.entryToEdit?.createdAt ?? DateTime.now(),
@@ -336,8 +398,11 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
       _gaiBankController.clear();
       _gstFivePctController.clear();
       _gstTotalAmtController.clear();
+      _tdsAmtController.clear();
+      _finalNetAmtController.clear();
       _notesController.clear();
       setState(() {
+        _tdsApplied = false;
         _gaiDate = null;
         _duplicateMatches = const [];
       });
@@ -919,16 +984,14 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                     ),
                     const SizedBox(height: 14),
 
-                    // SECTION 2: Bill Amount, Dis -5%, Gai Details (Deposit Bank) & GST +5%
+                    // SECTION 2: Bill Calculation, Discount, GST (+5%) & TDS (-1%)
                     AppCard(
                       padding: const EdgeInsets.all(16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            isCash
-                                ? '2. Bill Calculation, Discount (-5%) & GST (+5%)'
-                                : '2. Bill Calculation, Deposit Bank & GST (+5%)',
+                            '2. Bill Calculation, Discount, GST (+5%) & TDS (-1%)',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
@@ -937,7 +1000,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                           ),
                           const SizedBox(height: 12),
                           Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               Expanded(
                                 flex: 2,
@@ -951,7 +1014,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                   decoration: _deco('Bill Amt *'),
                                 ),
                               ),
-                              const SizedBox(width: 10),
+                              const SizedBox(width: 8),
                               Expanded(
                                 flex: 1,
                                 child: TextFormField(
@@ -985,7 +1048,108 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                   decoration: _deco('After Dis.'),
                                 ),
                               ),
-                              const SizedBox(width: 10),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                flex: 2,
+                                child: TextFormField(
+                                  controller: _gstFivePctController,
+                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                  textInputAction: TextInputAction.next,
+                                  onChanged: (_) => _recalculateFromGstFivePct(),
+                                  style: const TextStyle(fontSize: 13),
+                                  decoration: _deco('GST +5%'),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                flex: 2,
+                                child: TextFormField(
+                                  controller: _gstTotalAmtController,
+                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                  textInputAction: TextInputAction.next,
+                                  onChanged: (_) => _recalculateFromGstTotal(),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  decoration: _deco('With GST'),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              FilterChip(
+                                label: const Text(
+                                  '-1% TDS',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                selected: _tdsApplied,
+                                onSelected: _toggleTds,
+                                checkmarkColor: Colors.white,
+                                selectedColor: AppColors.amberAccent.withValues(alpha: 0.25),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                flex: 2,
+                                child: TextFormField(
+                                  controller: _tdsAmtController,
+                                  enabled: _tdsApplied,
+                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                  textInputAction: TextInputAction.next,
+                                  onChanged: (_) => _recalculateFromTds(),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.amberAccent,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  decoration: _deco('TDS (-1%)'),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                flex: 2,
+                                child: TextFormField(
+                                  controller: _finalNetAmtController,
+                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                  textInputAction: TextInputAction.next,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: Theme.of(context).brightness == Brightness.dark
+                                        ? Colors.white
+                                        : Colors.black87,
+                                  ),
+                                  decoration: _deco('Final Amt.'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // SECTION 3: Deposit Bank & Notes
+                    AppCard(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isCash
+                                ? '3. Deposit Date & Notes'
+                                : '3. Deposit Bank & Notes',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
                               Expanded(
                                 flex: 2,
                                 child: AppDateInputField(
@@ -1021,47 +1185,18 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                 const SizedBox(width: 10),
                               ],
                               Expanded(
-                                flex: 2,
+                                flex: 5,
                                 child: TextFormField(
-                                  controller: _gstFivePctController,
-                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                  textInputAction: TextInputAction.next,
-                                  onChanged: (_) => _recalculateFromGstFivePct(),
+                                  controller: _notesController,
+                                  textInputAction: TextInputAction.done,
+                                  onFieldSubmitted: (_) => _save(addNext: false),
                                   style: const TextStyle(fontSize: 13),
-                                  decoration: _deco('GST +5%'),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                flex: 2,
-                                child: TextFormField(
-                                  controller: _gstTotalAmtController,
-                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                  textInputAction: TextInputAction.next,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.primary,
-                                  ),
-                                  decoration: _deco('GST Amt.'),
+                                  decoration: _deco('Notes / Remarks (Optional)'),
                                 ),
                               ),
                             ],
                           ),
                         ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
-                    // SECTION 3: Notes
-                    AppCard(
-                      padding: const EdgeInsets.all(16),
-                      child: TextFormField(
-                        controller: _notesController,
-                        textInputAction: TextInputAction.done,
-                        onFieldSubmitted: (_) => _save(addNext: false),
-                        style: const TextStyle(fontSize: 13),
-                        decoration: _deco('Notes / Remarks (Optional)'),
                       ),
                     ),
                   ],

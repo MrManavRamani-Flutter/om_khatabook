@@ -43,8 +43,8 @@ class BulkImportService {
       '26/12/2026,1001,AAYUSH FABRICS RRTM,16014,Embroidery Work,100,150,15000,OM-101,Sample challan\n';
 
   static String samplePaymentReceiveCsv() =>
-      'Received Date,Mode,Received Chq No,Received Bank,Received Chq Amt,Party Name,GST Bill No,Bill Amt,Dis %,Deposit Date,Deposit Chq No,Deposit Bank,Firm,Notes\n'
-      '26/12/2026,Cheque,458120,HDFC BANK,10000,AAYUSH FABRICS RRTM,OM-101,10000,5,27/12/2026,458120,HDFC BANK,OM,Sample receive\n';
+      'Received Date,Mode,Received Chq No,Received Bank,Received Chq Amt,Party Name,GST Bill No,Bill Amt,Dis %,TDS %,Deposit Date,Deposit Chq No,Deposit Bank,Firm,Notes\n'
+      '26/12/2026,Cheque,458120,HDFC BANK,10000,AAYUSH FABRICS RRTM,OM-101,10000,5,1,27/12/2026,458120,HDFC BANK,OM,Sample receive\n';
 
   /// Parses CSV or Excel (.xlsx/.xls) bytes into a normalized list of rows.
   static List<List<String>> parseTableRows(Uint8List bytes, String fileName) {
@@ -289,6 +289,7 @@ class BulkImportService {
     final gstBillIdx = _findCol(headers, ['gstbillno', 'gstbill', 'billno']);
     final billAmtIdx = _findCol(headers, ['billamt', 'billamount', 'amount', 'amt']);
     final disPctIdx = _findCol(headers, ['dis', 'discount']);
+    final tdsIdx = _findCol(headers, ['tds', 'tdspct', 'tdsamt']);
     final gaiDateIdx = _findCol(headers, ['depositdate', 'gaidate']);
     final gaiChqIdx = _findCol(headers, ['depositchqno', 'gaichqno', 'gaichq']);
     final gaiBankIdx = _findCol(headers, ['depositbank', 'gaibank']);
@@ -336,6 +337,12 @@ class BulkImportService {
       final disNet = double.parse((billAmt - disAmt).toStringAsFixed(2));
       final gst5 = double.parse((disNet * 0.05).toStringAsFixed(2));
       final gstTotal = double.parse((disNet + gst5).toStringAsFixed(2));
+      final tdsRaw = _parseNum(_cell(row, tdsIdx));
+      final tdsApplied = tdsIdx != -1 && tdsRaw > 0;
+      final tdsAmt = tdsApplied
+          ? double.parse((disNet * (tdsRaw <= 10 ? tdsRaw / 100.0 : 0.01)).toStringAsFixed(2))
+          : 0.0;
+      final finalNet = double.parse((gstTotal - tdsAmt).clamp(0.0, double.infinity).toStringAsFixed(2));
       final firm = _cell(row, firmIdx).isEmpty ? 'OM' : _cell(row, firmIdx).toUpperCase();
 
       valid.add(
@@ -356,6 +363,9 @@ class BulkImportService {
           gaiBankName: isCash ? '' : _cell(row, gaiBankIdx),
           gstFivePctAmount: gst5,
           gstTotalAmount: gstTotal,
+          tdsApplied: tdsApplied,
+          tdsAmount: tdsAmt,
+          finalNetAmount: finalNet,
           firmName: firm,
           notes: _cell(row, notesIdx),
           createdAt: DateTime.now(),

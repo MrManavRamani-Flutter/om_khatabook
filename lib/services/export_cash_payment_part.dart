@@ -282,12 +282,14 @@ Future<String> _generatePaymentReceiveExcelImpl({
     TextCellValue('Deposit Chq No.'),
     TextCellValue('Deposit Bank'),
     TextCellValue('GST +5%'),
-    TextCellValue('GST Amt'),
+    TextCellValue('With GST'),
+    TextCellValue('TDS (-1%)'),
+    TextCellValue('Final Amt'),
     TextCellValue('Firm'),
     TextCellValue('Notes'),
   ]);
 
-  double totalChqAmt = 0, totalBill = 0, totalDis5 = 0, totalDisNet = 0, totalGst5 = 0, totalGst = 0;
+  double totalChqAmt = 0, totalBill = 0, totalDis5 = 0, totalDisNet = 0, totalGst5 = 0, totalGst = 0, totalTds = 0, totalFinal = 0;
   for (final e in entries) {
     final disNet = e.billAmount - e.discountAmount;
     totalChqAmt += e.aavelChqAmount;
@@ -296,6 +298,8 @@ Future<String> _generatePaymentReceiveExcelImpl({
     totalDisNet += disNet;
     totalGst5 += e.gstFivePctAmount;
     totalGst += e.gstTotalAmount;
+    totalTds += e.tdsAmount;
+    totalFinal += e.effectiveFinalAmount;
     sheet.appendRow([
       TextCellValue(e.isCash ? 'CASH' : 'CHEQUE'),
       TextCellValue(Formatters.shortDate(e.aavelDate)),
@@ -313,6 +317,8 @@ Future<String> _generatePaymentReceiveExcelImpl({
       TextCellValue(e.gaiBankName),
       DoubleCellValue(e.gstFivePctAmount),
       DoubleCellValue(e.gstTotalAmount),
+      DoubleCellValue(e.tdsAmount),
+      DoubleCellValue(e.effectiveFinalAmount),
       TextCellValue(e.firmName),
       TextCellValue(e.notes),
     ]);
@@ -334,6 +340,8 @@ Future<String> _generatePaymentReceiveExcelImpl({
     TextCellValue(''),
     DoubleCellValue(totalGst5),
     DoubleCellValue(totalGst),
+    DoubleCellValue(totalTds),
+    DoubleCellValue(totalFinal),
     TextCellValue(''),
     TextCellValue(''),
   ]);
@@ -379,15 +387,19 @@ Future<Uint8List> _generatePaymentReceivePdfDataImpl({
         _cbCell('After Dis', bold: true, alignRight: true),
         _cbCell('Deposit Info', bold: true),
         _cbCell('GST +5%', bold: true, alignRight: true),
-        _cbCell('GST Amt', bold: true, alignRight: true),
+        _cbCell('With GST', bold: true, alignRight: true),
+        _cbCell('TDS -1%', bold: true, alignRight: true),
+        _cbCell('Final Amt', bold: true, alignRight: true),
         _cbCell('Firm', bold: true),
       ],
     ),
   ];
 
-  double totalChqAmt = 0;
+  double totalChqAmt = 0, totalTds = 0, totalFinal = 0;
   for (final e in entries) {
     totalChqAmt += e.aavelChqAmount;
+    totalTds += e.tdsAmount;
+    totalFinal += e.effectiveFinalAmount;
     final disNet = e.billAmount - e.discountAmount;
     final chqBank = [e.aavelChqNo, e.aavelBankName].where((s) => s.isNotEmpty).join(' ');
     final depInfo = [
@@ -409,7 +421,9 @@ Future<Uint8List> _generatePaymentReceivePdfDataImpl({
           _cbCell(Formatters.currencyPdf(disNet, showDecimals: true), alignRight: true),
           _cbCell(depInfo.isEmpty ? '-' : depInfo),
           _cbCell(Formatters.currencyPdf(e.gstFivePctAmount, showDecimals: true), alignRight: true),
-          _cbCell(Formatters.currencyPdf(e.gstTotalAmount, showDecimals: true), bold: true, alignRight: true),
+          _cbCell(Formatters.currencyPdf(e.gstTotalAmount, showDecimals: true), alignRight: true),
+          _cbCell(e.tdsAmount > 0 ? '-${Formatters.currencyPdf(e.tdsAmount, showDecimals: true)}' : '-', alignRight: true),
+          _cbCell(Formatters.currencyPdf(e.effectiveFinalAmount, showDecimals: true), bold: true, alignRight: true),
           _cbCell(e.firmName),
         ],
       ),
@@ -432,6 +446,8 @@ Future<Uint8List> _generatePaymentReceivePdfDataImpl({
         _cbCell(''),
         _cbCell(Formatters.currencyPdf(totalGst5, showDecimals: true), bold: true, alignRight: true),
         _cbCell(Formatters.currencyPdf(totalGst, showDecimals: true), bold: true, alignRight: true),
+        _cbCell(totalTds > 0 ? '-${Formatters.currencyPdf(totalTds, showDecimals: true)}' : '-', bold: true, alignRight: true),
+        _cbCell(Formatters.currencyPdf(totalFinal, showDecimals: true), bold: true, alignRight: true),
         _cbCell(''),
       ],
     ),
@@ -491,7 +507,9 @@ enum PaymentReceiveField {
   depositChqNo('Dep. Chq No.', false),
   depositBank('Deposit Bank', false),
   gst5Pct('GST +5%', true),
-  gstTotalAmt('GST Amt', true),
+  gstTotalAmt('With GST', true),
+  tdsAmt('TDS (-1%)', true),
+  finalNetAmt('Final Amt', true),
   firmName('Firm', false),
   notes('Notes', false);
 
@@ -551,6 +569,12 @@ Future<Uint8List> _generateCustomPaymentReceivePdfDataImpl({
         return Formatters.currencyPdf(e.gstFivePctAmount, showDecimals: true);
       case PaymentReceiveField.gstTotalAmt:
         return Formatters.currencyPdf(e.gstTotalAmount, showDecimals: true);
+      case PaymentReceiveField.tdsAmt:
+        return e.tdsAmount > 0
+            ? '-${Formatters.currencyPdf(e.tdsAmount, showDecimals: true)}'
+            : '-';
+      case PaymentReceiveField.finalNetAmt:
+        return Formatters.currencyPdf(e.effectiveFinalAmount, showDecimals: true);
       case PaymentReceiveField.firmName:
         return e.firmName.isEmpty ? '-' : e.firmName;
       case PaymentReceiveField.notes:
@@ -587,6 +611,16 @@ Future<Uint8List> _generateCustomPaymentReceivePdfDataImpl({
       case PaymentReceiveField.gstTotalAmt:
         return Formatters.currencyPdf(
           entries.fold(0.0, (s, e) => s + e.gstTotalAmount),
+          showDecimals: true,
+        );
+      case PaymentReceiveField.tdsAmt:
+        return Formatters.currencyPdf(
+          entries.fold(0.0, (s, e) => s + e.tdsAmount),
+          showDecimals: true,
+        );
+      case PaymentReceiveField.finalNetAmt:
+        return Formatters.currencyPdf(
+          entries.fold(0.0, (s, e) => s + e.effectiveFinalAmount),
           showDecimals: true,
         );
       default:
