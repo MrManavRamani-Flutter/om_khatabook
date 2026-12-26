@@ -108,70 +108,198 @@ class _CashBookViewState extends State<CashBookView> {
   void _openViewDialog(BuildContext context, CashBookEntry entry) {
     final isIn = entry.isCashIn;
     final color = isIn ? AppColors.cashInGreen : AppColors.warningAccent;
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(
-              isIn ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
-              color: color,
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (ctx) => Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back),
+              onPressed: () => Navigator.of(ctx).pop(),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                isIn ? 'Cash In (Green) Details' : 'Cash Out (Red) Details',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            title: Row(
+              children: [
+                Icon(
+                  isIn ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
+                  color: color,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  isIn ? 'Cash In (Green) Details' : 'Cash Out (Red) Details',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+            actions: [
+              AppSecondaryButton(
+                label: 'Share',
+                icon: Icons.share_outlined,
+                onPressed: () {
+                  WhatsAppShareService.shareCashBookEntry(ctx, entry);
+                },
+              ),
+              const SizedBox(width: 8),
+              AppSecondaryButton(
+                label: AppStrings.edit,
+                icon: Icons.edit,
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  CashBookEntryDialog.show(
+                    context,
+                    initialType: entry.type,
+                    entryToEdit: entry,
+                  );
+                },
+              ),
+              const SizedBox(width: 8),
+              Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: AppDangerButton(
+                  label: AppStrings.delete,
+                  icon: Icons.delete_outline,
+                  filled: true,
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    _confirmDelete(context, entry);
+                  },
+                ),
+              ),
+            ],
+          ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 820),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppCard(
+                      padding: const EdgeInsets.all(20),
+                      borderColor: color.withValues(alpha: 0.45),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: color.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Icon(
+                              isIn
+                                  ? Icons.arrow_downward_rounded
+                                  : Icons.arrow_upward_rounded,
+                              color: color,
+                              size: 28,
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  isIn ? 'CASH IN (RECEIVED)' : 'CASH OUT (EXPENSE / PAID)',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 0.6,
+                                    color: color,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  Formatters.currency(entry.amount),
+                                  style: TextStyle(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.bold,
+                                    color: color,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                Formatters.date(entry.date),
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  entry.effectiveSection,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    AppCard(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Transaction Information',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const Divider(height: 24),
+                          AppInfoRow(
+                            label: 'Date',
+                            value: Formatters.date(entry.date),
+                            labelWidth: 140,
+                          ),
+                          AppInfoRow(
+                            label: 'Section / Khata',
+                            value: entry.effectiveSection,
+                            labelWidth: 140,
+                          ),
+                          AppInfoRow(
+                            label: 'Description',
+                            value: entry.description,
+                            labelWidth: 140,
+                          ),
+                          AppInfoRow(
+                            label: 'Amount',
+                            value: Formatters.currency(entry.amount),
+                            labelWidth: 140,
+                          ),
+                          AppInfoRow(
+                            label: 'Notes / Remarks',
+                            value: entry.notes.trim().isNotEmpty ? entry.notes : '-',
+                            labelWidth: 140,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ],
+          ),
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AppInfoRow(label: 'Date', value: Formatters.date(entry.date), labelWidth: 90),
-            AppInfoRow(label: 'Description', value: entry.description, labelWidth: 90),
-            AppInfoRow(label: 'Amount', value: Formatters.currency(entry.amount), labelWidth: 90),
-            if (entry.notes.trim().isNotEmpty)
-              AppInfoRow(label: 'Notes', value: entry.notes, labelWidth: 90),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text(AppStrings.close),
-          ),
-          AppSecondaryButton(
-            label: 'Share',
-            icon: Icons.share_outlined,
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              WhatsAppShareService.shareCashBookEntry(context, entry);
-            },
-          ),
-          AppSecondaryButton(
-            label: AppStrings.edit,
-            icon: Icons.edit,
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              CashBookEntryDialog.show(
-                context,
-                initialType: entry.type,
-                entryToEdit: entry,
-              );
-            },
-          ),
-          AppDangerButton(
-            label: AppStrings.delete,
-            icon: Icons.delete_outline,
-            filled: true,
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              _confirmDelete(context, entry);
-            },
-          ),
-        ],
       ),
     );
   }

@@ -27,9 +27,9 @@ class ChallanKpiGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isWide = constraints.maxWidth > 900;
+        final isWide = constraints.maxWidth > 720;
         final isNarrow = constraints.maxWidth < 600;
-        final crossCount = isWide ? 4 : 2;
+        final crossCount = isWide ? 3 : 1;
 
         final spacing = isNarrow ? 10.0 : 12.0;
         final tileWidth =
@@ -50,13 +50,6 @@ class ChallanKpiGrid extends StatelessWidget {
             icon: Icons.payments_outlined,
             color: AppColors.infoBlue,
             bgColor: AppColors.infoBlueBg,
-          ),
-          _ChallanKpiTile(
-            title: 'TOTAL GST AMOUNT',
-            amount: Formatters.currency(totalGstAmount),
-            icon: Icons.calculate,
-            color: AppColors.purpleAccent,
-            bgColor: AppColors.purpleAccentBg,
           ),
           _ChallanKpiTile(
             title: 'UNPAID / WARNING',

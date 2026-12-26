@@ -47,10 +47,9 @@ class ChallanExcelTable extends StatelessWidget {
     final auth = context.read<AuthProvider>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    double sumChallan = 0, sumGst = 0, sumFinal = 0, sumPaid = 0, sumDue = 0;
+    double sumChallan = 0, sumFinal = 0, sumPaid = 0, sumDue = 0;
     for (final c in entries) {
       sumChallan += c.challanAmount;
-      sumGst += c.gstAmount;
       sumFinal += c.finalAmount;
       sumPaid += c.paidAmount;
       sumDue += c.paymentOption == PaymentOption.cash
@@ -103,7 +102,7 @@ class ChallanExcelTable extends StatelessWidget {
           const Expanded(
             flex: 2,
             child: AppTableHeaderCell(
-              AppStrings.colGstBillAmt,
+              'GST BILL NO.',
               padding: EdgeInsets.only(left: 8),
             ),
           ),
@@ -244,9 +243,7 @@ class ChallanExcelTable extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.only(left: 8),
                         child: Text(
-                          item.gstBillNo.isNotEmpty
-                              ? '${item.gstBillNo} (${Formatters.currency(item.gstAmount)})'
-                              : '-',
+                          item.gstBillNo.isNotEmpty ? item.gstBillNo : '-',
                           style: TextStyle(
                             fontSize: 11,
                             color: item.gstBillNo.isNotEmpty ? null : AppColors.grey,
@@ -473,7 +470,7 @@ class ChallanExcelTable extends StatelessWidget {
           Expanded(
             flex: 2,
             child: AppTableAmountCell(
-              text: Formatters.currency(sumGst),
+              text: '-',
               fontSize: 11,
               fontWeight: FontWeight.w600,
               alignment: Alignment.centerLeft,
