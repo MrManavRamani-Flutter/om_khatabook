@@ -3,14 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/payment_receive_entry.dart';
 import '../providers/challan_provider.dart';
-import '../services/bulk_import_service.dart';
 import '../services/export_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_design_tokens.dart';
 import '../utils/app_shortcuts.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_snack_bar.dart';
-import '../widgets/bulk_import_dialog.dart';
 import '../widgets/common/app_ui.dart';
 import '../widgets/password_confirmation_dialog.dart';
 import '../widgets/payment_receive/payment_receive_entry_dialog.dart';
@@ -219,16 +217,6 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                     onSelectionChanged: (s) => setState(() => _activeTab = s.first),
                   ),
                   if (_activeTab == 0) ...[
-                    AppSecondaryButton(
-                      label: 'Import',
-                      icon: Icons.upload_file_rounded,
-                      onPressed: () => showDialog(
-                        context: context,
-                        builder: (_) => const BulkImportDialog(
-                          type: BulkImportType.paymentReceive,
-                        ),
-                      ),
-                    ),
                     AppSecondaryButton(
                       label: 'Excel',
                       icon: Icons.table_view_outlined,

@@ -16,7 +16,6 @@ import 'package:om_khatabook/models/party.dart';
 import 'package:om_khatabook/models/payment_receive_entry.dart';
 import 'package:om_khatabook/providers/auth_provider.dart';
 import 'package:om_khatabook/providers/challan_provider.dart';
-import 'package:om_khatabook/services/bulk_import_service.dart';
 import 'package:om_khatabook/services/export_service.dart';
 import 'package:om_khatabook/services/storage_service.dart';
 import 'package:om_khatabook/services/whatsapp_share_service.dart';
@@ -2178,7 +2177,7 @@ void main() {
       expect(restartedProvider2.canUndoMerge, isFalse);
     });
 
-    test('Auto backup toggle persists, BulkImportService parses CSV with duplicate guard, and ChequeAlertBanner detects due/bounced cheques', () async {
+    test('Auto backup toggle persists, PaymentReceive TDS -1% roundtrips, Custom PDF works, and ChequeAlertBanner detects due/bounced cheques', () async {
       SharedPreferences.setMockInitialValues({});
       final storage = StorageService();
       await storage.init();
@@ -2193,50 +2192,35 @@ void main() {
       await storageReloaded.init();
       expect(storageReloaded.autoBackupEnabled, isFalse);
 
-      // 2. BulkImportService Challan & PaymentReceive CSV parsing + duplicate guard
-      final challanCsvBytes = Uint8List.fromList(utf8.encode(BulkImportService.sampleChallanCsv()));
-      final chPreview1 = BulkImportService.parseChallanImport(
-        bytes: challanCsvBytes,
-        fileName: 'sample.csv',
-        existingChallans: const [],
-        existingParties: const [],
+      // 2. PaymentReceive TDS -1% & Final Net Amount JSON roundtrip + Custom PDF
+      final prEntry = PaymentReceiveEntry(
+        id: 'pr_tds_1',
+        paymentMode: 'cheque',
+        aavelDate: DateTime(2026, 12, 26),
+        aavelChqNo: '458120',
+        aavelBankName: 'HDFC BANK',
+        aavelChqAmount: 10000,
+        partyName: 'AAYUSH FABRICS RRTM',
+        gstBillNo: 'OM-101',
+        billAmount: 10000,
+        discountPct: 5,
+        discountAmount: 500,
+        gstFivePctAmount: 475,
+        gstTotalAmount: 9975,
+        tdsApplied: true,
+        tdsAmount: 95,
+        finalNetAmount: 9880,
+        firmName: 'OM',
+        createdAt: DateTime(2026, 12, 26),
       );
-      expect(chPreview1.validEntries.length, 1);
-      expect(chPreview1.validEntries.first.finalAmount, 15000);
-      expect(chPreview1.duplicateSkipped, 0);
-
-      final chPreviewDup = BulkImportService.parseChallanImport(
-        bytes: challanCsvBytes,
-        fileName: 'sample.csv',
-        existingChallans: chPreview1.validEntries,
-        existingParties: const [],
-      );
-      expect(chPreviewDup.validEntries.length, 0);
-      expect(chPreviewDup.duplicateSkipped, 1);
-
-      final prCsvBytes = Uint8List.fromList(utf8.encode(BulkImportService.samplePaymentReceiveCsv()));
-      final prPreview = BulkImportService.parsePaymentReceiveImport(
-        bytes: prCsvBytes,
-        fileName: 'pr.csv',
-        existingEntries: const [],
-      );
-      expect(prPreview.validEntries.length, 1);
-      expect(prPreview.validEntries.first.aavelChqAmount, 10000);
-      expect(prPreview.validEntries.first.discountAmount, 500);
-      expect(prPreview.validEntries.first.gstTotalAmount, 9975);
-      expect(prPreview.validEntries.first.tdsApplied, isTrue);
-      expect(prPreview.validEntries.first.tdsAmount, 95);
-      expect(prPreview.validEntries.first.effectiveFinalAmount, 9880);
-
-      // Verify JSON roundtrip preserves TDS & Final Net Amount
-      final roundtripPr = PaymentReceiveEntry.fromJson(prPreview.validEntries.first.toJson());
+      final roundtripPr = PaymentReceiveEntry.fromJson(prEntry.toJson());
+      expect(roundtripPr.aavelChqAmount, 10000);
       expect(roundtripPr.tdsApplied, isTrue);
       expect(roundtripPr.tdsAmount, 95);
       expect(roundtripPr.effectiveFinalAmount, 9880);
 
-      // 2b. Custom Payment Receive Ledger PDF with user-selected columns
       final customPdfBytes = await ExportService.generateCustomPaymentReceivePdfData(
-        entries: prPreview.validEntries,
+        entries: [roundtripPr],
         fields: const [
           PaymentReceiveField.receivedDate,
           PaymentReceiveField.receivedChqAmt,
