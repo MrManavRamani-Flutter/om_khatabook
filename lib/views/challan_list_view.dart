@@ -5,7 +5,9 @@ import '../constants/app_strings.dart';
 import '../models/challan_entry.dart';
 import '../providers/auth_provider.dart';
 import '../providers/challan_provider.dart';
+import '../services/bulk_import_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/bulk_import_dialog.dart';
 import '../widgets/challan/challan_ui.dart';
 import '../widgets/common/app_ui.dart';
 import '../widgets/table_pagination_footer.dart';
@@ -22,6 +24,7 @@ class _ChallanListViewState extends State<ChallanListView> {
   int _currentPage = 0;
   int _pageSize = 50;
   bool _overdueExpanded = false;
+  bool _chequeAlertExpanded = false;
   final TextEditingController _searchController = TextEditingController();
 
   @override
@@ -245,6 +248,30 @@ class _ChallanListViewState extends State<ChallanListView> {
               ),
               const SizedBox(height: 10),
             ],
+
+            // CHEQUE DUE & BOUNCE REMINDER BANNER
+            ChallanChequeAlertBanner(
+              allChallans: provider.challans,
+              isExpanded: _chequeAlertExpanded,
+              onToggleExpand: () => setState(() => _chequeAlertExpanded = !_chequeAlertExpanded),
+              onFilterBounced: () => provider.setStatusFilter(
+                provider.statusFilter == 'bounced' ? null : 'bounced',
+              ),
+              onMarkCleared: (c) async {
+                final chq = c.chequeDetails;
+                if (chq == null) return;
+                await provider.updateChallan(
+                  c.copyWith(chequeDetails: chq.copyWith(status: ChequeStatus.cleared)),
+                );
+              },
+              onMarkBounced: (c) async {
+                final chq = c.chequeDetails;
+                if (chq == null) return;
+                await provider.updateChallan(
+                  c.copyWith(chequeDetails: chq.copyWith(status: ChequeStatus.bounced)),
+                );
+              },
+            ),
 
             // FILTERS & SEARCH TOOLBAR
             _buildFilterToolbar(context, provider, entries, parties, isMobile),
@@ -536,15 +563,18 @@ class _ChallanListViewState extends State<ChallanListView> {
     int count,
     bool isMobile,
   ) {
-    final exportLink = InkWell(
-      onTap: () => ChallanDialogsHelper.openExportDialog(context),
+    final importLink = InkWell(
+      onTap: () => showDialog(
+        context: context,
+        builder: (_) => const BulkImportDialog(type: BulkImportType.challan),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.download_rounded, size: 15, color: AppColors.primary),
+          Icon(Icons.upload_file_rounded, size: 15, color: AppColors.primary),
           const SizedBox(width: 4),
           Text(
-            AppStrings.export,
+            'Import',
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.bold,
@@ -553,6 +583,32 @@ class _ChallanListViewState extends State<ChallanListView> {
           ),
         ],
       ),
+    );
+
+    final exportLink = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        importLink,
+        const SizedBox(width: 12),
+        InkWell(
+          onTap: () => ChallanDialogsHelper.openExportDialog(context),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.download_rounded, size: 15, color: AppColors.primary),
+              const SizedBox(width: 4),
+              Text(
+                AppStrings.export,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
 
     return AppCard(

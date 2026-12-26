@@ -6,6 +6,7 @@ import '../models/challan_entry.dart';
 import '../models/party.dart';
 import '../providers/auth_provider.dart';
 import '../providers/challan_provider.dart';
+import '../services/whatsapp_share_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
 import '../widgets/add_edit_party_dialog.dart';
@@ -340,6 +341,36 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
           ],
         ),
         actions: [
+          isMobile
+              ? IconButton(
+                  icon: const Icon(Icons.share_outlined, color: AppColors.cashInGreen),
+                  tooltip: 'Share Statement',
+                  onPressed: () => WhatsAppShareService.sharePartyStatement(
+                    context,
+                    party: party,
+                    totalEntries: allPartyChallans.length,
+                    totalBilled: totalChallanAmt + totalGstAmt,
+                    totalReceived: totalReceived,
+                    totalBalanceDue: totalUnpaid,
+                    overdueCount: overduePartyChallans.length,
+                    overdueAmount: overdueTotal,
+                  ),
+                )
+              : AppSecondaryButton(
+                  label: 'Share Statement',
+                  icon: Icons.share_outlined,
+                  onPressed: () => WhatsAppShareService.sharePartyStatement(
+                    context,
+                    party: party,
+                    totalEntries: allPartyChallans.length,
+                    totalBilled: totalChallanAmt + totalGstAmt,
+                    totalReceived: totalReceived,
+                    totalBalanceDue: totalUnpaid,
+                    overdueCount: overduePartyChallans.length,
+                    overdueAmount: overdueTotal,
+                  ),
+                ),
+          const SizedBox(width: 6),
           if (auth.canExportReports)
             isMobile
                 ? IconButton(

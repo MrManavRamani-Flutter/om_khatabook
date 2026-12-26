@@ -245,10 +245,31 @@ class SettingsBackupTab extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Records are stored locally. Export JSON snapshot anytime.',
+                      'Records are stored locally. Export JSON snapshot anytime or enable automatic daily backups (keeps last 10 snapshots).',
                       style: TextStyle(fontSize: 12.5, color: AppColors.grey),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 14),
+                    Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+                        color: AppColors.primary.withValues(alpha: 0.05),
+                      ),
+                      child: SwitchListTile(
+                        dense: true,
+                        title: const Text(
+                          'Auto Daily Local Backup (Last 10 Retained)',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: const Text(
+                          'Saves a daily JSON snapshot in Documents/OM_Mavtar_Backups/AutoDaily/',
+                          style: TextStyle(fontSize: 11.5),
+                        ),
+                        value: provider.autoBackupEnabled,
+                        onChanged: (v) => provider.setAutoBackupEnabled(v),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
                     Wrap(
                       spacing: 12,
                       runSpacing: 12,
@@ -257,6 +278,22 @@ class SettingsBackupTab extends StatelessWidget {
                           icon: Icons.download,
                           label: AppStrings.exportBackupJson,
                           onPressed: () => _exportBackup(context),
+                        ),
+                        AppSecondaryButton(
+                          icon: Icons.save_alt,
+                          label: 'Run Auto-Backup Now',
+                          onPressed: () async {
+                            final path = await provider.runAutoBackupNow();
+                            if (!context.mounted) return;
+                            if (path != null) {
+                              AppSnackBar.show(
+                                context,
+                                message: 'Auto-backup saved: ${path.split(Platform.pathSeparator).last}',
+                                backgroundColor: AppColors.cashInGreen,
+                                icon: Icons.check_circle_outline,
+                              );
+                            }
+                          },
                         ),
                         AppSecondaryButton(
                           icon: Icons.upload,

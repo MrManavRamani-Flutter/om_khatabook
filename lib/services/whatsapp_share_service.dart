@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/cash_book_entry.dart';
 import '../models/income_expense_entry.dart';
+import '../models/party.dart';
 import '../providers/challan_provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
@@ -356,6 +357,88 @@ _ઓમ માવતર ગ્રુપ ખાતા બુક_''';
   }
 
   /// Formats and shares a single expense or income entry to WhatsApp / Telegram / SMS
+  /// Shares a Party Ledger Account Statement summary via WhatsApp / Telegram / SMS
+  /// in English, Hindi, or Gujarati with the party's phone number pre-filled.
+  static Future<void> sharePartyStatement(
+    BuildContext context, {
+    required Party party,
+    required int totalEntries,
+    required double totalBilled,
+    required double totalReceived,
+    required double totalBalanceDue,
+    required int overdueCount,
+    required double overdueAmount,
+  }) async {
+    final now = DateTime.now();
+    final dateStr = Formatters.date(now);
+    final billedStr = Formatters.currency(totalBilled);
+    final recStr = Formatters.currency(totalReceived);
+    final dueStr = Formatters.currency(totalBalanceDue);
+    final overdueStr = Formatters.currency(overdueAmount);
+
+    final sbEn = StringBuffer()
+      ..writeln('*OM MAVTAR GROUP — PARTY STATEMENT*')
+      ..writeln('--------------------------------')
+      ..writeln('🏢 *Party:* ${party.name}')
+      ..writeln('📅 *As on:* $dateStr')
+      ..writeln('🧾 *Total Challans:* $totalEntries')
+      ..writeln('💰 *Total Billed:* $billedStr')
+      ..writeln('✅ *Received / Paid:* $recStr')
+      ..writeln('⏳ *Balance Due:* $dueStr');
+    if (overdueCount > 0) {
+      sbEn.writeln('⚠️ *Overdue ($overdueCount bills):* $overdueStr');
+    }
+    sbEn
+      ..writeln('--------------------------------')
+      ..writeln('Please arrange payment at your earliest convenience.')
+      ..writeln('_Om Mavtar Group Khata Book_');
+
+    final sbHi = StringBuffer()
+      ..writeln('*ओम मावतार ग्रुप — पार्टी स्टेटमेंट*')
+      ..writeln('--------------------------------')
+      ..writeln('🏢 *पार्टी:* ${party.name}')
+      ..writeln('📅 *दिनांक:* $dateStr')
+      ..writeln('🧾 *कुल चालान:* $totalEntries')
+      ..writeln('💰 *कुल बिल:* $billedStr')
+      ..writeln('✅ *प्राप्त राशि:* $recStr')
+      ..writeln('⏳ *बाकी राशि:* $dueStr');
+    if (overdueCount > 0) {
+      sbHi.writeln('⚠️ *ओवरड्यू ($overdueCount बिल):* $overdueStr');
+    }
+    sbHi
+      ..writeln('--------------------------------')
+      ..writeln('कृपया समय पर भुगतान करने का कष्ट करें।')
+      ..writeln('_ओम मावतार ग्रुप खाता बुक_');
+
+    final sbGu = StringBuffer()
+      ..writeln('*ઓમ માવતર ગ્રુપ — પાર્ટી સ્ટેટમેન્ટ*')
+      ..writeln('--------------------------------')
+      ..writeln('🏢 *પાર્ટી:* ${party.name}')
+      ..writeln('📅 *તારીખ:* $dateStr')
+      ..writeln('🧾 *કુલ ચલણ:* $totalEntries')
+      ..writeln('💰 *કુલ બિલ:* $billedStr')
+      ..writeln('✅ *મળેલ રકમ:* $recStr')
+      ..writeln('⏳ *બાકી રકમ:* $dueStr');
+    if (overdueCount > 0) {
+      sbGu.writeln('⚠️ *ઓવરડ્યુ ($overdueCount બિલ):* $overdueStr');
+    }
+    sbGu
+      ..writeln('--------------------------------')
+      ..writeln('કૃપા કરીને બાકી પેમેન્ટ જલ્દી મોકલવા વિનંતી.')
+      ..writeln('_ઓમ માવતર ગ્રુપ ખાતા બુક_');
+
+    await launchWhatsAppText(
+      context,
+      sbEn.toString(),
+      hindiText: sbHi.toString(),
+      gujaratiText: sbGu.toString(),
+      receiverPhone: party.phone,
+      date: now,
+      amount: totalBalanceDue,
+      successMessage: 'Opening statement share for ${party.name}...',
+    );
+  }
+
   static Future<void> shareEntry(BuildContext context, IncomeExpenseEntry entry) async {
     final typeLabel = entry.isExpense ? 'EXPENSE DETAILS' : 'INCOME DETAILS';
     final typeLabelHi = entry.isExpense ? 'खर्च विवरण' : 'आय विवरण';

@@ -70,6 +70,7 @@ class StorageService {
   static const String _keyFirms = 'om_firms_v1';
   static const String _keyUiScale = 'om_ui_scale_v1';
   static const String _keyLastMergeUndoSnapshot = 'om_last_merge_undo_snapshot_v1';
+  static const String _keyAutoBackupEnabled = 'om_auto_backup_enabled_v1';
 
   late SharedPreferences _prefs;
   final DatabaseHelper _db;
@@ -1024,6 +1025,12 @@ class StorageService {
 
   Future<void> clearLastMergeUndoSnapshot() async {
     await _prefs.remove(_keyLastMergeUndoSnapshot);
+  }
+
+  bool get autoBackupEnabled => _prefs.getBool(_keyAutoBackupEnabled) ?? true;
+
+  Future<void> setAutoBackupEnabled(bool enabled) async {
+    await _prefs.setBool(_keyAutoBackupEnabled, enabled);
   }
 
   // --- LEDGER CATEGORY ITEMS (EXPENSE & INCOME PRESETS) ---

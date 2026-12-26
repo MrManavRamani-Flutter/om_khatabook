@@ -5,6 +5,21 @@ extension ChallanProviderBackupExt on ChallanProvider {
     return await _storage.saveBackupToDocuments();
   }
 
+  bool get autoBackupEnabled => _storage.autoBackupEnabled;
+
+  Future<void> setAutoBackupEnabled(bool enabled) async {
+    await _storage.setAutoBackupEnabled(enabled);
+    notifyListeners();
+  }
+
+  Future<String?> runAutoBackupNow() async {
+    return await _storage.runAutoDailyBackup(force: true);
+  }
+
+  Future<List<File>> getAutoBackupFiles() async {
+    return await _storage.getAutoBackupFiles();
+  }
+
   Future<List<File>> getRecentBackupFiles() async {
     return await _storage.getRecentBackupFiles();
   }

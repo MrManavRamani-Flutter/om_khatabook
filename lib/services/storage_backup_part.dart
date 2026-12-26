@@ -133,6 +133,7 @@ extension StorageServiceBackupExt on StorageService {
     try {
       final docDir = await getApplicationDocumentsDirectory();
       scanDir(docDir);
+      scanDir(Directory('${docDir.path}/OM_Mavtar_Backups/AutoDaily'));
 
       final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
       if (home != null && home.isNotEmpty) {
@@ -157,8 +158,9 @@ extension StorageServiceBackupExt on StorageService {
 
   /// Writes one daily JSON snapshot into `Documents/OM_Mavtar_Backups/AutoDaily/`
   /// and auto-rotates keeping the latest 10 daily backups.
-  Future<void> runAutoDailyBackup() async {
-    if (Platform.environment.containsKey('FLUTTER_TEST')) return;
+  Future<String?> runAutoDailyBackup({bool force = false}) async {
+    if (!force && Platform.environment.containsKey('FLUTTER_TEST')) return null;
+    if (!force && !autoBackupEnabled) return null;
     try {
       final docDir = await getApplicationDocumentsDirectory();
       final backupDir = Directory('${docDir.path}/OM_Mavtar_Backups/AutoDaily');
@@ -168,8 +170,11 @@ extension StorageServiceBackupExt on StorageService {
       final now = DateTime.now();
       final dateStr =
           '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-      final todayFile = File('${backupDir.path}/OM_Mavtar_AutoBackup_$dateStr.json');
-      if (todayFile.existsSync()) return;
+      final fileName = force
+          ? 'OM_Mavtar_AutoBackup_${dateStr}_${now.millisecondsSinceEpoch}.json'
+          : 'OM_Mavtar_AutoBackup_$dateStr.json';
+      final todayFile = File('${backupDir.path}/$fileName');
+      if (!force && todayFile.existsSync()) return todayFile.path;
 
       final jsonStr = await exportBackupJson();
       await todayFile.writeAsString(jsonStr);
@@ -189,8 +194,27 @@ extension StorageServiceBackupExt on StorageService {
           }
         }
       }
+      return todayFile.path;
     } catch (e) {
       debugPrint('Auto-daily backup skipped: $e');
+      return null;
+    }
+  }
+
+  Future<List<File>> getAutoBackupFiles() async {
+    try {
+      final docDir = await getApplicationDocumentsDirectory();
+      final backupDir = Directory('${docDir.path}/OM_Mavtar_Backups/AutoDaily');
+      if (!backupDir.existsSync()) return const [];
+      final files = backupDir
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.json'))
+          .toList()
+        ..sort((a, b) => b.path.compareTo(a.path));
+      return files;
+    } catch (_) {
+      return const [];
     }
   }
 

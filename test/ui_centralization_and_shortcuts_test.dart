@@ -16,6 +16,7 @@ import 'package:om_khatabook/models/party.dart';
 import 'package:om_khatabook/models/payment_receive_entry.dart';
 import 'package:om_khatabook/providers/auth_provider.dart';
 import 'package:om_khatabook/providers/challan_provider.dart';
+import 'package:om_khatabook/services/bulk_import_service.dart';
 import 'package:om_khatabook/services/export_service.dart';
 import 'package:om_khatabook/services/storage_service.dart';
 import 'package:om_khatabook/services/whatsapp_share_service.dart';
@@ -24,6 +25,7 @@ import 'package:om_khatabook/utils/app_shortcuts.dart';
 import 'package:om_khatabook/utils/invoice_calculator.dart';
 import 'package:om_khatabook/utils/owner_conclusion_engine.dart';
 import 'package:om_khatabook/widgets/app_snack_bar.dart';
+import 'package:om_khatabook/widgets/challan/challan_cheque_alert_banner.dart';
 import 'package:om_khatabook/views/audit_log_view.dart';
 import 'package:om_khatabook/views/banks_view.dart';
 import 'package:om_khatabook/views/cash_book_view.dart';
@@ -2174,6 +2176,97 @@ void main() {
       final restartedProvider2 = ChallanProvider(restartedStorage);
       await restartedProvider2.initialize();
       expect(restartedProvider2.canUndoMerge, isFalse);
+    });
+
+    test('Auto backup toggle persists, BulkImportService parses CSV with duplicate guard, and ChequeAlertBanner detects due/bounced cheques', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+
+      // 1. Auto backup setting toggle
+      expect(provider.autoBackupEnabled, isTrue);
+      await provider.setAutoBackupEnabled(false);
+      expect(provider.autoBackupEnabled, isFalse);
+      final storageReloaded = StorageService();
+      await storageReloaded.init();
+      expect(storageReloaded.autoBackupEnabled, isFalse);
+
+      // 2. BulkImportService Challan & PaymentReceive CSV parsing + duplicate guard
+      final challanCsvBytes = Uint8List.fromList(utf8.encode(BulkImportService.sampleChallanCsv()));
+      final chPreview1 = BulkImportService.parseChallanImport(
+        bytes: challanCsvBytes,
+        fileName: 'sample.csv',
+        existingChallans: const [],
+        existingParties: const [],
+      );
+      expect(chPreview1.validEntries.length, 1);
+      expect(chPreview1.validEntries.first.finalAmount, 15000);
+      expect(chPreview1.duplicateSkipped, 0);
+
+      final chPreviewDup = BulkImportService.parseChallanImport(
+        bytes: challanCsvBytes,
+        fileName: 'sample.csv',
+        existingChallans: chPreview1.validEntries,
+        existingParties: const [],
+      );
+      expect(chPreviewDup.validEntries.length, 0);
+      expect(chPreviewDup.duplicateSkipped, 1);
+
+      final prCsvBytes = Uint8List.fromList(utf8.encode(BulkImportService.samplePaymentReceiveCsv()));
+      final prPreview = BulkImportService.parsePaymentReceiveImport(
+        bytes: prCsvBytes,
+        fileName: 'pr.csv',
+        existingEntries: const [],
+      );
+      expect(prPreview.validEntries.length, 1);
+      expect(prPreview.validEntries.first.discountAmount, 500);
+      expect(prPreview.validEntries.first.gstTotalAmount, 9975);
+
+      // 3. ChequeAlertBanner finds due today/tomorrow & bounced cheques, excludes cleared & far future
+      final now = DateTime.now();
+      final dueToday = ChallanEntry(
+        id: 'chq_1',
+        date: now,
+        challanNo: '1',
+        partyId: 'p1',
+        partyName: 'P1',
+        challanAmount: 5000,
+        finalAmount: 5000,
+        paymentOption: PaymentOption.cheque,
+        chequeDetails: ChequeDetails(
+          chequeNo: '111',
+          chequeDate: now,
+          bankName: 'HDFC',
+          chequeAmount: 5000,
+          status: ChequeStatus.pending,
+        ),
+        createdAt: now,
+      );
+      final bounced = dueToday.copyWith(
+        id: 'chq_2',
+        challanNo: '2',
+        chequeDetails: dueToday.chequeDetails!.copyWith(
+          chequeNo: '222',
+          chequeDate: now.add(const Duration(days: 15)),
+          status: ChequeStatus.bounced,
+        ),
+      );
+      final cleared = dueToday.copyWith(
+        id: 'chq_3',
+        challanNo: '3',
+        chequeDetails: dueToday.chequeDetails!.copyWith(status: ChequeStatus.cleared),
+      );
+      final farFuture = dueToday.copyWith(
+        id: 'chq_4',
+        challanNo: '4',
+        chequeDetails: dueToday.chequeDetails!.copyWith(
+          chequeDate: now.add(const Duration(days: 10)),
+        ),
+      );
+      final alerts = ChallanChequeAlertBanner.findAlertCheques([dueToday, bounced, cleared, farFuture]);
+      expect(alerts.map((e) => e.id).toList(), ['chq_1', 'chq_2']);
     });
   });
 }
