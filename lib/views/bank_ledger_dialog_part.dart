@@ -114,7 +114,7 @@ class _BankLedgerDialogState extends State<BankLedgerDialog> {
                 children: [
                   Expanded(
                     child: AppKpiCard(
-                      label: 'Jama / Cleared',
+                      label: 'Cleared Deposits',
                       value: Formatters.currency(totalCleared),
                       icon: Icons.check_circle_outline,
                       color: AppColors.successText,
@@ -234,7 +234,7 @@ class _BankLedgerDialogState extends State<BankLedgerDialog> {
                               minWidth: 780,
                               columns: [
                                 AppExcelColumn<PaymentReceiveEntry>(
-                                  label: 'AAVEL DATE',
+                                  label: 'RECEIVED DATE',
                                   fixedWidth: 96,
                                   cellBuilder: (_, p, _) => Text(
                                     Formatters.shortDate(p.aavelDate),

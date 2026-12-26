@@ -4,6 +4,7 @@ class PaymentReceiveEntry {
   final DateTime aavelDate;
   final String aavelChqNo;
   final String aavelBankName;
+  final double aavelChqAmount;
   final String partyName;
   final String gstBillNo;
   final double billAmount;
@@ -24,6 +25,7 @@ class PaymentReceiveEntry {
     required this.aavelDate,
     this.aavelChqNo = '',
     this.aavelBankName = '',
+    this.aavelChqAmount = 0.0,
     required this.partyName,
     this.gstBillNo = '',
     required this.billAmount,
@@ -47,6 +49,7 @@ class PaymentReceiveEntry {
     DateTime? aavelDate,
     String? aavelChqNo,
     String? aavelBankName,
+    double? aavelChqAmount,
     String? partyName,
     String? gstBillNo,
     double? billAmount,
@@ -68,6 +71,7 @@ class PaymentReceiveEntry {
       aavelDate: aavelDate ?? this.aavelDate,
       aavelChqNo: aavelChqNo ?? this.aavelChqNo,
       aavelBankName: aavelBankName ?? this.aavelBankName,
+      aavelChqAmount: aavelChqAmount ?? this.aavelChqAmount,
       partyName: partyName ?? this.partyName,
       gstBillNo: gstBillNo ?? this.gstBillNo,
       billAmount: billAmount ?? this.billAmount,
@@ -90,6 +94,7 @@ class PaymentReceiveEntry {
         'aavelDate': aavelDate.toIso8601String(),
         'aavelChqNo': aavelChqNo,
         'aavelBankName': aavelBankName,
+        'aavelChqAmount': aavelChqAmount,
         'partyName': partyName,
         'gstBillNo': gstBillNo,
         'billAmount': billAmount,
@@ -113,6 +118,7 @@ class PaymentReceiveEntry {
           DateTime.now(),
       aavelChqNo: json['aavelChqNo']?.toString() ?? '',
       aavelBankName: json['aavelBankName']?.toString() ?? '',
+      aavelChqAmount: (json['aavelChqAmount'] as num?)?.toDouble() ?? 0.0,
       partyName: json['partyName']?.toString() ?? '',
       gstBillNo: json['gstBillNo']?.toString() ?? '',
       billAmount: (json['billAmount'] as num?)?.toDouble() ?? 0.0,

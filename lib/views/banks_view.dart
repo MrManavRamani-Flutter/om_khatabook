@@ -403,7 +403,7 @@ class _BanksViewState extends State<BanksView> {
             AppSectionHeader(
               title: _activeTab == 0 ? 'Bank Accounts' : 'Firms & Deposit Banks (18+ Firms)',
               subtitle: _activeTab == 0
-                  ? 'Click any bank account to view Party-wise Cheque deposits & Jama (Cleared) hisab'
+                  ? 'Click any bank account to view Party-wise Cheque deposits & cleared ledger'
                   : 'Add all 18+ GST Firms and link each Firm to its Cheque Deposit Bank',
               actions: [
                 if (provider.canUndoMerge)
@@ -851,7 +851,7 @@ class _BanksViewState extends State<BanksView> {
                     },
                   ),
                   AppExcelColumn<BankAccount>(
-                    label: 'Jama (Cleared)',
+                    label: 'Cleared Deposits',
                     flex: 2,
                     align: TextAlign.right,
                     cellBuilder: (ctx, acc, _) {

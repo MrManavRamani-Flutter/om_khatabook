@@ -629,7 +629,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       await tester.tap(find.text('ICICI BANK'));
       await tester.pumpAndSettle();
-      expect(find.text('Jama / Cleared'), findsOneWidget);
+      expect(find.text('Cleared Deposits'), findsOneWidget);
       expect(find.text('445566'), findsOneWidget);
     });
 
@@ -2221,8 +2221,22 @@ void main() {
         existingEntries: const [],
       );
       expect(prPreview.validEntries.length, 1);
+      expect(prPreview.validEntries.first.aavelChqAmount, 10000);
       expect(prPreview.validEntries.first.discountAmount, 500);
       expect(prPreview.validEntries.first.gstTotalAmount, 9975);
+
+      // 2b. Custom Payment Receive Ledger PDF with user-selected columns
+      final customPdfBytes = await ExportService.generateCustomPaymentReceivePdfData(
+        entries: prPreview.validEntries,
+        fields: const [
+          PaymentReceiveField.receivedDate,
+          PaymentReceiveField.receivedChqAmt,
+          PaymentReceiveField.partyName,
+          PaymentReceiveField.gstTotalAmt,
+        ],
+        filterLabel: 'Cheque • Firm: OM',
+      );
+      expect(customPdfBytes.isNotEmpty, isTrue);
 
       // 3. ChequeAlertBanner finds due today/tomorrow & bounced cheques, excludes cleared & far future
       final now = DateTime.now();

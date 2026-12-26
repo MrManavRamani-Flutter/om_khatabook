@@ -268,27 +268,29 @@ Future<String> _generatePaymentReceiveExcelImpl({
   sheet.appendRow([TextCellValue('')]);
   sheet.appendRow([
     TextCellValue('Mode'),
-    TextCellValue('Aavel Date'),
-    TextCellValue('Chq No.'),
-    TextCellValue('Bank Name'),
+    TextCellValue('Received Date'),
+    TextCellValue('Received Chq No.'),
+    TextCellValue('Received Bank'),
+    TextCellValue('Received Chq Amt'),
     TextCellValue('Party Name'),
     TextCellValue('GST Bill No.'),
     TextCellValue('Bill Amt'),
     TextCellValue('Dis %'),
     TextCellValue('Dis. Amt'),
     TextCellValue('After Dis'),
-    TextCellValue('Gai Date'),
-    TextCellValue('Gai Chq No.'),
-    TextCellValue('Gai Bank'),
+    TextCellValue('Deposit Date'),
+    TextCellValue('Deposit Chq No.'),
+    TextCellValue('Deposit Bank'),
     TextCellValue('GST +5%'),
     TextCellValue('GST Amt'),
     TextCellValue('Firm'),
     TextCellValue('Notes'),
   ]);
 
-  double totalBill = 0, totalDis5 = 0, totalDisNet = 0, totalGst5 = 0, totalGst = 0;
+  double totalChqAmt = 0, totalBill = 0, totalDis5 = 0, totalDisNet = 0, totalGst5 = 0, totalGst = 0;
   for (final e in entries) {
     final disNet = e.billAmount - e.discountAmount;
+    totalChqAmt += e.aavelChqAmount;
     totalBill += e.billAmount;
     totalDis5 += e.discountAmount;
     totalDisNet += disNet;
@@ -299,6 +301,7 @@ Future<String> _generatePaymentReceiveExcelImpl({
       TextCellValue(Formatters.shortDate(e.aavelDate)),
       TextCellValue(e.aavelChqNo),
       TextCellValue(e.aavelBankName),
+      DoubleCellValue(e.aavelChqAmount),
       TextCellValue(e.partyName),
       TextCellValue(e.gstBillNo),
       DoubleCellValue(e.billAmount),
@@ -319,6 +322,7 @@ Future<String> _generatePaymentReceiveExcelImpl({
     TextCellValue(''),
     TextCellValue(''),
     TextCellValue(''),
+    DoubleCellValue(totalChqAmt),
     TextCellValue(''),
     TextCellValue(''),
     DoubleCellValue(totalBill),
@@ -365,14 +369,15 @@ Future<Uint8List> _generatePaymentReceivePdfDataImpl({
       decoration: const pw.BoxDecoration(color: PdfColors.grey300),
       children: [
         _cbCell('Mode', bold: true),
-        _cbCell('Aavel Date', bold: true),
-        _cbCell('Chq/Bank', bold: true),
+        _cbCell('Rec. Date', bold: true),
+        _cbCell('Rec. Chq/Bank', bold: true),
+        _cbCell('Rec. Chq Amt', bold: true, alignRight: true),
         _cbCell('Party', bold: true),
         _cbCell('Bill No.', bold: true),
         _cbCell('Bill Amt', bold: true, alignRight: true),
         _cbCell('Dis. Amt', bold: true, alignRight: true),
         _cbCell('After Dis', bold: true, alignRight: true),
-        _cbCell('Gai Date/Chq', bold: true),
+        _cbCell('Deposit Info', bold: true),
         _cbCell('GST +5%', bold: true, alignRight: true),
         _cbCell('GST Amt', bold: true, alignRight: true),
         _cbCell('Firm', bold: true),
@@ -380,10 +385,12 @@ Future<Uint8List> _generatePaymentReceivePdfDataImpl({
     ),
   ];
 
+  double totalChqAmt = 0;
   for (final e in entries) {
+    totalChqAmt += e.aavelChqAmount;
     final disNet = e.billAmount - e.discountAmount;
     final chqBank = [e.aavelChqNo, e.aavelBankName].where((s) => s.isNotEmpty).join(' ');
-    final gaiInfo = [
+    final depInfo = [
       if (e.gaiDate != null) Formatters.shortDate(e.gaiDate!),
       e.gaiChqNo,
       e.gaiBankName,
@@ -394,12 +401,13 @@ Future<Uint8List> _generatePaymentReceivePdfDataImpl({
           _cbCell(e.isCash ? 'CASH' : 'CHQ'),
           _cbCell(Formatters.shortDate(e.aavelDate)),
           _cbCell(chqBank.isEmpty ? '-' : chqBank),
+          _cbCell(e.aavelChqAmount > 0 ? Formatters.currencyPdf(e.aavelChqAmount) : '-', alignRight: true),
           _cbCell(e.partyName),
           _cbCell(e.gstBillNo.isEmpty ? '-' : e.gstBillNo),
           _cbCell(Formatters.currencyPdf(e.billAmount), alignRight: true),
           _cbCell(Formatters.currencyPdf(e.discountAmount, showDecimals: true), alignRight: true),
           _cbCell(Formatters.currencyPdf(disNet, showDecimals: true), alignRight: true),
-          _cbCell(gaiInfo.isEmpty ? '-' : gaiInfo),
+          _cbCell(depInfo.isEmpty ? '-' : depInfo),
           _cbCell(Formatters.currencyPdf(e.gstFivePctAmount, showDecimals: true), alignRight: true),
           _cbCell(Formatters.currencyPdf(e.gstTotalAmount, showDecimals: true), bold: true, alignRight: true),
           _cbCell(e.firmName),
@@ -415,6 +423,7 @@ Future<Uint8List> _generatePaymentReceivePdfDataImpl({
         _cbCell('TOTAL', bold: true),
         _cbCell('${entries.length}'),
         _cbCell(''),
+        _cbCell(Formatters.currencyPdf(totalChqAmt), bold: true, alignRight: true),
         _cbCell(''),
         _cbCell(''),
         _cbCell(Formatters.currencyPdf(totalBill), bold: true, alignRight: true),
@@ -451,6 +460,197 @@ Future<Uint8List> _generatePaymentReceivePdfDataImpl({
             ),
             pw.Text(
               'Generated: ${Formatters.date(DateTime.now())}',
+              style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
+            ),
+          ],
+        ),
+        pw.SizedBox(height: 10),
+        pw.Table(
+          border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+          children: rows,
+        ),
+      ],
+    ),
+  );
+  return pdf.save();
+}
+
+enum PaymentReceiveField {
+  mode('Mode', false),
+  receivedDate('Received Date', false),
+  receivedChqNo('Rec. Chq No.', false),
+  receivedBank('Rec. Bank', false),
+  receivedChqAmt('Rec. Chq Amt', true),
+  partyName('Party Name', false),
+  gstBillNo('GST Bill No.', false),
+  billAmt('Bill Amt', true),
+  disPct('Dis %', true),
+  disAmt('Dis. Amt', true),
+  afterDis('After Dis', true),
+  depositDate('Deposit Date', false),
+  depositChqNo('Dep. Chq No.', false),
+  depositBank('Deposit Bank', false),
+  gst5Pct('GST +5%', true),
+  gstTotalAmt('GST Amt', true),
+  firmName('Firm', false),
+  notes('Notes', false);
+
+  final String label;
+  final bool isNumeric;
+  const PaymentReceiveField(this.label, this.isNumeric);
+}
+
+Future<Uint8List> _generateCustomPaymentReceivePdfDataImpl({
+  required List<PaymentReceiveEntry> entries,
+  required List<PaymentReceiveField> fields,
+  String companyName = 'OM Mavtar Group',
+  String filterLabel = 'All Records',
+}) async {
+  final activeFields = fields.isEmpty
+      ? [
+          PaymentReceiveField.receivedDate,
+          PaymentReceiveField.partyName,
+          PaymentReceiveField.billAmt,
+          PaymentReceiveField.gstTotalAmt,
+        ]
+      : fields;
+  final pdf = pw.Document();
+
+  String cellVal(PaymentReceiveEntry e, PaymentReceiveField f) {
+    final disNet = e.billAmount - e.discountAmount;
+    switch (f) {
+      case PaymentReceiveField.mode:
+        return e.isCash ? 'CASH' : 'CHQ';
+      case PaymentReceiveField.receivedDate:
+        return Formatters.shortDate(e.aavelDate);
+      case PaymentReceiveField.receivedChqNo:
+        return e.aavelChqNo.isEmpty ? '-' : e.aavelChqNo;
+      case PaymentReceiveField.receivedBank:
+        return e.aavelBankName.isEmpty ? '-' : e.aavelBankName;
+      case PaymentReceiveField.receivedChqAmt:
+        return e.aavelChqAmount > 0 ? Formatters.currencyPdf(e.aavelChqAmount) : '-';
+      case PaymentReceiveField.partyName:
+        return e.partyName;
+      case PaymentReceiveField.gstBillNo:
+        return e.gstBillNo.isEmpty ? '-' : e.gstBillNo;
+      case PaymentReceiveField.billAmt:
+        return Formatters.currencyPdf(e.billAmount);
+      case PaymentReceiveField.disPct:
+        return '${e.discountPct % 1 == 0 ? e.discountPct.toStringAsFixed(0) : e.discountPct.toStringAsFixed(1)}%';
+      case PaymentReceiveField.disAmt:
+        return Formatters.currencyPdf(e.discountAmount, showDecimals: true);
+      case PaymentReceiveField.afterDis:
+        return Formatters.currencyPdf(disNet, showDecimals: true);
+      case PaymentReceiveField.depositDate:
+        return e.gaiDate != null ? Formatters.shortDate(e.gaiDate!) : '-';
+      case PaymentReceiveField.depositChqNo:
+        return e.gaiChqNo.isEmpty ? '-' : e.gaiChqNo;
+      case PaymentReceiveField.depositBank:
+        return e.gaiBankName.isEmpty ? '-' : e.gaiBankName;
+      case PaymentReceiveField.gst5Pct:
+        return Formatters.currencyPdf(e.gstFivePctAmount, showDecimals: true);
+      case PaymentReceiveField.gstTotalAmt:
+        return Formatters.currencyPdf(e.gstTotalAmount, showDecimals: true);
+      case PaymentReceiveField.firmName:
+        return e.firmName.isEmpty ? '-' : e.firmName;
+      case PaymentReceiveField.notes:
+        return e.notes.isEmpty ? '-' : e.notes;
+    }
+  }
+
+  String totalVal(PaymentReceiveField f, int idx) {
+    if (idx == 0) return 'TOTAL (${entries.length})';
+    switch (f) {
+      case PaymentReceiveField.receivedChqAmt:
+        return Formatters.currencyPdf(
+          entries.fold(0.0, (s, e) => s + e.aavelChqAmount),
+        );
+      case PaymentReceiveField.billAmt:
+        return Formatters.currencyPdf(
+          entries.fold(0.0, (s, e) => s + e.billAmount),
+        );
+      case PaymentReceiveField.disAmt:
+        return Formatters.currencyPdf(
+          entries.fold(0.0, (s, e) => s + e.discountAmount),
+          showDecimals: true,
+        );
+      case PaymentReceiveField.afterDis:
+        return Formatters.currencyPdf(
+          entries.fold(0.0, (s, e) => s + (e.billAmount - e.discountAmount)),
+          showDecimals: true,
+        );
+      case PaymentReceiveField.gst5Pct:
+        return Formatters.currencyPdf(
+          entries.fold(0.0, (s, e) => s + e.gstFivePctAmount),
+          showDecimals: true,
+        );
+      case PaymentReceiveField.gstTotalAmt:
+        return Formatters.currencyPdf(
+          entries.fold(0.0, (s, e) => s + e.gstTotalAmount),
+          showDecimals: true,
+        );
+      default:
+        return '';
+    }
+  }
+
+  final rows = <pw.TableRow>[
+    pw.TableRow(
+      decoration: const pw.BoxDecoration(color: PdfColors.grey300),
+      children: [
+        for (final f in activeFields)
+          _cbCell(f.label, bold: true, alignRight: f.isNumeric),
+      ],
+    ),
+    for (final e in entries)
+      pw.TableRow(
+        children: [
+          for (final f in activeFields)
+            _cbCell(
+              cellVal(e, f),
+              bold: f == PaymentReceiveField.gstTotalAmt ||
+                  f == PaymentReceiveField.partyName,
+              alignRight: f.isNumeric,
+            ),
+        ],
+      ),
+    pw.TableRow(
+      decoration: const pw.BoxDecoration(color: PdfColors.grey200),
+      children: [
+        for (int i = 0; i < activeFields.length; i++)
+          _cbCell(
+            totalVal(activeFields[i], i),
+            bold: true,
+            alignRight: activeFields[i].isNumeric,
+          ),
+      ],
+    ),
+  ];
+
+  pdf.addPage(
+    pw.MultiPage(
+      pageFormat: PdfPageFormat.a4.landscape,
+      margin: const pw.EdgeInsets.all(18),
+      footer: (context) => _buildPdfFooter(context),
+      build: (_) => [
+        pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          children: [
+            pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  companyName,
+                  style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
+                ),
+                pw.Text(
+                  'Payment Receive Custom Ledger ($filterLabel)',
+                  style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
+                ),
+              ],
+            ),
+            pw.Text(
+              'Generated: ${Formatters.date(DateTime.now())} | ${activeFields.length} Columns',
               style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
             ),
           ],

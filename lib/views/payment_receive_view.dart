@@ -17,6 +17,8 @@ import '../widgets/payment_receive/payment_receive_entry_dialog.dart';
 import '../widgets/report_pdf_preview_dialog.dart';
 import 'banks_view.dart';
 
+part 'payment_receive_ledger_part.dart';
+
 class PaymentReceiveView extends StatefulWidget {
   const PaymentReceiveView({super.key});
 
@@ -164,6 +166,11 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
       child: CallbackShortcuts(
         bindings: {
           ...AppShortcuts.bothModifiers(
+            LogicalKeyboardKey.keyR,
+            () => _openEntryDialog(),
+            shift: true,
+          ),
+          ...AppShortcuts.bothModifiers(
             LogicalKeyboardKey.keyN,
             () => _openEntryDialog(),
             shift: true,
@@ -177,10 +184,14 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
               AppSectionHeader(
                 title: _activeTab == 0
                     ? 'Payment Receive Register'
-                    : 'Banks & Firms Master',
+                    : (_activeTab == 1
+                        ? 'Payment Receive Ledger & Custom PDF'
+                        : 'Banks & Firms Master'),
                 subtitle: _activeTab == 0
-                    ? 'Single-row Cash & Cheque payment receive register with Dis %, Gai details & GST +5%'
-                    : 'Manage Deposit Bank Accounts and 18+ GST Firms',
+                    ? 'Single-row Cash & Cheque payment receive register with Dis %, Deposit details & GST +5%'
+                    : (_activeTab == 1
+                        ? 'Filter records, pick exact columns, preview & export custom Ledger PDF'
+                        : 'Manage Deposit Bank Accounts and 18+ GST Firms'),
                 actions: [
                   SegmentedButton<int>(
                     segments: [
@@ -189,8 +200,13 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                         label: Text('Register'),
                         icon: Icon(Icons.payments_outlined, size: 16),
                       ),
-                      ButtonSegment(
+                      const ButtonSegment(
                         value: 1,
+                        label: Text('Ledger & PDF'),
+                        icon: Icon(Icons.view_column_outlined, size: 16),
+                      ),
+                      ButtonSegment(
+                        value: 2,
                         label: Text('Banks & Firms (${provider.bankAccounts.length}/${provider.firms.length})'),
                         icon: const Icon(Icons.account_balance_outlined, size: 16),
                       ),
@@ -232,8 +248,10 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                 ],
               ),
               const SizedBox(height: 10),
-              if (_activeTab == 1)
+              if (_activeTab == 2)
                 const Expanded(child: BanksView())
+              else if (_activeTab == 1)
+                const Expanded(child: _PaymentReceiveLedgerTab())
               else ...[
 
               // KPI Row
@@ -444,7 +462,7 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                         ),
                       ),
                       AppExcelColumn<PaymentReceiveEntry>(
-                        label: 'AAVEL DATE',
+                        label: 'RECEIVED DATE',
                         fixedWidth: 92,
                         cellBuilder: (c, e, _) => Text(
                           Formatters.shortDate(e.aavelDate),
@@ -461,12 +479,27 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                         ),
                       ),
                       AppExcelColumn<PaymentReceiveEntry>(
-                        label: 'BANK NAME',
+                        label: 'RECEIVED BANK',
                         fixedWidth: 105,
                         cellBuilder: (c, e, _) => Text(
                           e.aavelBankName.isEmpty ? '-' : e.aavelBankName,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                      AppExcelColumn<PaymentReceiveEntry>(
+                        label: 'CHQ AMT',
+                        fixedWidth: 88,
+                        align: TextAlign.right,
+                        cellBuilder: (c, e, _) => Text(
+                          e.aavelChqAmount > 0
+                              ? Formatters.currency(e.aavelChqAmount, showDecimals: false)
+                              : '-',
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                       AppExcelColumn<PaymentReceiveEntry>(
@@ -539,7 +572,7 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                         ),
                       ),
                       AppExcelColumn<PaymentReceiveEntry>(
-                        label: 'GAI DATE',
+                        label: 'DEPOSIT DATE',
                         fixedWidth: 88,
                         cellBuilder: (c, e, _) => Text(
                           e.gaiDate != null
@@ -549,7 +582,7 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                         ),
                       ),
                       AppExcelColumn<PaymentReceiveEntry>(
-                        label: 'GAI CHQ',
+                        label: 'DEP. CHQ',
                         fixedWidth: 76,
                         cellBuilder: (c, e, _) => Text(
                           e.gaiChqNo.isEmpty ? '-' : e.gaiChqNo,
@@ -558,7 +591,7 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                         ),
                       ),
                       AppExcelColumn<PaymentReceiveEntry>(
-                        label: 'GAI BANK',
+                        label: 'DEPOSIT BANK',
                         fixedWidth: 96,
                         cellBuilder: (c, e, _) => Text(
                           e.gaiBankName.isEmpty ? '-' : e.gaiBankName,

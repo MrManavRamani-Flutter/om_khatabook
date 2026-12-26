@@ -34,6 +34,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
 
   late final TextEditingController _aavelChqNoController;
   late final TextEditingController _aavelBankController;
+  late final TextEditingController _aavelChqAmtController;
   late final TextEditingController _partyController;
   late final TextEditingController _gstBillNoController;
   late final TextEditingController _billAmtController;
@@ -65,6 +66,9 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
 
     _aavelChqNoController = TextEditingController(text: e?.aavelChqNo ?? '');
     _aavelBankController = TextEditingController(text: e?.aavelBankName ?? '');
+    _aavelChqAmtController = TextEditingController(
+      text: (e != null && e.aavelChqAmount > 0) ? _fmtNum(e.aavelChqAmount) : '',
+    );
     _partyController = TextEditingController(text: e?.partyName ?? '');
     _gstBillNoController = TextEditingController(text: e?.gstBillNo ?? '');
 
@@ -109,6 +113,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     _gaiBankFocusNode.dispose();
     _aavelChqNoController.dispose();
     _aavelBankController.dispose();
+    _aavelChqAmtController.dispose();
     _partyController.dispose();
     _gstBillNoController.dispose();
     _billAmtController.dispose();
@@ -289,6 +294,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
       aavelDate: _aavelDate,
       aavelChqNo: isCash ? '' : _aavelChqNoController.text.trim(),
       aavelBankName: isCash ? '' : _aavelBankController.text.trim(),
+      aavelChqAmount: isCash ? 0.0 : _parseNum(_aavelChqAmtController.text),
       partyName: _partyController.text.trim(),
       gstBillNo: _gstBillNoController.text.trim(),
       billAmount: billAmt,
@@ -319,6 +325,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     if (addNext && !isEdit) {
       _aavelChqNoController.clear();
       _aavelBankController.clear();
+      _aavelChqAmtController.clear();
       _partyController.clear();
       _gstBillNoController.clear();
       _billAmtController.clear();
@@ -636,11 +643,11 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                               ),
                               const SizedBox(width: 12),
 
-                              // Aavel Date
+                              // Received Date
                               Expanded(
                                 flex: 2,
                                 child: AppDateInputField(
-                                  labelText: 'Aavel Date *',
+                                  labelText: 'Received Date *',
                                   compact: true,
                                   selectedDate: _aavelDate,
                                   onDateChanged: (d) {
@@ -653,7 +660,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                               ),
                               const SizedBox(width: 10),
 
-                              // Cheque-only fields: Aavel Chq No. + Aavel Bank Name
+                              // Cheque-only fields: Received Chq No., Received Bank Name & Received Chq Amt
                               if (!isCash) ...[
                                 Expanded(
                                   flex: 2,
@@ -661,7 +668,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                     controller: _aavelChqNoController,
                                     textInputAction: TextInputAction.next,
                                     style: const TextStyle(fontSize: 13),
-                                    decoration: _deco('Aavel Chq No.'),
+                                    decoration: _deco('Received Chq No.'),
                                   ),
                                 ),
                                 const SizedBox(width: 10),
@@ -670,8 +677,19 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                   child: _buildBankPicker(
                                     controller: _aavelBankController,
                                     focusNode: _aavelBankFocusNode,
-                                    label: 'Aavel Bank Name',
+                                    label: 'Received Bank Name',
                                     banks: banks,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  flex: 2,
+                                  child: TextFormField(
+                                    controller: _aavelChqAmtController,
+                                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                    textInputAction: TextInputAction.next,
+                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                                    decoration: _deco('Received Chq Amt'),
                                   ),
                                 ),
                                 const SizedBox(width: 10),
@@ -910,7 +928,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                           Text(
                             isCash
                                 ? '2. Bill Calculation, Discount (-5%) & GST (+5%)'
-                                : '2. Bill Calculation, Gai Deposit Bank & GST (+5%)',
+                                : '2. Bill Calculation, Deposit Bank & GST (+5%)',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
@@ -971,7 +989,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                               Expanded(
                                 flex: 2,
                                 child: AppDateInputField(
-                                  labelText: 'Gai Date',
+                                  labelText: 'Deposit Date',
                                   compact: true,
                                   requiredField: false,
                                   allowClear: true,
@@ -987,7 +1005,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                     controller: _gaiChqNoController,
                                     textInputAction: TextInputAction.next,
                                     style: const TextStyle(fontSize: 13),
-                                    decoration: _deco('Gai Chq No.'),
+                                    decoration: _deco('Deposit Chq No.'),
                                   ),
                                 ),
                                 const SizedBox(width: 10),
@@ -996,7 +1014,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                   child: _buildBankPicker(
                                     controller: _gaiBankController,
                                     focusNode: _gaiBankFocusNode,
-                                    label: 'Deposit Bank (Gai Bank)',
+                                    label: 'Deposit Bank',
                                     banks: banks,
                                   ),
                                 ),

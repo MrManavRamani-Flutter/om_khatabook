@@ -43,8 +43,8 @@ class BulkImportService {
       '26/12/2026,1001,AAYUSH FABRICS RRTM,16014,Embroidery Work,100,150,15000,OM-101,Sample challan\n';
 
   static String samplePaymentReceiveCsv() =>
-      'Aavel Date,Mode,Aavel Chq No,Aavel Bank,Party Name,GST Bill No,Bill Amt,Dis %,Gai Date,Gai Chq No,Gai Bank,Firm,Notes\n'
-      '26/12/2026,Cheque,458120,HDFC BANK,AAYUSH FABRICS RRTM,OM-101,10000,5,27/12/2026,458120,HDFC BANK,OM,Sample receive\n';
+      'Received Date,Mode,Received Chq No,Received Bank,Received Chq Amt,Party Name,GST Bill No,Bill Amt,Dis %,Deposit Date,Deposit Chq No,Deposit Bank,Firm,Notes\n'
+      '26/12/2026,Cheque,458120,HDFC BANK,10000,AAYUSH FABRICS RRTM,OM-101,10000,5,27/12/2026,458120,HDFC BANK,OM,Sample receive\n';
 
   /// Parses CSV or Excel (.xlsx/.xls) bytes into a normalized list of rows.
   static List<List<String>> parseTableRows(Uint8List bytes, String fileName) {
@@ -280,17 +280,18 @@ class BulkImportService {
     }
 
     final headers = rows.first;
-    final dateIdx = _findCol(headers, ['aaveldate', 'date']);
+    final dateIdx = _findCol(headers, ['receiveddate', 'aaveldate', 'date']);
     final modeIdx = _findCol(headers, ['mode', 'paymentmode']);
-    final aavelChqIdx = _findCol(headers, ['aavelchqno', 'chqno', 'chequeno']);
-    final aavelBankIdx = _findCol(headers, ['aavelbank', 'bankname', 'bank']);
+    final aavelChqIdx = _findCol(headers, ['receivedchqno', 'aavelchqno', 'chqno', 'chequeno']);
+    final aavelBankIdx = _findCol(headers, ['receivedbank', 'aavelbank', 'bankname', 'bank']);
+    final aavelChqAmtIdx = _findCol(headers, ['receivedchqamt', 'aavelchqamt', 'chqamt', 'chequeamount']);
     final partyIdx = _findCol(headers, ['partyname', 'party']);
     final gstBillIdx = _findCol(headers, ['gstbillno', 'gstbill', 'billno']);
     final billAmtIdx = _findCol(headers, ['billamt', 'billamount', 'amount', 'amt']);
     final disPctIdx = _findCol(headers, ['dis', 'discount']);
-    final gaiDateIdx = _findCol(headers, ['gaidate']);
-    final gaiChqIdx = _findCol(headers, ['gaichqno', 'gaichq']);
-    final gaiBankIdx = _findCol(headers, ['gaibank']);
+    final gaiDateIdx = _findCol(headers, ['depositdate', 'gaidate']);
+    final gaiChqIdx = _findCol(headers, ['depositchqno', 'gaichqno', 'gaichq']);
+    final gaiBankIdx = _findCol(headers, ['depositbank', 'gaibank']);
     final firmIdx = _findCol(headers, ['firm', 'firmname']);
     final notesIdx = _findCol(headers, ['notes', 'remark', 'remarks']);
 
@@ -344,6 +345,7 @@ class BulkImportService {
           aavelDate: aavelDate,
           aavelChqNo: isCash ? '' : _cell(row, aavelChqIdx),
           aavelBankName: isCash ? '' : _cell(row, aavelBankIdx),
+          aavelChqAmount: isCash ? 0.0 : _parseNum(_cell(row, aavelChqAmtIdx)),
           partyName: partyName,
           gstBillNo: _cell(row, gstBillIdx),
           billAmount: billAmt,

@@ -777,4 +777,17 @@ class ExportService {
         companyName: companyName,
         filterLabel: filterLabel,
       );
+
+  static Future<Uint8List> generateCustomPaymentReceivePdfData({
+    required List<PaymentReceiveEntry> entries,
+    required List<PaymentReceiveField> fields,
+    String companyName = 'OM Mavtar Group',
+    String filterLabel = 'All Records',
+  }) =>
+      _generateCustomPaymentReceivePdfDataImpl(
+        entries: entries,
+        fields: fields,
+        companyName: companyName,
+        filterLabel: filterLabel,
+      );
 }
