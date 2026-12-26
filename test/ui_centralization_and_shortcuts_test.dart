@@ -2156,11 +2156,24 @@ void main() {
       expect(provider.paymentReceiveEntries.first.gaiBankName, bankTarget.displayLabel);
       expect(provider.firms.firstWhere((f) => f.name == 'OMM').defaultBankId, bankTarget.id);
 
-      // Undo Bank merge
-      await provider.undoLastMerge();
-      expect(provider.bankAccounts.any((b) => b.id == bankSource.id), isTrue);
-      expect(provider.paymentReceiveEntries.first.gaiBankName, bankSource.displayLabel);
-      expect(provider.firms.firstWhere((f) => f.name == 'OMM').defaultBankId, bankSource.id);
+      // Simulate app restart before Undo: a fresh ChallanProvider loads persisted Undo snapshot
+      final restartedStorage = StorageService();
+      await restartedStorage.init();
+      final restartedProvider = ChallanProvider(restartedStorage);
+      await restartedProvider.initialize();
+      expect(restartedProvider.canUndoMerge, isTrue);
+
+      // Undo Bank merge on restarted provider
+      await restartedProvider.undoLastMerge();
+      expect(restartedProvider.bankAccounts.any((b) => b.id == bankSource.id), isTrue);
+      expect(restartedProvider.paymentReceiveEntries.first.gaiBankName, bankSource.displayLabel);
+      expect(restartedProvider.firms.firstWhere((f) => f.name == 'OMM').defaultBankId, bankSource.id);
+      expect(restartedProvider.canUndoMerge, isFalse);
+
+      // Ensure Undo snapshot stays cleared across another restart
+      final restartedProvider2 = ChallanProvider(restartedStorage);
+      await restartedProvider2.initialize();
+      expect(restartedProvider2.canUndoMerge, isFalse);
     });
   });
 }

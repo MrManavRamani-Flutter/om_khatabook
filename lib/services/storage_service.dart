@@ -69,6 +69,7 @@ class StorageService {
   static const String _keyPaymentReceiveEntries = 'om_payment_receive_entries_v1';
   static const String _keyFirms = 'om_firms_v1';
   static const String _keyUiScale = 'om_ui_scale_v1';
+  static const String _keyLastMergeUndoSnapshot = 'om_last_merge_undo_snapshot_v1';
 
   late SharedPreferences _prefs;
   final DatabaseHelper _db;
@@ -957,6 +958,72 @@ class StorageService {
       _keyFirms,
       jsonEncode(firms.map((f) => f.toJson()).toList()),
     );
+  }
+
+  // --- PERSISTENT MERGE UNDO SNAPSHOT ---
+  ({
+    String label,
+    List<FirmAccount> firms,
+    List<BankAccount> banks,
+    List<PaymentReceiveEntry> paymentReceives,
+    List<ChallanEntry> challans,
+  })? loadLastMergeUndoSnapshot() {
+    final raw = _prefs.getString(_keyLastMergeUndoSnapshot);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      final map = Map<String, dynamic>.from(decoded);
+      final label = map['label']?.toString() ?? '';
+      if (label.isEmpty) return null;
+      final firms = (map['firms'] as List? ?? const [])
+          .whereType<Map>()
+          .map((e) => FirmAccount.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      final banks = (map['banks'] as List? ?? const [])
+          .whereType<Map>()
+          .map((e) => BankAccount.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      final paymentReceives = (map['paymentReceives'] as List? ?? const [])
+          .whereType<Map>()
+          .map((e) => PaymentReceiveEntry.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      final challans = (map['challans'] as List? ?? const [])
+          .whereType<Map>()
+          .map((e) => ChallanEntry.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      return (
+        label: label,
+        firms: firms,
+        banks: banks,
+        paymentReceives: paymentReceives,
+        challans: challans,
+      );
+    } catch (e) {
+      debugPrint('Error loading merge undo snapshot: $e');
+      return null;
+    }
+  }
+
+  Future<void> saveLastMergeUndoSnapshot({
+    required String label,
+    required List<FirmAccount> firms,
+    required List<BankAccount> banks,
+    required List<PaymentReceiveEntry> paymentReceives,
+    required List<ChallanEntry> challans,
+  }) async {
+    final payload = {
+      'label': label,
+      'firms': firms.map((f) => f.toJson()).toList(),
+      'banks': banks.map((b) => b.toJson()).toList(),
+      'paymentReceives': paymentReceives.map((p) => p.toJson()).toList(),
+      'challans': challans.map((c) => c.toJson()).toList(),
+    };
+    await _prefs.setString(_keyLastMergeUndoSnapshot, jsonEncode(payload));
+  }
+
+  Future<void> clearLastMergeUndoSnapshot() async {
+    await _prefs.remove(_keyLastMergeUndoSnapshot);
   }
 
   // --- LEDGER CATEGORY ITEMS (EXPENSE & INCOME PRESETS) ---

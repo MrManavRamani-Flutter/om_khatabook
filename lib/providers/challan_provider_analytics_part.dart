@@ -873,13 +873,20 @@ extension ChallanProviderAnalyticsExt on ChallanProvider {
     final srcUpper = source.name.trim().toUpperCase();
     final tgtUpper = target.name.trim().toUpperCase();
 
-    // Save Undo snapshot before mutating
+    // Save Undo snapshot before mutating (persisted across restarts)
     _lastMergeUndoSnapshot = (
       label: 'Merge Firm "$srcUpper" -> "$tgtUpper"',
       firms: List<FirmAccount>.from(_firms),
       banks: List<BankAccount>.from(_bankAccounts),
       paymentReceives: List<PaymentReceiveEntry>.from(_paymentReceiveEntries),
       challans: List<ChallanEntry>.from(_challans),
+    );
+    await _storage.saveLastMergeUndoSnapshot(
+      label: _lastMergeUndoSnapshot!.label,
+      firms: _lastMergeUndoSnapshot!.firms,
+      banks: _lastMergeUndoSnapshot!.banks,
+      paymentReceives: _lastMergeUndoSnapshot!.paymentReceives,
+      challans: _lastMergeUndoSnapshot!.challans,
     );
 
     int prUpdated = 0;
@@ -977,13 +984,20 @@ extension ChallanProviderAnalyticsExt on ChallanProvider {
       return s == srcName || s.startsWith('$srcName •');
     }
 
-    // Save Undo snapshot before mutating
+    // Save Undo snapshot before mutating (persisted across restarts)
     _lastMergeUndoSnapshot = (
       label: 'Merge Bank "${source.bankName}" -> "${target.bankName}"',
       firms: List<FirmAccount>.from(_firms),
       banks: List<BankAccount>.from(_bankAccounts),
       paymentReceives: List<PaymentReceiveEntry>.from(_paymentReceiveEntries),
       challans: List<ChallanEntry>.from(_challans),
+    );
+    await _storage.saveLastMergeUndoSnapshot(
+      label: _lastMergeUndoSnapshot!.label,
+      firms: _lastMergeUndoSnapshot!.firms,
+      banks: _lastMergeUndoSnapshot!.banks,
+      paymentReceives: _lastMergeUndoSnapshot!.paymentReceives,
+      challans: _lastMergeUndoSnapshot!.challans,
     );
 
     int prUpdated = 0;
@@ -1067,6 +1081,7 @@ extension ChallanProviderAnalyticsExt on ChallanProvider {
       _storage.saveBankAccounts(_bankAccounts),
       _storage.savePaymentReceiveEntries(_paymentReceiveEntries),
       _storage.saveChallans(_challans),
+      _storage.clearLastMergeUndoSnapshot(),
     ]);
 
     await logAction(

@@ -702,11 +702,6 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          if (count > 0 && !isMobile)
-            ChallanViewModeSwitcher(
-              currentMode: provider.viewMode,
-              onModeChanged: provider.setViewMode,
-            ),
         ],
       ),
     );
@@ -728,65 +723,24 @@ class _PartyLedgerDetailViewState extends State<PartyLedgerDetailView> {
         ? entries
         : entries.sublist(startIdx, endIdx);
 
-    Widget content;
-    if (isMobile || provider.viewMode == LedgerViewMode.cards) {
-      content = Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final item in pageEntries)
-            ChallanCardItem(
-              item: item,
-              showPartyName: false,
-              onView: () => ChallanDialogsHelper.openViewDialog(context, item),
-              onEdit: () => ChallanDialogsHelper.openEditDialog(context, item),
-              onPrint: () => ChallanDialogsHelper.openInvoiceDialog(
-                context,
-                item,
-                partyIdHint: widget.partyId,
-              ),
-              onDelete: () => ChallanDialogsHelper.confirmDelete(context, item),
-            ),
-        ],
-      );
-    } else if (provider.viewMode == LedgerViewMode.compact) {
-      content = Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final item in pageEntries)
-            ChallanCompactItem(
-              item: item,
-              showPartyName: false,
-              onView: () => ChallanDialogsHelper.openViewDialog(context, item),
-              onEdit: () => ChallanDialogsHelper.openEditDialog(context, item),
-              onPrint: () => ChallanDialogsHelper.openInvoiceDialog(
-                context,
-                item,
-                partyIdHint: widget.partyId,
-              ),
-              onDelete: () => ChallanDialogsHelper.confirmDelete(context, item),
-            ),
-        ],
-      );
-    } else {
-      content = ChallanExcelTable(
-        entries: pageEntries,
-        startSerialIndex: startIdx,
-        selectedRowIndex: _selectedRowIndex,
-        sortField: _sortField,
-        sortAscending: _sortAscending,
-        showPartyColumn: false,
-        onSelectRow: (idx) => setState(() => _selectedRowIndex = idx),
-        onToggleSort: _toggleSort,
-        onView: (item) => ChallanDialogsHelper.openViewDialog(context, item),
-        onEdit: (item) => ChallanDialogsHelper.openEditDialog(context, item),
-        onPrint: (item) => ChallanDialogsHelper.openInvoiceDialog(
-          context,
-          item,
-          partyIdHint: widget.partyId,
-        ),
-        onDelete: (item) => ChallanDialogsHelper.confirmDelete(context, item),
-      );
-    }
+    final content = ChallanExcelTable(
+      entries: pageEntries,
+      startSerialIndex: startIdx,
+      selectedRowIndex: _selectedRowIndex,
+      sortField: _sortField,
+      sortAscending: _sortAscending,
+      showPartyColumn: false,
+      onSelectRow: (idx) => setState(() => _selectedRowIndex = idx),
+      onToggleSort: _toggleSort,
+      onView: (item) => ChallanDialogsHelper.openViewDialog(context, item),
+      onEdit: (item) => ChallanDialogsHelper.openEditDialog(context, item),
+      onPrint: (item) => ChallanDialogsHelper.openInvoiceDialog(
+        context,
+        item,
+        partyIdHint: widget.partyId,
+      ),
+      onDelete: (item) => ChallanDialogsHelper.confirmDelete(context, item),
+    );
 
     if (totalCount <= 50) return content;
 

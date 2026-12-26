@@ -576,15 +576,6 @@ class _ChallanListViewState extends State<ChallanListView> {
                     exportLink,
                   ],
                 ),
-                if (count > 0) ...[
-                  const SizedBox(height: 8),
-                  Center(
-                    child: ChallanViewModeSwitcher(
-                      currentMode: provider.viewMode,
-                      onModeChanged: provider.setViewMode,
-                    ),
-                  ),
-                ],
               ],
             )
           : Row(
@@ -598,13 +589,6 @@ class _ChallanListViewState extends State<ChallanListView> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                if (count > 0) ...[
-                  const SizedBox(width: 12),
-                  ChallanViewModeSwitcher(
-                    currentMode: provider.viewMode,
-                    onModeChanged: provider.setViewMode,
-                  ),
-                ],
                 const SizedBox(width: 12),
                 exportLink,
               ],
@@ -628,53 +612,20 @@ class _ChallanListViewState extends State<ChallanListView> {
         ? entries
         : entries.sublist(startIdx, endIdx);
 
-    Widget content;
-    if (isMobile || provider.viewMode == LedgerViewMode.cards) {
-      content = Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final item in pageEntries)
-            ChallanCardItem(
-              item: item,
-              showPartyName: true,
-              onView: () => ChallanDialogsHelper.openViewDialog(context, item),
-              onEdit: () => ChallanDialogsHelper.openEditDialog(context, item),
-              onPrint: () => ChallanDialogsHelper.openInvoiceDialog(context, item),
-              onDelete: () => ChallanDialogsHelper.confirmDelete(context, item),
-            ),
-        ],
-      );
-    } else if (provider.viewMode == LedgerViewMode.compact) {
-      content = Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final item in pageEntries)
-            ChallanCompactItem(
-              item: item,
-              showPartyName: true,
-              onView: () => ChallanDialogsHelper.openViewDialog(context, item),
-              onEdit: () => ChallanDialogsHelper.openEditDialog(context, item),
-              onPrint: () => ChallanDialogsHelper.openInvoiceDialog(context, item),
-              onDelete: () => ChallanDialogsHelper.confirmDelete(context, item),
-            ),
-        ],
-      );
-    } else {
-      content = ChallanExcelTable(
-        entries: pageEntries,
-        startSerialIndex: startIdx,
-        selectedRowIndex: _selectedRowIndex,
-        sortField: provider.sortField,
-        sortAscending: provider.sortAscending,
-        showPartyColumn: true,
-        onSelectRow: (idx) => setState(() => _selectedRowIndex = idx),
-        onToggleSort: provider.setSortField,
-        onView: (item) => ChallanDialogsHelper.openViewDialog(context, item),
-        onEdit: (item) => ChallanDialogsHelper.openEditDialog(context, item),
-        onPrint: (item) => ChallanDialogsHelper.openInvoiceDialog(context, item),
-        onDelete: (item) => ChallanDialogsHelper.confirmDelete(context, item),
-      );
-    }
+    final content = ChallanExcelTable(
+      entries: pageEntries,
+      startSerialIndex: startIdx,
+      selectedRowIndex: _selectedRowIndex,
+      sortField: provider.sortField,
+      sortAscending: provider.sortAscending,
+      showPartyColumn: true,
+      onSelectRow: (idx) => setState(() => _selectedRowIndex = idx),
+      onToggleSort: provider.setSortField,
+      onView: (item) => ChallanDialogsHelper.openViewDialog(context, item),
+      onEdit: (item) => ChallanDialogsHelper.openEditDialog(context, item),
+      onPrint: (item) => ChallanDialogsHelper.openInvoiceDialog(context, item),
+      onDelete: (item) => ChallanDialogsHelper.confirmDelete(context, item),
+    );
 
     if (totalCount <= 50) return content;
 

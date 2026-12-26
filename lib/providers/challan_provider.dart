@@ -578,6 +578,7 @@ class ChallanProvider extends ChangeNotifier {
     _paymentReceiveEntries = (await _storage.loadPaymentReceiveEntries())
       ..sort((a, b) => b.aavelDate.compareTo(a.aavelDate));
     _firms = _storage.loadFirms();
+    _lastMergeUndoSnapshot = _storage.loadLastMergeUndoSnapshot();
 
     if (!_storage.isCleanDataMigrated) {
       await _cleanAndSeedRealParties();

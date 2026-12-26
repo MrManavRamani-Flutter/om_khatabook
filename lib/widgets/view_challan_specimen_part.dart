@@ -18,9 +18,6 @@ extension _ViewChallanSpecimenExt on ViewChallanDialog {
         ? (q % 1 == 0 ? q.toStringAsFixed(0) : q.toStringAsFixed(2))
         : '-';
 
-    final discPctStr = breakdown.discountPercentLabel;
-    final gstPctStr = breakdown.gstPercentLabel;
-
     return Container(
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: borderCol)),
@@ -31,7 +28,7 @@ extension _ViewChallanSpecimenExt on ViewChallanDialog {
           LayoutBuilder(
             builder: (context, constraints) {
               final tableW =
-                  constraints.maxWidth >= 920 ? constraints.maxWidth : 920.0;
+                  constraints.maxWidth >= 760 ? constraints.maxWidth : 760.0;
               return SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: SizedBox(
@@ -48,9 +45,7 @@ extension _ViewChallanSpecimenExt on ViewChallanDialog {
                       3: FixedColumnWidth(68), // Qty
                       4: FixedColumnWidth(96), // Rate
                       5: FixedColumnWidth(112), // Challan Amt
-                      6: FixedColumnWidth(104), // Discount
-                      7: FixedColumnWidth(104), // GST
-                      8: FixedColumnWidth(135), // Final Amt
+                      6: FixedColumnWidth(135), // Final Amt
                     },
                     children: [
                       TableRow(
@@ -62,8 +57,6 @@ extension _ViewChallanSpecimenExt on ViewChallanDialog {
                           _cellHeader('Qty', align: TextAlign.right, color: AppColors.primary),
                           _cellHeader('Rate (₹)', align: TextAlign.right, color: AppColors.primary),
                           _cellHeader('Challan Amt', align: TextAlign.right, color: AppColors.primary),
-                          _cellHeader('Discount', align: TextAlign.right, color: AppColors.primary),
-                          _cellHeader('GST', align: TextAlign.right, color: AppColors.primary),
                           _cellHeader('Final Amt (₹)', align: TextAlign.right, color: AppColors.primary),
                         ],
                       ),
@@ -92,24 +85,6 @@ extension _ViewChallanSpecimenExt on ViewChallanDialog {
                               align: TextAlign.right,
                               bold: true,
                               color: ink,
-                            ),
-                            _cellBody(
-                              entry.discountAmount > 0
-                                  ? '-${Formatters.currency(entry.discountAmount)}'
-                                  : '₹ 0',
-                              align: TextAlign.right,
-                              color: entry.discountAmount > 0
-                                  ? AppColors.amberAccent
-                                  : mutedInk,
-                            ),
-                            _cellBody(
-                              entry.gstAmount > 0
-                                  ? '+${Formatters.currency(entry.gstAmount)}'
-                                  : '₹ 0',
-                              align: TextAlign.right,
-                              color: entry.gstAmount > 0
-                                  ? AppColors.primary
-                                  : mutedInk,
                             ),
                             _cellBody(
                               Formatters.currency(entry.finalAmount),
@@ -160,8 +135,6 @@ extension _ViewChallanSpecimenExt on ViewChallanDialog {
                                 color: ink,
                               ),
                               _cellBody('-', align: TextAlign.right, color: mutedInk),
-                              _cellBody('-', align: TextAlign.right, color: mutedInk),
-                              _cellBody('-', align: TextAlign.right, color: mutedInk),
                             ],
                           ),
                         TableRow(
@@ -179,26 +152,6 @@ extension _ViewChallanSpecimenExt on ViewChallanDialog {
                               color: ink,
                             ),
                             _cellBody(
-                              entry.discountAmount > 0
-                                  ? '-${Formatters.currency(entry.discountAmount)}'
-                                  : '₹ 0',
-                              align: TextAlign.right,
-                              bold: true,
-                              color: entry.discountAmount > 0
-                                  ? AppColors.amberAccent
-                                  : mutedInk,
-                            ),
-                            _cellBody(
-                              entry.gstAmount > 0
-                                  ? '+${Formatters.currency(entry.gstAmount)}'
-                                  : '₹ 0',
-                              align: TextAlign.right,
-                              bold: true,
-                              color: entry.gstAmount > 0
-                                  ? AppColors.primary
-                                  : mutedInk,
-                            ),
-                            _cellBody(
                               Formatters.currency(entry.finalAmount),
                               align: TextAlign.right,
                               bold: true,
@@ -214,45 +167,23 @@ extension _ViewChallanSpecimenExt on ViewChallanDialog {
             },
           ),
 
-          // COMPLETE CALCULATION BREAKDOWN ROWS (ALL FIELDS ALWAYS SHOWN)
+          // COMPLETE CALCULATION BREAKDOWN ROWS
           _summaryRow(
-            'Challan Amount (Gross):',
+            'Challan Amount:',
             Formatters.currency(entry.challanAmount),
             borderCol: softBorder,
             ink: ink,
             mutedInk: mutedInk,
           ),
-          _summaryRow(
-            'Less: Discount ($discPctStr):',
-            entry.discountAmount > 0
-                ? '-${Formatters.currency(entry.discountAmount)}'
-                : '₹ 0',
-            borderCol: softBorder,
-            ink: ink,
-            mutedInk: mutedInk,
-            valueColor: entry.discountAmount > 0
-                ? AppColors.amberAccent
-                : mutedInk,
-          ),
-          _summaryRow(
-            'After Discount (Taxable Value):',
-            Formatters.currency(breakdown.taxableValue),
-            borderCol: softBorder,
-            ink: ink,
-            mutedInk: mutedInk,
-          ),
-          _summaryRow(
-            entry.gstBillNo.trim().isNotEmpty
-                ? 'Add: GST ($gstPctStr • ${entry.gstBillNo}):'
-                : 'Add: GST ($gstPctStr):',
-            entry.gstAmount > 0
-                ? '+${Formatters.currency(entry.gstAmount)}'
-                : '₹ 0',
-            borderCol: softBorder,
-            ink: ink,
-            mutedInk: mutedInk,
-            valueColor: entry.gstAmount > 0 ? AppColors.primary : mutedInk,
-          ),
+          if (entry.gstBillNo.trim().isNotEmpty)
+            _summaryRow(
+              'GST Bill No.:',
+              entry.gstBillNo.trim(),
+              borderCol: softBorder,
+              ink: ink,
+              mutedInk: mutedInk,
+              valueColor: AppColors.primary,
+            ),
           _summaryRow(
             'Final Bill Amount:',
             Formatters.currency(entry.finalAmount),
