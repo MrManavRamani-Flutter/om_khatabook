@@ -239,14 +239,16 @@ pw.Widget _cbCell(
   bool bold = false,
   bool alignRight = false,
   PdfColor color = PdfColors.black,
+  double fontSize = 8.5,
 }) {
+  final safe = text.replaceAll('•', '|').replaceAll('₹', 'Rs.');
   return pw.Padding(
     padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
     child: pw.Text(
-      text,
+      safe,
       textAlign: alignRight ? pw.TextAlign.right : pw.TextAlign.left,
       style: pw.TextStyle(
-        fontSize: 8.5,
+        fontSize: fontSize,
         fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
         color: color,
       ),
@@ -522,6 +524,10 @@ Future<Uint8List> _generateCustomPaymentReceivePdfDataImpl({
   required List<PaymentReceiveEntry> entries,
   required List<PaymentReceiveField> fields,
   String companyName = 'OM Mavtar Group',
+  String reportTitle = 'Payment Receive Ledger Statement',
+  String customSubtitle = '',
+  String footerNote = '',
+  bool showHeaderTotals = true,
   String filterLabel = 'All Records',
 }) async {
   final activeFields = fields.isEmpty
@@ -529,10 +535,16 @@ Future<Uint8List> _generateCustomPaymentReceivePdfDataImpl({
           PaymentReceiveField.receivedDate,
           PaymentReceiveField.partyName,
           PaymentReceiveField.billAmt,
-          PaymentReceiveField.gstTotalAmt,
+          PaymentReceiveField.finalNetAmt,
         ]
       : fields;
   final pdf = pw.Document();
+  final effectiveSubtitle = customSubtitle.trim().isNotEmpty
+      ? customSubtitle.trim().replaceAll('•', '|')
+      : filterLabel.replaceAll('•', '|');
+  final safeCompany = companyName.trim().isNotEmpty ? companyName.trim() : 'OM Mavtar Group';
+  final safeTitle = reportTitle.trim().isNotEmpty ? reportTitle.trim() : 'Payment Receive Ledger Statement';
+  final safeFooter = footerNote.trim().isNotEmpty ? footerNote.trim() : 'System Generated Statement';
 
   String cellVal(PaymentReceiveEntry e, PaymentReceiveField f) {
     final disNet = e.billAmount - e.discountAmount;
@@ -630,68 +642,189 @@ Future<Uint8List> _generateCustomPaymentReceivePdfDataImpl({
 
   final rows = <pw.TableRow>[
     pw.TableRow(
-      decoration: const pw.BoxDecoration(color: PdfColors.grey300),
+      decoration: const pw.BoxDecoration(color: PdfColors.teal800),
       children: [
         for (final f in activeFields)
-          _cbCell(f.label, bold: true, alignRight: f.isNumeric),
+          _cbCell(
+            f.label,
+            bold: true,
+            alignRight: f.isNumeric,
+            color: PdfColors.white,
+            fontSize: 8.0,
+          ),
       ],
     ),
-    for (final e in entries)
+    for (int i = 0; i < entries.length; i++)
       pw.TableRow(
+        decoration: pw.BoxDecoration(
+          color: i.isOdd ? PdfColors.grey50 : PdfColors.white,
+        ),
         children: [
           for (final f in activeFields)
             _cbCell(
-              cellVal(e, f),
-              bold: f == PaymentReceiveField.gstTotalAmt ||
+              cellVal(entries[i], f),
+              bold: f == PaymentReceiveField.finalNetAmt ||
                   f == PaymentReceiveField.partyName,
               alignRight: f.isNumeric,
+              fontSize: 8.0,
             ),
         ],
       ),
     pw.TableRow(
-      decoration: const pw.BoxDecoration(color: PdfColors.grey200),
+      decoration: const pw.BoxDecoration(color: PdfColors.teal50),
       children: [
         for (int i = 0; i < activeFields.length; i++)
           _cbCell(
             totalVal(activeFields[i], i),
             bold: true,
             alignRight: activeFields[i].isNumeric,
+            color: PdfColors.teal900,
+            fontSize: 8.0,
           ),
       ],
     ),
   ];
 
-  pdf.addPage(
-    pw.MultiPage(
-      pageFormat: PdfPageFormat.a4.landscape,
-      margin: const pw.EdgeInsets.all(18),
-      footer: (context) => _buildPdfFooter(context),
-      build: (_) => [
-        pw.Row(
-          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+  final totalBill = entries.fold(0.0, (s, e) => s + e.billAmount);
+  final totalTds = entries.fold(0.0, (s, e) => s + e.tdsAmount);
+  final totalFinal = entries.fold(0.0, (s, e) => s + e.effectiveFinalAmount);
+
+  pw.Widget kpiBox(String title, String val, PdfColor valColor) {
+    return pw.Expanded(
+      child: pw.Container(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: pw.BoxDecoration(
+          color: PdfColors.white,
+          border: pw.Border.all(color: PdfColors.grey300, width: 0.7),
+          borderRadius: pw.BorderRadius.circular(5),
+        ),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
-            pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Text(
-                  companyName,
-                  style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
-                ),
-                pw.Text(
-                  'Payment Receive Custom Ledger ($filterLabel)',
-                  style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
-                ),
-              ],
-            ),
+            pw.Text(title, style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700)),
+            pw.SizedBox(height: 2),
             pw.Text(
-              'Generated: ${Formatters.date(DateTime.now())} | ${activeFields.length} Columns',
-              style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
+              val,
+              style: pw.TextStyle(
+                fontSize: 11,
+                fontWeight: pw.FontWeight.bold,
+                color: valColor,
+              ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  pdf.addPage(
+    pw.MultiPage(
+      pageFormat: PdfPageFormat.a4.landscape,
+      margin: const pw.EdgeInsets.all(20),
+      footer: (context) => pw.Container(
+        margin: const pw.EdgeInsets.only(top: 8),
+        padding: const pw.EdgeInsets.only(top: 6),
+        decoration: const pw.BoxDecoration(
+          border: pw.Border(top: pw.BorderSide(color: PdfColors.grey300, width: 0.6)),
+        ),
+        child: pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          children: [
+            pw.Text(
+              '$safeCompany  |  $safeFooter',
+              style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600),
+            ),
+            pw.Text(
+              'Page ${context.pageNumber} of ${context.pagesCount}',
+              style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600),
+            ),
+          ],
+        ),
+      ),
+      build: (_) => [
+        pw.Container(
+          padding: const pw.EdgeInsets.all(12),
+          decoration: pw.BoxDecoration(
+            color: PdfColors.teal50,
+            border: pw.Border.all(color: PdfColors.teal700, width: 1.0),
+            borderRadius: pw.BorderRadius.circular(6),
+          ),
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(
+                    safeCompany,
+                    style: pw.TextStyle(
+                      fontSize: 16,
+                      fontWeight: pw.FontWeight.bold,
+                      color: PdfColors.grey900,
+                    ),
+                  ),
+                  pw.SizedBox(height: 2),
+                  pw.Text(
+                    safeTitle,
+                    style: pw.TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: pw.FontWeight.bold,
+                      color: PdfColors.teal800,
+                    ),
+                  ),
+                  pw.SizedBox(height: 2),
+                  pw.Text(
+                    effectiveSubtitle,
+                    style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700),
+                  ),
+                ],
+              ),
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
+                children: [
+                  pw.Container(
+                    padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: pw.BoxDecoration(
+                      color: PdfColors.teal800,
+                      borderRadius: pw.BorderRadius.circular(4),
+                    ),
+                    child: pw.Text(
+                      'PAYMENT LEDGER',
+                      style: pw.TextStyle(
+                        fontSize: 8,
+                        fontWeight: pw.FontWeight.bold,
+                        color: PdfColors.white,
+                      ),
+                    ),
+                  ),
+                  pw.SizedBox(height: 4),
+                  pw.Text(
+                    'Generated: ${Formatters.date(DateTime.now())}',
+                    style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (showHeaderTotals) ...[
+          pw.SizedBox(height: 8),
+          pw.Row(
+            children: [
+              kpiBox('Total Entries', '${entries.length} entries', PdfColors.grey900),
+              pw.SizedBox(width: 8),
+              kpiBox('Total Bill Amt', Formatters.currencyPdf(totalBill), PdfColors.teal800),
+              pw.SizedBox(width: 8),
+              kpiBox('Total TDS (-1%)', Formatters.currencyPdf(totalTds, showDecimals: true), PdfColors.orange800),
+              pw.SizedBox(width: 8),
+              kpiBox('Final Net Amt', Formatters.currencyPdf(totalFinal, showDecimals: true), PdfColors.green800),
+            ],
+          ),
+        ],
         pw.SizedBox(height: 10),
         pw.Table(
-          border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+          border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
           children: rows,
         ),
       ],

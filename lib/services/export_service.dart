@@ -782,12 +782,20 @@ class ExportService {
     required List<PaymentReceiveEntry> entries,
     required List<PaymentReceiveField> fields,
     String companyName = 'OM Mavtar Group',
+    String reportTitle = 'Payment Receive Ledger Statement',
+    String customSubtitle = '',
+    String footerNote = '',
+    bool showHeaderTotals = true,
     String filterLabel = 'All Records',
   }) =>
       _generateCustomPaymentReceivePdfDataImpl(
         entries: entries,
         fields: fields,
         companyName: companyName,
+        reportTitle: reportTitle,
+        customSubtitle: customSubtitle,
+        footerNote: footerNote,
+        showHeaderTotals: showHeaderTotals,
         filterLabel: filterLabel,
       );
 }

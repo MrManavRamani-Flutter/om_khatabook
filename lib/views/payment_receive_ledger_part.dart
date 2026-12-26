@@ -10,6 +10,13 @@ class _PaymentReceiveLedgerTab extends StatefulWidget {
 
 class _PaymentReceiveLedgerTabState extends State<_PaymentReceiveLedgerTab> {
   final TextEditingController _searchCtrl = TextEditingController();
+  final TextEditingController _companyCtrl = TextEditingController();
+  final TextEditingController _titleCtrl = TextEditingController(
+    text: 'Payment Receive Ledger Statement',
+  );
+  final TextEditingController _subtitleCtrl = TextEditingController();
+  final TextEditingController _footerCtrl = TextEditingController();
+
   String _query = '';
   String _modeFilter = 'all';
   String _firmFilter = 'ALL';
@@ -18,7 +25,8 @@ class _PaymentReceiveLedgerTabState extends State<_PaymentReceiveLedgerTab> {
   String _periodFilter = 'all'; // all, today, yesterday, week, month, custom
   DateTime? _customStart;
   DateTime? _customEnd;
-  int? _selectedIdx;
+  bool _showHeaderTotals = true;
+  bool _initializedCompany = false;
 
   final Set<PaymentReceiveField> _selectedFields = {
     PaymentReceiveField.mode,
@@ -43,6 +51,10 @@ class _PaymentReceiveLedgerTabState extends State<_PaymentReceiveLedgerTab> {
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _companyCtrl.dispose();
+    _titleCtrl.dispose();
+    _subtitleCtrl.dispose();
+    _footerCtrl.dispose();
     super.dispose();
   }
 
@@ -84,6 +96,7 @@ class _PaymentReceiveLedgerTabState extends State<_PaymentReceiveLedgerTab> {
           PaymentReceiveField.depositDate,
           PaymentReceiveField.depositChqNo,
           PaymentReceiveField.depositBank,
+          PaymentReceiveField.finalNetAmt,
           PaymentReceiveField.firmName,
         ]);
       } else if (preset == 'gst') {
@@ -183,89 +196,25 @@ class _PaymentReceiveLedgerTabState extends State<_PaymentReceiveLedgerTab> {
       ..sort((a, b) => b.aavelDate.compareTo(a.aavelDate));
   }
 
-  String _cellText(PaymentReceiveEntry e, PaymentReceiveField f) {
-    final disNet = e.billAmount - e.discountAmount;
-    switch (f) {
-      case PaymentReceiveField.mode:
-        return e.isCash ? 'CASH' : 'CHQ';
-      case PaymentReceiveField.receivedDate:
-        return Formatters.shortDate(e.aavelDate);
-      case PaymentReceiveField.receivedChqNo:
-        return e.aavelChqNo.isEmpty ? '-' : e.aavelChqNo;
-      case PaymentReceiveField.receivedBank:
-        return e.aavelBankName.isEmpty ? '-' : e.aavelBankName;
-      case PaymentReceiveField.receivedChqAmt:
-        return e.aavelChqAmount > 0 ? Formatters.currency(e.aavelChqAmount) : '-';
-      case PaymentReceiveField.partyName:
-        return e.partyName;
-      case PaymentReceiveField.gstBillNo:
-        return e.gstBillNo.isEmpty ? '-' : e.gstBillNo;
-      case PaymentReceiveField.billAmt:
-        return Formatters.currency(e.billAmount);
-      case PaymentReceiveField.disPct:
-        return '${e.discountPct % 1 == 0 ? e.discountPct.toStringAsFixed(0) : e.discountPct.toStringAsFixed(1)}%';
-      case PaymentReceiveField.disAmt:
-        return Formatters.currency(e.discountAmount, showDecimals: true);
-      case PaymentReceiveField.afterDis:
-        return Formatters.currency(disNet, showDecimals: true);
-      case PaymentReceiveField.depositDate:
-        return e.gaiDate != null ? Formatters.shortDate(e.gaiDate!) : '-';
-      case PaymentReceiveField.depositChqNo:
-        return e.gaiChqNo.isEmpty ? '-' : e.gaiChqNo;
-      case PaymentReceiveField.depositBank:
-        return e.gaiBankName.isEmpty ? '-' : e.gaiBankName;
-      case PaymentReceiveField.gst5Pct:
-        return Formatters.currency(e.gstFivePctAmount, showDecimals: true);
-      case PaymentReceiveField.gstTotalAmt:
-        return Formatters.currency(e.gstTotalAmount, showDecimals: true);
-      case PaymentReceiveField.tdsAmt:
-        return e.tdsAmount > 0
-            ? '-${Formatters.currency(e.tdsAmount, showDecimals: true)}'
-            : '-';
-      case PaymentReceiveField.finalNetAmt:
-        return Formatters.currency(e.effectiveFinalAmount, showDecimals: true);
-      case PaymentReceiveField.firmName:
-        return e.firmName.isEmpty ? '-' : e.firmName;
-      case PaymentReceiveField.notes:
-        return e.notes.isEmpty ? '-' : e.notes;
-    }
-  }
-
-  void _openCustomPdfPreview(
-    ChallanProvider provider,
-    List<PaymentReceiveEntry> filtered,
-  ) {
-    final orderedFields = PaymentReceiveField.values
-        .where(_selectedFields.contains)
-        .toList();
-    final filterParts = <String>[
-      if (_modeFilter != 'all') _modeFilter.toUpperCase(),
-      if (_firmFilter != 'ALL') 'Firm: $_firmFilter',
-      if (_partyFilter != 'ALL') 'Party: $_partyFilter',
+  String _buildFilterLabel() {
+    final parts = <String>[
+      if (_partyFilter != 'ALL') 'Party: $_partyFilter' else 'All Parties',
+      if (_firmFilter != 'ALL') 'Firm: $_firmFilter' else 'All Firms',
+      if (_modeFilter != 'all') _modeFilter.toUpperCase() else 'All Modes',
       if (_bankFilter != 'ALL') 'Bank: $_bankFilter',
       if (_periodFilter != 'all') 'Period: $_periodFilter',
     ];
-    final filterLabel =
-        filterParts.isEmpty ? 'All Records' : filterParts.join(' • ');
-
-    showDialog(
-      context: context,
-      builder: (_) => ReportPdfPreviewDialog(
-        dialogTitle: 'Custom Payment Receive Ledger PDF Preview',
-        fileNamePrefix: 'OM_Mavtar_Payment_Ledger',
-        pdfBuilder: () => ExportService.generateCustomPaymentReceivePdfData(
-          entries: filtered,
-          fields: orderedFields,
-          companyName: provider.companyName,
-          filterLabel: filterLabel,
-        ),
-      ),
-    );
+    return parts.join(' | ');
   }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ChallanProvider>();
+    if (!_initializedCompany) {
+      _companyCtrl.text = provider.companyName;
+      _initializedCompany = true;
+    }
+
     final allEntries = provider.paymentReceiveEntries;
     final filtered = _filterEntries(allEntries);
     final orderedFields = PaymentReceiveField.values
@@ -278,258 +227,325 @@ class _PaymentReceiveLedgerTabState extends State<_PaymentReceiveLedgerTab> {
     }.toList()
       ..sort();
 
-    final totalBill = filtered.fold(0.0, (s, e) => s + e.billAmount);
-    final totalChqAmt = filtered.fold(0.0, (s, e) => s + e.aavelChqAmount);
-    final totalTdsAmt = filtered.fold(0.0, (s, e) => s + e.tdsAmount);
-    final totalFinalAmt = filtered.fold(0.0, (s, e) => s + e.effectiveFinalAmount);
+    final filterLabel = _buildFilterLabel();
+    final previewKey = ValueKey(
+      'pr_builder_${filtered.length}_$_modeFilter-$_firmFilter-$_partyFilter-$_bankFilter-$_periodFilter-${_customStart?.millisecondsSinceEpoch}-${_customEnd?.millisecondsSinceEpoch}-$_query-${orderedFields.map((e) => e.index).join(',')}-$_showHeaderTotals-${_companyCtrl.text}-${_titleCtrl.text}-${_subtitleCtrl.text}-${_footerCtrl.text}',
+    );
 
-    return Column(
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // FILTERS BAR
-        AppCard(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                spacing: 10,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
+        // LEFT SIDEBAR: PDF REPORT BUILDER CONTROLS
+        SizedBox(
+          width: 320,
+          child: AppCard(
+            padding: const EdgeInsets.all(14),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(
-                    width: 240,
-                    child: AppSearchField(
-                      controller: _searchCtrl,
-                      hintText: 'Search party, bill, chq, bank...',
-                      currentQuery: _query,
-                      onChanged: (v) => setState(() => _query = v),
-                      onClear: () {
-                        _searchCtrl.clear();
-                        setState(() => _query = '');
-                      },
-                    ),
-                  ),
-                  SizedBox(
-                    width: 120,
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _modeFilter,
-                      isDense: true,
-                      decoration: const InputDecoration(labelText: 'Mode', isDense: true),
-                      items: const [
-                        DropdownMenuItem(value: 'all', child: Text('All Modes')),
-                        DropdownMenuItem(value: 'cash', child: Text('Cash')),
-                        DropdownMenuItem(value: 'cheque', child: Text('Cheque')),
-                      ],
-                      onChanged: (v) => setState(() => _modeFilter = v ?? 'all'),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 130,
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _firmFilter,
-                      isDense: true,
-                      decoration: const InputDecoration(labelText: 'Firm', isDense: true),
-                      items: [
-                        const DropdownMenuItem(value: 'ALL', child: Text('All Firms')),
-                        ...provider.firms.map(
-                          (f) => DropdownMenuItem(
-                            value: f.name.toUpperCase(),
-                            child: Text(f.name.toUpperCase()),
-                          ),
-                        ),
-                      ],
-                      onChanged: (v) => setState(() => _firmFilter = v ?? 'ALL'),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 200,
-                    child: DropdownButtonFormField<String>(
-                      initialValue: partyNames.contains(_partyFilter) ? _partyFilter : 'ALL',
-                      isDense: true,
-                      isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Party', isDense: true),
-                      items: [
-                        const DropdownMenuItem(value: 'ALL', child: Text('All Parties')),
-                        ...partyNames.map(
-                          (p) => DropdownMenuItem(
-                            value: p,
-                            child: Text(p, overflow: TextOverflow.ellipsis),
-                          ),
-                        ),
-                      ],
-                      onChanged: (v) => setState(() => _partyFilter = v ?? 'ALL'),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 170,
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _bankFilter,
-                      isDense: true,
-                      isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Bank', isDense: true),
-                      items: [
-                        const DropdownMenuItem(value: 'ALL', child: Text('All Banks')),
-                        ...provider.bankAccounts.map(
-                          (b) => DropdownMenuItem(
-                            value: b.bankName,
-                            child: Text(b.bankName, overflow: TextOverflow.ellipsis),
-                          ),
-                        ),
-                      ],
-                      onChanged: (v) => setState(() => _bankFilter = v ?? 'ALL'),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 145,
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _periodFilter,
-                      isDense: true,
-                      decoration: const InputDecoration(labelText: 'Period', isDense: true),
-                      items: const [
-                        DropdownMenuItem(value: 'all', child: Text('All Time')),
-                        DropdownMenuItem(value: 'today', child: Text('Today')),
-                        DropdownMenuItem(value: 'yesterday', child: Text('Yesterday')),
-                        DropdownMenuItem(value: 'week', child: Text('Last 7 Days')),
-                        DropdownMenuItem(value: 'month', child: Text('Last 30 Days')),
-                        DropdownMenuItem(value: 'custom', child: Text('Custom Range')),
-                      ],
-                      onChanged: (v) {
-                        if (v == 'custom') {
-                          _pickDateRange();
-                        } else {
-                          setState(() => _periodFilter = v ?? 'all');
-                        }
-                      },
-                    ),
-                  ),
-                  AppPrimaryButton(
-                    label: 'PDF Preview & Print (${orderedFields.length} cols)',
-                    icon: Icons.picture_as_pdf_outlined,
-                    onPressed: filtered.isEmpty || orderedFields.isEmpty
-                        ? null
-                        : () => _openCustomPdfPreview(provider, filtered),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              // FIELD SELECTOR (CHECKBOXES FOR LEDGER & PDF)
-              Row(
-                children: [
-                  Text(
-                    'Select Fields for Ledger & PDF (${orderedFields.length}/${PaymentReceiveField.values.length}):',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
-                  const Spacer(),
-                  TextButton(
-                    onPressed: () => _applyPreset('all'),
-                    child: const Text('Select All', style: TextStyle(fontSize: 11.5)),
-                  ),
-                  TextButton(
-                    onPressed: () => _applyPreset('default'),
-                    child: const Text('Default', style: TextStyle(fontSize: 11.5)),
-                  ),
-                  TextButton(
-                    onPressed: () => _applyPreset('cheque'),
-                    child: const Text('Cheque Focus', style: TextStyle(fontSize: 11.5)),
-                  ),
-                  TextButton(
-                    onPressed: () => _applyPreset('gst'),
-                    child: const Text('GST Summary', style: TextStyle(fontSize: 11.5)),
-                  ),
-                ],
-              ),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: PaymentReceiveField.values.map((f) {
-                  final selected = _selectedFields.contains(f);
-                  return FilterChip(
-                    label: Text(f.label, style: const TextStyle(fontSize: 11.5)),
-                    selected: selected,
-                    visualDensity: VisualDensity.compact,
-                    onSelected: (val) {
-                      setState(() {
-                        if (val) {
-                          _selectedFields.add(f);
-                        } else if (_selectedFields.length > 1) {
-                          _selectedFields.remove(f);
-                        }
-                      });
-                    },
-                  );
-                }).toList(),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-
-        // LIVE CUSTOM LEDGER TABLE
-        Expanded(
-          child: orderedFields.isEmpty
-              ? const Center(child: Text('Select at least 1 field above.'))
-              : SingleChildScrollView(
-                  child: AppExcelDataGrid<PaymentReceiveEntry>(
-                    items: filtered,
-                    selectedIndex: _selectedIdx,
-                    onSelectIndex: (i) => setState(() => _selectedIdx = i),
-                    minWidth: (orderedFields.length * 105.0).clamp(720.0, 1800.0),
-                    emptyMessage: 'No Payment Receive entries match the selected filters.',
-                    columns: orderedFields.map((f) {
-                      final isWide = f == PaymentReceiveField.partyName ||
-                          f == PaymentReceiveField.notes;
-                      return AppExcelColumn<PaymentReceiveEntry>(
-                        label: f.label.toUpperCase(),
-                        fixedWidth: isWide ? null : 100,
-                        flex: isWide ? 2 : 1,
-                        align: f.isNumeric ? TextAlign.right : TextAlign.left,
-                      cellBuilder: (c, e, _) => Text(
-                        _cellText(e, f),
-                        textAlign: f.isNumeric ? TextAlign.right : TextAlign.left,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: f == PaymentReceiveField.partyName ||
-                                  f == PaymentReceiveField.finalNetAmt
-                              ? FontWeight.w600
-                              : FontWeight.normal,
-                          color: f == PaymentReceiveField.finalNetAmt
-                              ? (Theme.of(c).brightness == Brightness.dark
-                                  ? Colors.white
-                                  : Colors.black87)
-                              : (f == PaymentReceiveField.tdsAmt
-                                  ? AppColors.amberAccent
-                                  : null),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                  footer: Row(
+                  Row(
                     children: [
-                      Expanded(
-                        child: Text(
-                          'LEDGER TOTAL (${filtered.length} entries)',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        'Rec. Chq Amt: ${Formatters.currency(totalChqAmt)}  •  Bill Amt: ${Formatters.currency(totalBill)}  •  TDS (-1%): ${Formatters.currency(totalTdsAmt, showDecimals: true)}  •  Final Amt: ${Formatters.currency(totalFinalAmt, showDecimals: true)}',
+                      Icon(Icons.picture_as_pdf_rounded,
+                          size: 18, color: AppColors.primary),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'PDF Report Builder',
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 15,
                           fontWeight: FontWeight.bold,
-                          color: Theme.of(context).brightness == Brightness.dark
-                              ? Colors.white
-                              : Colors.black87,
                         ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 12),
+
+                  // FILTERS SECTION
+                  Text(
+                    'Filters',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  AppSearchField(
+                    controller: _searchCtrl,
+                    hintText: 'Search party, bill, chq, bank...',
+                    currentQuery: _query,
+                    onChanged: (v) => setState(() => _query = v),
+                    onClear: () {
+                      _searchCtrl.clear();
+                      setState(() => _query = '');
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    initialValue:
+                        partyNames.contains(_partyFilter) ? _partyFilter : 'ALL',
+                    isDense: true,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                        labelText: 'Party', isDense: true),
+                    items: [
+                      const DropdownMenuItem(
+                          value: 'ALL', child: Text('All Parties')),
+                      ...partyNames.map(
+                        (p) => DropdownMenuItem(
+                          value: p,
+                          child: Text(p, overflow: TextOverflow.ellipsis),
+                        ),
+                      ),
+                    ],
+                    onChanged: (v) => setState(() => _partyFilter = v ?? 'ALL'),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _firmFilter,
+                          isDense: true,
+                          decoration: const InputDecoration(
+                              labelText: 'Firm', isDense: true),
+                          items: [
+                            const DropdownMenuItem(
+                                value: 'ALL', child: Text('All Firms')),
+                            ...provider.firms.map(
+                              (f) => DropdownMenuItem(
+                                value: f.name.toUpperCase(),
+                                child: Text(f.name.toUpperCase()),
+                              ),
+                            ),
+                          ],
+                          onChanged: (v) =>
+                              setState(() => _firmFilter = v ?? 'ALL'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _modeFilter,
+                          isDense: true,
+                          decoration: const InputDecoration(
+                              labelText: 'Mode', isDense: true),
+                          items: const [
+                            DropdownMenuItem(
+                                value: 'all', child: Text('All Modes')),
+                            DropdownMenuItem(
+                                value: 'cash', child: Text('Cash')),
+                            DropdownMenuItem(
+                                value: 'cheque', child: Text('Cheque')),
+                          ],
+                          onChanged: (v) =>
+                              setState(() => _modeFilter = v ?? 'all'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    initialValue: _bankFilter,
+                    isDense: true,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                        labelText: 'Bank', isDense: true),
+                    items: [
+                      const DropdownMenuItem(
+                          value: 'ALL', child: Text('All Banks')),
+                      ...provider.bankAccounts.map(
+                        (b) => DropdownMenuItem(
+                          value: b.bankName,
+                          child: Text(b.bankName,
+                              overflow: TextOverflow.ellipsis),
+                        ),
+                      ),
+                    ],
+                    onChanged: (v) => setState(() => _bankFilter = v ?? 'ALL'),
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    initialValue: _periodFilter,
+                    isDense: true,
+                    decoration: const InputDecoration(
+                        labelText: 'Date Period', isDense: true),
+                    items: const [
+                      DropdownMenuItem(value: 'all', child: Text('All Dates')),
+                      DropdownMenuItem(value: 'today', child: Text('Today')),
+                      DropdownMenuItem(
+                          value: 'yesterday', child: Text('Yesterday')),
+                      DropdownMenuItem(
+                          value: 'week', child: Text('Last 7 Days')),
+                      DropdownMenuItem(
+                          value: 'month', child: Text('Last 30 Days')),
+                      DropdownMenuItem(
+                          value: 'custom', child: Text('Custom Date Range')),
+                    ],
+                    onChanged: (v) {
+                      if (v == 'custom') {
+                        _pickDateRange();
+                      } else {
+                        setState(() => _periodFilter = v ?? 'all');
+                      }
+                    },
+                  ),
+
+                  const Divider(height: 24),
+
+                  // EDITABLE HEADER & FOOTER
+                  Text(
+                    'Editable Header & Footer',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _companyCtrl,
+                    style: const TextStyle(fontSize: 12.5),
+                    decoration: const InputDecoration(
+                      labelText: 'Company / Header Name',
+                      isDense: true,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _titleCtrl,
+                    style: const TextStyle(fontSize: 12.5),
+                    decoration: const InputDecoration(
+                      labelText: 'Report Title',
+                      isDense: true,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _subtitleCtrl,
+                    style: const TextStyle(fontSize: 12.5),
+                    decoration: const InputDecoration(
+                      labelText: 'Custom Subtitle (Optional)',
+                      hintText: 'Auto from filters',
+                      isDense: true,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _footerCtrl,
+                    style: const TextStyle(fontSize: 12.5),
+                    decoration: const InputDecoration(
+                      labelText: 'PDF Footer Note',
+                      hintText: 'System Generated Statement',
+                      isDense: true,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+
+                  const Divider(height: 24),
+
+                  // LAYOUT & DATA OPTIONS
+                  Text(
+                    'Layout & Visible PDF Columns',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Show Header KPI Totals',
+                        style: TextStyle(fontSize: 12.5)),
+                    value: _showHeaderTotals,
+                    onChanged: (v) => setState(() => _showHeaderTotals = v),
+                  ),
+                  Wrap(
+                    spacing: 4,
+                    children: [
+                      TextButton(
+                        onPressed: () => _applyPreset('all'),
+                        child: const Text('All', style: TextStyle(fontSize: 11)),
+                      ),
+                      TextButton(
+                        onPressed: () => _applyPreset('default'),
+                        child: const Text('Default',
+                            style: TextStyle(fontSize: 11)),
+                      ),
+                      TextButton(
+                        onPressed: () => _applyPreset('cheque'),
+                        child: const Text('Cheque',
+                            style: TextStyle(fontSize: 11)),
+                      ),
+                      TextButton(
+                        onPressed: () => _applyPreset('gst'),
+                        child: const Text('GST', style: TextStyle(fontSize: 11)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: PaymentReceiveField.values.map((f) {
+                      final selected = _selectedFields.contains(f);
+                      return FilterChip(
+                        label: Text(f.label,
+                            style: const TextStyle(fontSize: 11)),
+                        selected: selected,
+                        visualDensity: VisualDensity.compact,
+                        onSelected: (val) {
+                          setState(() {
+                            if (val) {
+                              _selectedFields.add(f);
+                            } else if (_selectedFields.length > 1) {
+                              _selectedFields.remove(f);
+                            }
+                          });
+                        },
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+
+        // RIGHT PANE: LIVE PDF PREVIEW
+        Expanded(
+          child: AppCard(
+            padding: const EdgeInsets.all(0),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: PdfPreview(
+                key: previewKey,
+                initialPageFormat: PdfPageFormat.a4.landscape,
+                canChangeOrientation: false,
+                canChangePageFormat: false,
+                canDebug: false,
+                allowPrinting: true,
+                allowSharing: true,
+                pdfFileName:
+                    'OM_Mavtar_Payment_Ledger_${DateTime.now().millisecondsSinceEpoch}.pdf',
+                build: (_) => ExportService.generateCustomPaymentReceivePdfData(
+                  entries: filtered,
+                  fields: orderedFields,
+                  companyName: _companyCtrl.text,
+                  reportTitle: _titleCtrl.text,
+                  customSubtitle: _subtitleCtrl.text,
+                  footerNote: _footerCtrl.text,
+                  showHeaderTotals: _showHeaderTotals,
+                  filterLabel: filterLabel,
                 ),
               ),
+            ),
+          ),
         ),
       ],
     );
