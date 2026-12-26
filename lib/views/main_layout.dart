@@ -749,55 +749,6 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
           ),
         ),
 
-        // PRIMARY ACTION & SHORTCUT GUIDE IN SIDEBAR (DESKTOP)
-        if (!isDrawer)
-          Padding(
-            padding: EdgeInsets.all(isCollapsed ? 8 : 14),
-            child: isCollapsed
-                ? Column(
-                    children: [
-                      Tooltip(
-                        message: AppStrings.newChallanEntry,
-                        child: IconButton.filled(
-                          style: IconButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: AppColors.white,
-                            padding: const EdgeInsets.all(12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          icon: const Icon(Icons.add, size: 20),
-                          onPressed: () => _openAddChallan(context),
-                        ),
-                      ),
-                    ],
-                  )
-                : Column(
-                    children: [
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: AppColors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          icon: const Icon(Icons.add, size: 18),
-                          label: const Text(
-                            AppStrings.newChallanEntry,
-                            style: TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          onPressed: () => _openAddChallan(context),
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-
         const Divider(height: 1),
 
         // BOTTOM VERSION BADGE
