@@ -278,7 +278,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
       7 => const CashBookView(),
       8 => const PaymentReceiveView(),
       9 => const BanksView(),
-      10 => const PdfBillStudioView(),
+      10 => const PdfBillStudioView(initialTab: 1),
       _ => const ChallanListView(),
     };
 
@@ -735,6 +735,14 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                 badge: provider.paymentReceiveEntries.isNotEmpty
                     ? '${provider.paymentReceiveEntries.length}'
                     : null,
+                isCollapsed: isCollapsed,
+                isDrawer: isDrawer,
+              ),
+              _buildNavItem(
+                index: 10,
+                icon: Icons.picture_as_pdf_outlined,
+                activeIcon: Icons.picture_as_pdf,
+                label: 'PDF',
                 isCollapsed: isCollapsed,
                 isDrawer: isDrawer,
               ),

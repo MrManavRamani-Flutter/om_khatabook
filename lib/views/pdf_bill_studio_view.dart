@@ -17,7 +17,8 @@ import '../widgets/payment_receive/payment_receive_pdf_builder.dart';
 /// Sidebar screen for editing Challan Bill PDF format, Owner/Company details,
 /// Logo/Icon presets, and viewing a live interactive PDF preview.
 class PdfBillStudioView extends StatefulWidget {
-  const PdfBillStudioView({super.key});
+  final int initialTab;
+  const PdfBillStudioView({super.key, this.initialTab = 0});
 
   @override
   State<PdfBillStudioView> createState() => _PdfBillStudioViewState();
@@ -40,11 +41,12 @@ class _PdfBillStudioViewState extends State<PdfBillStudioView> {
   late final TextEditingController _adminRoleCtrl;
 
   int _previewRevision = 0;
-  int _studioTab = 0; // 0 = Challan Bill Studio, 1 = Payment Receive PDF Builder
+  late int _studioTab; // 0 = Challan Bill Studio, 1 = Payment Receive PDF Builder
 
   @override
   void initState() {
     super.initState();
+    _studioTab = widget.initialTab;
     final p = context.read<ChallanProvider>();
     _billTitleCtrl = TextEditingController(text: p.pdfBillTitle);
     _termsCtrl = TextEditingController(text: p.pdfTermsText);

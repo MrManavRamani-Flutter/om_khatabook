@@ -13,7 +13,6 @@ import '../widgets/common/app_ui.dart';
 import '../widgets/password_confirmation_dialog.dart';
 import '../widgets/payment_receive/payment_receive_entry_dialog.dart';
 import '../widgets/payment_receive/payment_receive_pdf_builder.dart';
-import '../widgets/report_pdf_preview_dialog.dart';
 import 'banks_view.dart';
 
 class PaymentReceiveView extends StatefulWidget {
@@ -91,21 +90,25 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
     ChallanProvider provider,
     List<PaymentReceiveEntry> entries,
   ) {
-    final filterParts = <String>[
-      if (_modeFilter != 'all') _modeFilter.toUpperCase(),
-      if (_firmFilter != 'ALL') 'Firm: $_firmFilter',
-    ];
-    final filterLabel =
-        filterParts.isEmpty ? 'All Records' : filterParts.join(' • ');
     showDialog(
       context: context,
-      builder: (_) => ReportPdfPreviewDialog(
-        dialogTitle: 'Payment Receive Register PDF',
-        fileNamePrefix: 'OM_Mavtar_Payment_Receive',
-        pdfBuilder: () => ExportService.generatePaymentReceivePdfData(
-          entries: entries,
-          companyName: provider.companyName,
-          filterLabel: filterLabel,
+      builder: (ctx) => Dialog.fullscreen(
+        backgroundColor: Theme.of(ctx).scaffoldBackgroundColor,
+        child: Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back),
+              onPressed: () => Navigator.of(ctx).pop(),
+            ),
+            title: const Text(
+              'Payment Receive PDF Report Builder',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+          ),
+          body: const Padding(
+            padding: EdgeInsets.all(14),
+            child: PaymentReceivePdfBuilder(),
+          ),
         ),
       ),
     );
