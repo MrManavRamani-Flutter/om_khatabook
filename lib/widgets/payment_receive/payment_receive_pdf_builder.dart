@@ -1,14 +1,22 @@
-part of 'payment_receive_view.dart';
+import 'package:flutter/material.dart';
+import 'package:pdf/pdf.dart';
+import 'package:printing/printing.dart';
+import 'package:provider/provider.dart';
+import '../../models/payment_receive_entry.dart';
+import '../../providers/challan_provider.dart';
+import '../../services/export_service.dart';
+import '../../theme/app_colors.dart';
+import '../common/app_ui.dart';
 
-class _PaymentReceiveLedgerTab extends StatefulWidget {
-  const _PaymentReceiveLedgerTab();
+class PaymentReceivePdfBuilder extends StatefulWidget {
+  const PaymentReceivePdfBuilder({super.key});
 
   @override
-  State<_PaymentReceiveLedgerTab> createState() =>
-      _PaymentReceiveLedgerTabState();
+  State<PaymentReceivePdfBuilder> createState() =>
+      _PaymentReceivePdfBuilderState();
 }
 
-class _PaymentReceiveLedgerTabState extends State<_PaymentReceiveLedgerTab> {
+class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
   final TextEditingController _searchCtrl = TextEditingController();
   final TextEditingController _companyCtrl = TextEditingController();
   final TextEditingController _titleCtrl = TextEditingController(
@@ -22,7 +30,7 @@ class _PaymentReceiveLedgerTabState extends State<_PaymentReceiveLedgerTab> {
   String _firmFilter = 'ALL';
   String _partyFilter = 'ALL';
   String _bankFilter = 'ALL';
-  String _periodFilter = 'all'; // all, today, yesterday, week, month, custom
+  String _periodFilter = 'all';
   DateTime? _customStart;
   DateTime? _customEnd;
   bool _showHeaderTotals = true;
@@ -235,7 +243,6 @@ class _PaymentReceiveLedgerTabState extends State<_PaymentReceiveLedgerTab> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // LEFT SIDEBAR: PDF REPORT BUILDER CONTROLS
         SizedBox(
           width: 320,
           child: AppCard(
@@ -259,8 +266,6 @@ class _PaymentReceiveLedgerTabState extends State<_PaymentReceiveLedgerTab> {
                     ],
                   ),
                   const SizedBox(height: 12),
-
-                  // FILTERS SECTION
                   Text(
                     'Filters',
                     style: TextStyle(
@@ -390,10 +395,7 @@ class _PaymentReceiveLedgerTabState extends State<_PaymentReceiveLedgerTab> {
                       }
                     },
                   ),
-
                   const Divider(height: 24),
-
-                  // EDITABLE HEADER & FOOTER
                   Text(
                     'Editable Header & Footer',
                     style: TextStyle(
@@ -444,10 +446,7 @@ class _PaymentReceiveLedgerTabState extends State<_PaymentReceiveLedgerTab> {
                     ),
                     onChanged: (_) => setState(() {}),
                   ),
-
                   const Divider(height: 24),
-
-                  // LAYOUT & DATA OPTIONS
                   Text(
                     'Layout & Visible PDF Columns',
                     style: TextStyle(
@@ -516,8 +515,6 @@ class _PaymentReceiveLedgerTabState extends State<_PaymentReceiveLedgerTab> {
           ),
         ),
         const SizedBox(width: 12),
-
-        // RIGHT PANE: LIVE PDF PREVIEW
         Expanded(
           child: AppCard(
             padding: const EdgeInsets.all(0),

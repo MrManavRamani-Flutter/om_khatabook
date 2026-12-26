@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:pdf/pdf.dart';
-import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import '../models/payment_receive_entry.dart';
 import '../providers/challan_provider.dart';
@@ -14,10 +12,9 @@ import '../widgets/app_snack_bar.dart';
 import '../widgets/common/app_ui.dart';
 import '../widgets/password_confirmation_dialog.dart';
 import '../widgets/payment_receive/payment_receive_entry_dialog.dart';
+import '../widgets/payment_receive/payment_receive_pdf_builder.dart';
 import '../widgets/report_pdf_preview_dialog.dart';
 import 'banks_view.dart';
-
-part 'payment_receive_ledger_part.dart';
 
 class PaymentReceiveView extends StatefulWidget {
   const PaymentReceiveView({super.key});
@@ -245,7 +242,7 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
               if (_activeTab == 2)
                 const Expanded(child: BanksView())
               else if (_activeTab == 1)
-                const Expanded(child: _PaymentReceiveLedgerTab())
+                const Expanded(child: PaymentReceivePdfBuilder())
               else ...[
 
               // KPI Row

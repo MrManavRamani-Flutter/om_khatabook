@@ -12,6 +12,7 @@ import '../theme/app_colors.dart';
 import '../widgets/branding_dialogs.dart';
 import '../widgets/common/app_ui.dart';
 import '../widgets/app_snack_bar.dart';
+import '../widgets/payment_receive/payment_receive_pdf_builder.dart';
 
 /// Sidebar screen for editing Challan Bill PDF format, Owner/Company details,
 /// Logo/Icon presets, and viewing a live interactive PDF preview.
@@ -39,6 +40,7 @@ class _PdfBillStudioViewState extends State<PdfBillStudioView> {
   late final TextEditingController _adminRoleCtrl;
 
   int _previewRevision = 0;
+  int _studioTab = 0; // 0 = Challan Bill Studio, 1 = Payment Receive PDF Builder
 
   @override
   void initState() {
@@ -334,30 +336,51 @@ class _PdfBillStudioViewState extends State<PdfBillStudioView> {
                         ),
                       ),
                       Text(
-                        'Customize Challan PDF layout, Owner/Company details, Logo icons, and preview live.',
+                        'Customize Challan PDF layout, Owner/Company details, Logo icons, or build custom Payment Receive PDFs.',
                         style: TextStyle(fontSize: 12, color: AppColors.grey),
                       ),
                     ],
                   ),
                 ),
+                SegmentedButton<int>(
+                  segments: const [
+                    ButtonSegment(
+                      value: 0,
+                      label: Text('Challan Bill Studio'),
+                      icon: Icon(Icons.receipt_long_outlined, size: 16),
+                    ),
+                    ButtonSegment(
+                      value: 1,
+                      label: Text('Payment Receive PDF Builder'),
+                      icon: Icon(Icons.view_column_outlined, size: 16),
+                    ),
+                  ],
+                  selected: {_studioTab},
+                  onSelectionChanged: (s) => setState(() => _studioTab = s.first),
+                ),
               ],
             ),
           ),
           Expanded(
-            child: isWide
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(width: 470, child: editorPane),
-                      Expanded(child: previewPane),
-                    ],
+            child: _studioTab == 1
+                ? const Padding(
+                    padding: EdgeInsets.all(14),
+                    child: PaymentReceivePdfBuilder(),
                   )
-                : Column(
-                    children: [
-                      Expanded(flex: 5, child: editorPane),
-                      Expanded(flex: 5, child: previewPane),
-                    ],
-                  ),
+                : (isWide
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(width: 470, child: editorPane),
+                          Expanded(child: previewPane),
+                        ],
+                      )
+                    : Column(
+                        children: [
+                          Expanded(flex: 5, child: editorPane),
+                          Expanded(flex: 5, child: previewPane),
+                        ],
+                      )),
           ),
         ],
       ),
