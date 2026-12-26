@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../constants/app_strings.dart';
-import '../models/challan_entry.dart';
 import '../models/party.dart';
 import '../providers/auth_provider.dart';
 import '../providers/challan_provider.dart';
@@ -10,9 +9,7 @@ import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
 import '../widgets/add_edit_party_dialog.dart';
 import '../widgets/app_snack_bar.dart';
-import '../widgets/challan/challan_view_mode_switcher.dart';
 import '../widgets/common/app_ui.dart';
-import '../widgets/parties/party_card_item.dart';
 import '../widgets/parties/party_excel_table.dart';
 import '../widgets/parties/party_stats_summary.dart';
 import '../widgets/password_confirmation_dialog.dart';
@@ -252,13 +249,6 @@ class _PartiesViewState extends State<PartiesView> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  if (!isMobile && filtered.isNotEmpty) ...[
-                    const SizedBox(width: 12),
-                    ChallanViewModeSwitcher(
-                      currentMode: provider.partyViewMode,
-                      onModeChanged: provider.setPartyViewMode,
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -354,49 +344,16 @@ class _PartiesViewState extends State<PartiesView> {
         ? filtered
         : filtered.sublist(startIdx, endIdx);
 
-    Widget content;
-    if (isMobile || provider.partyViewMode == LedgerViewMode.cards) {
-      content = Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final party in pageParties)
-            PartyCardItem(
-              party: party,
-              stats: statsByPartyId[party.id] ?? const PartyLedgerStats(),
-              onOpenLedger: () => _openPartyLedger(context, party),
-              onEdit: () => _openEditParty(context, party),
-              onDelete: () => _confirmDelete(context, party),
-            ),
-        ],
-      );
-    } else if (provider.partyViewMode == LedgerViewMode.table) {
-      content = PartyExcelTable(
-        parties: pageParties,
-        statsByPartyId: statsByPartyId,
-        startSerialIndex: startIdx,
-        selectedRowIndex: _selectedRowIndex,
-        onSelectRow: (idx) => setState(() => _selectedRowIndex = idx),
-        onOpenLedger: (party) => _openPartyLedger(context, party),
-        onEdit: (party) => _openEditParty(context, party),
-        onDelete: (party) => _confirmDelete(context, party),
-      );
-    } else {
-      content = Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (int i = 0; i < pageParties.length; i++) ...[
-            if (i > 0) const SizedBox(height: 6),
-            PartyCompactItem(
-              party: pageParties[i],
-              stats: statsByPartyId[pageParties[i].id] ?? const PartyLedgerStats(),
-              onOpenLedger: () => _openPartyLedger(context, pageParties[i]),
-              onEdit: () => _openEditParty(context, pageParties[i]),
-              onDelete: () => _confirmDelete(context, pageParties[i]),
-            ),
-          ],
-        ],
-      );
-    }
+    final content = PartyExcelTable(
+      parties: pageParties,
+      statsByPartyId: statsByPartyId,
+      startSerialIndex: startIdx,
+      selectedRowIndex: _selectedRowIndex,
+      onSelectRow: (idx) => setState(() => _selectedRowIndex = idx),
+      onOpenLedger: (party) => _openPartyLedger(context, party),
+      onEdit: (party) => _openEditParty(context, party),
+      onDelete: (party) => _confirmDelete(context, party),
+    );
 
     if (totalCount <= 50) return content;
 

@@ -1206,62 +1206,77 @@ class _CashBookViewState extends State<CashBookView> {
                       padding: EdgeInsets.all(16),
                       child: Text('No deleted sections in trash.'),
                     )
-                  : ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: deleted.length,
-                      separatorBuilder: (_, _) => const Divider(height: 1),
-                      itemBuilder: (_, idx) {
-                        final item = deleted[idx];
-                        return ListTile(
-                          dense: true,
-                          title: Text(
-                            item.sectionName,
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          subtitle: Text(
-                            '${item.entries.length} entries • Deleted ${Formatters.shortDate(item.deletedAt)}',
-                            style: const TextStyle(fontSize: 11.5),
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              AppPrimaryButton(
-                                label: 'Restore',
-                                icon: Icons.restore,
-                                backgroundColor: AppColors.cashInGreen,
-                                onPressed: () async {
-                                  await prov.restoreCashBookSection(
-                                      item.sectionName);
-                                  if (ctx.mounted &&
-                                      prov.deletedCashBookSections.isEmpty) {
-                                    Navigator.of(ctx).pop();
-                                  }
-                                },
-                              ),
-                              const SizedBox(width: 6),
-                              IconButton(
-                                tooltip: 'Delete Forever',
-                                icon: const Icon(Icons.delete_forever,
-                                    color: AppColors.warningText, size: 18),
-                                onPressed: () async {
-                                  final ok = await promptPasswordConfirmation(
-                                    ctx,
-                                    title: 'Delete Forever',
-                                    message:
-                                        'Permanently erase "${item.sectionName}" (${item.entries.length} entries)? This cannot be undone.',
-                                    actionLabel: 'Delete Forever',
-                                    icon: Icons.delete_forever,
-                                    iconColor: AppColors.warningText,
+                  : ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 360),
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (int idx = 0; idx < deleted.length; idx++) ...[
+                              if (idx > 0) const Divider(height: 1),
+                              Builder(
+                                builder: (_) {
+                                  final item = deleted[idx];
+                                  return ListTile(
+                                    dense: true,
+                                    title: Text(
+                                      item.sectionName,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.bold),
+                                    ),
+                                    subtitle: Text(
+                                      '${item.entries.length} entries • Deleted ${Formatters.shortDate(item.deletedAt)}',
+                                      style: const TextStyle(fontSize: 11.5),
+                                    ),
+                                    trailing: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        AppPrimaryButton(
+                                          label: 'Restore',
+                                          icon: Icons.restore,
+                                          backgroundColor: AppColors.cashInGreen,
+                                          onPressed: () async {
+                                            await prov.restoreCashBookSection(
+                                                item.sectionName);
+                                            if (ctx.mounted &&
+                                                prov.deletedCashBookSections
+                                                    .isEmpty) {
+                                              Navigator.of(ctx).pop();
+                                            }
+                                          },
+                                        ),
+                                        const SizedBox(width: 6),
+                                        IconButton(
+                                          tooltip: 'Delete Forever',
+                                          icon: const Icon(Icons.delete_forever,
+                                              color: AppColors.warningText,
+                                              size: 18),
+                                          onPressed: () async {
+                                            final ok =
+                                                await promptPasswordConfirmation(
+                                              ctx,
+                                              title: 'Delete Forever',
+                                              message:
+                                                  'Permanently erase "${item.sectionName}" (${item.entries.length} entries)? This cannot be undone.',
+                                              actionLabel: 'Delete Forever',
+                                              icon: Icons.delete_forever,
+                                              iconColor: AppColors.warningText,
+                                            );
+                                            if (!ok) return;
+                                            await prov
+                                                .permanentlyDeleteCashBookSection(
+                                                    item.sectionName);
+                                          },
+                                        ),
+                                      ],
+                                    ),
                                   );
-                                  if (!ok) return;
-                                  await prov.permanentlyDeleteCashBookSection(
-                                      item.sectionName);
                                 },
                               ),
                             ],
-                          ),
-                        );
-                      },
+                          ],
+                        ),
+                      ),
                     ),
             ),
             actions: [

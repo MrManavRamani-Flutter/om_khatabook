@@ -434,26 +434,31 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
             borderRadius: BorderRadius.circular(8),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 280, maxHeight: 220),
-              child: ListView.builder(
-                padding: EdgeInsets.zero,
-                shrinkWrap: true,
-                itemCount: options.length,
-                itemBuilder: (c, i) {
-                  final opt = options.elementAt(i);
-                  final isHighlighted = i == highlightedIndex;
-                  return HighlightedScrollOption(
-                    isHighlighted: isHighlighted,
-                    child: ListTile(
-                      dense: true,
-                      tileColor: isHighlighted
-                          ? AppColors.primary.withValues(alpha: 0.16)
-                          : null,
-                      leading: const Icon(Icons.account_balance_outlined, size: 16),
-                      title: Text(opt, style: const TextStyle(fontSize: 12.5)),
-                      onTap: () => onSelected(opt),
-                    ),
-                  );
-                },
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (int i = 0; i < options.length; i++)
+                      Builder(
+                        builder: (_) {
+                          final opt = options.elementAt(i);
+                          final isHighlighted = i == highlightedIndex;
+                          return HighlightedScrollOption(
+                            isHighlighted: isHighlighted,
+                            child: ListTile(
+                              dense: true,
+                              tileColor: isHighlighted
+                                  ? AppColors.primary.withValues(alpha: 0.16)
+                                  : null,
+                              leading: const Icon(Icons.account_balance_outlined, size: 16),
+                              title: Text(opt, style: const TextStyle(fontSize: 12.5)),
+                              onTap: () => onSelected(opt),
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -718,25 +723,30 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                             maxWidth: 320,
                                             maxHeight: 240,
                                           ),
-                                          child: ListView.builder(
-                                            padding: EdgeInsets.zero,
-                                            shrinkWrap: true,
-                                            itemCount: opts.length,
-                                            itemBuilder: (c, i) {
-                                              final p = opts.elementAt(i);
-                                              final isHighlighted = i == highlightedIndex;
-                                              return HighlightedScrollOption(
-                                                isHighlighted: isHighlighted,
-                                                child: ListTile(
-                                                  dense: true,
-                                                  tileColor: isHighlighted
-                                                      ? AppColors.primary.withValues(alpha: 0.16)
-                                                      : null,
-                                                  title: Text(p.name, style: const TextStyle(fontSize: 12.5)),
-                                                  onTap: () => onSel(p),
-                                                ),
-                                              );
-                                            },
+                                          child: SingleChildScrollView(
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                for (int i = 0; i < opts.length; i++)
+                                                  Builder(
+                                                    builder: (_) {
+                                                      final p = opts.elementAt(i);
+                                                      final isHighlighted = i == highlightedIndex;
+                                                      return HighlightedScrollOption(
+                                                        isHighlighted: isHighlighted,
+                                                        child: ListTile(
+                                                          dense: true,
+                                                          tileColor: isHighlighted
+                                                              ? AppColors.primary.withValues(alpha: 0.16)
+                                                              : null,
+                                                          title: Text(p.name, style: const TextStyle(fontSize: 12.5)),
+                                                          onTap: () => onSel(p),
+                                                        ),
+                                                      );
+                                                    },
+                                                  ),
+                                              ],
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -805,35 +815,40 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                             maxWidth: 340,
                                             maxHeight: 240,
                                           ),
-                                          child: ListView.builder(
-                                            padding: EdgeInsets.zero,
-                                            shrinkWrap: true,
-                                            itemCount: opts.length,
-                                            itemBuilder: (c, i) {
-                                              final ch = opts.elementAt(i);
-                                              final isHighlighted = i == highlightedIndex;
-                                              return HighlightedScrollOption(
-                                                isHighlighted: isHighlighted,
-                                                child: ListTile(
-                                                  dense: true,
-                                                  tileColor: isHighlighted
-                                                      ? AppColors.primary.withValues(alpha: 0.16)
-                                                      : null,
-                                                  title: Text(
-                                                    'Bill #${ch.gstBillNo} • ${Formatters.currency(ch.finalAmount)}',
-                                                    style: const TextStyle(
-                                                      fontSize: 12.5,
-                                                      fontWeight: FontWeight.w600,
-                                                    ),
+                                          child: SingleChildScrollView(
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                for (int i = 0; i < opts.length; i++)
+                                                  Builder(
+                                                    builder: (_) {
+                                                      final ch = opts.elementAt(i);
+                                                      final isHighlighted = i == highlightedIndex;
+                                                      return HighlightedScrollOption(
+                                                        isHighlighted: isHighlighted,
+                                                        child: ListTile(
+                                                          dense: true,
+                                                          tileColor: isHighlighted
+                                                              ? AppColors.primary.withValues(alpha: 0.16)
+                                                              : null,
+                                                          title: Text(
+                                                            'Bill #${ch.gstBillNo} • ${Formatters.currency(ch.finalAmount)}',
+                                                            style: const TextStyle(
+                                                              fontSize: 12.5,
+                                                              fontWeight: FontWeight.w600,
+                                                            ),
+                                                          ),
+                                                          subtitle: Text(
+                                                            '${ch.partyName} • ${Formatters.shortDate(ch.date)}',
+                                                            style: const TextStyle(fontSize: 11),
+                                                          ),
+                                                          onTap: () => onSel(ch),
+                                                        ),
+                                                      );
+                                                    },
                                                   ),
-                                                  subtitle: Text(
-                                                    '${ch.partyName} • ${Formatters.shortDate(ch.date)}',
-                                                    style: const TextStyle(fontSize: 11),
-                                                  ),
-                                                  onTap: () => onSel(ch),
-                                                ),
-                                              );
-                                            },
+                                              ],
+                                            ),
                                           ),
                                         ),
                                       ),
