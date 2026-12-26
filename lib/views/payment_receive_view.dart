@@ -244,9 +244,9 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                       SizedBox(
                         width: 210,
                         child: AppKpiCard(
-                          label: 'TOTAL DIS (-5%)',
+                          label: 'TOTAL DISCOUNT',
                           value: Formatters.currency(totalDisFivePct),
-                          subtitle: 'Net: ${Formatters.currency(totalDisNet)}',
+                          subtitle: 'After Dis: ${Formatters.currency(totalDisNet)}',
                           icon: Icons.discount_outlined,
                           color: AppColors.amberAccent,
                         ),
@@ -492,23 +492,26 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                         ),
                       ),
                       AppExcelColumn<PaymentReceiveEntry>(
-                        label: 'DIS -5%',
-                        fixedWidth: 78,
+                        label: 'DIS. AMT',
+                        fixedWidth: 86,
                         align: TextAlign.right,
-                        cellBuilder: (c, e, _) => Text(
-                          Formatters.currency(
-                            e.discountAmount,
-                            showDecimals: true,
-                          ),
-                          textAlign: TextAlign.right,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: AppColors.amberAccent,
-                          ),
-                        ),
+                        cellBuilder: (c, e, _) {
+                          final pctStr = e.discountPct % 1 == 0
+                              ? e.discountPct.toStringAsFixed(0)
+                              : e.discountPct.toStringAsFixed(1);
+                          return Text(
+                            '${Formatters.currency(e.discountAmount, showDecimals: true)} ($pctStr%)',
+                            textAlign: TextAlign.right,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.amberAccent,
+                            ),
+                          );
+                        },
                       ),
                       AppExcelColumn<PaymentReceiveEntry>(
-                        label: 'DIS. AMT',
+                        label: 'AFTER DIS',
                         fixedWidth: 88,
                         align: TextAlign.right,
                         cellBuilder: (c, e, _) => Text(

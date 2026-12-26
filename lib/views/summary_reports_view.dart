@@ -142,6 +142,8 @@ class _SummaryReportsViewState extends State<SummaryReportsView> {
           ]
         : const <Widget>[];
 
+    final paymentReceiveGst = provider.paymentReceiveEntries
+        .fold<double>(0.0, (s, e) => s + e.gstFivePctAmount);
     final metricTiles = [
       AppKpiCard(
         label: AppStrings.colTotalBilled,
@@ -151,9 +153,12 @@ class _SummaryReportsViewState extends State<SummaryReportsView> {
         color: AppColors.primary,
       ),
       AppKpiCard(
-        label: AppStrings.totalGstBilledLabel,
-        value: Formatters.currency(totalGst),
-        subtitle: '${challans.where((c) => c.gstBillNo.isNotEmpty).length} Invoices',
+        label: 'PAYMENT RECEIVE GST',
+        value: Formatters.currency(
+          paymentReceiveGst > 0 ? paymentReceiveGst : totalGst,
+        ),
+        subtitle:
+            '${provider.paymentReceiveEntries.length} Payments • ${challans.where((c) => c.gstBillNo.isNotEmpty).length} GST Bills',
         icon: Icons.calculate,
         color: AppColors.purpleAccent,
       ),

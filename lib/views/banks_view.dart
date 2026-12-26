@@ -4,6 +4,7 @@ import '../constants/app_strings.dart';
 import '../models/bank_account.dart';
 import '../models/challan_entry.dart';
 import '../models/firm_account.dart';
+import '../models/payment_receive_entry.dart';
 import '../providers/challan_provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
@@ -32,6 +33,33 @@ List<ChallanEntry> matchChallansForBankAccount(
       return stored.contains(targetBank) && stored.contains(targetAccNo);
     }
     return stored == targetBank || stored.startsWith('$targetBank •');
+  }).toList();
+}
+
+/// Matches all PaymentReceive cheque entries deposited into or received for [account].
+List<PaymentReceiveEntry> matchPaymentReceivesForBankAccount(
+  BankAccount account,
+  List<PaymentReceiveEntry> entries,
+) {
+  final targetLabel = account.displayLabel.trim().toLowerCase();
+  final targetBank = account.bankName.trim().toLowerCase();
+  final targetAccNo = account.accountNumber.trim().toLowerCase();
+
+  bool matchesBank(String storedRaw) {
+    final stored = storedRaw.trim().toLowerCase();
+    if (stored.isEmpty) return false;
+    if (stored == targetLabel) return true;
+    if (targetAccNo.isNotEmpty &&
+        stored.contains(targetBank) &&
+        stored.contains(targetAccNo)) {
+      return true;
+    }
+    return stored == targetBank || stored.startsWith('$targetBank •');
+  }
+
+  return entries.where((e) {
+    if (e.isCash) return false;
+    return matchesBank(e.gaiBankName) || matchesBank(e.aavelBankName);
   }).toList();
 }
 
@@ -769,17 +797,23 @@ class _BanksViewState extends State<BanksView> {
                     flex: 2,
                     align: TextAlign.right,
                     cellBuilder: (ctx, acc, _) {
-                      final matched = matchChallansForBankAccount(
+                      final matchedChallans = matchChallansForBankAccount(
                         acc,
                         provider.challans,
                       );
+                      final matchedPayRec = matchPaymentReceivesForBankAccount(
+                        acc,
+                        provider.paymentReceiveEntries,
+                      );
+                      final totalCount =
+                          matchedChallans.length + matchedPayRec.length;
                       return Text(
-                        matched.isEmpty ? '0' : '${matched.length} Chq',
+                        totalCount == 0 ? '0' : '$totalCount Chq',
                         textAlign: TextAlign.right,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: matched.isEmpty
+                          color: totalCount == 0
                               ? AppColors.mutedBodyText(ctx)
                               : null,
                         ),
@@ -795,6 +829,10 @@ class _BanksViewState extends State<BanksView> {
                         acc,
                         provider.challans,
                       );
+                      final matchedPayRec = matchPaymentReceivesForBankAccount(
+                        acc,
+                        provider.paymentReceiveEntries,
+                      );
                       double clearedSum = 0;
                       double pendingSum = 0;
                       for (final c in matched) {
@@ -806,6 +844,9 @@ class _BanksViewState extends State<BanksView> {
                             ChequeStatus.pending) {
                           pendingSum += amt;
                         }
+                      }
+                      for (final p in matchedPayRec) {
+                        clearedSum += p.billAmount;
                       }
                       return Text(
                         pendingSum > 0
@@ -899,6 +940,10 @@ class _BankLedgerDialogState extends State<BankLedgerDialog> {
       widget.account,
       provider.challans,
     );
+    final payRecEntries = matchPaymentReceivesForBankAccount(
+      widget.account,
+      provider.paymentReceiveEntries,
+    );
 
     double totalCleared = 0;
     double totalPending = 0;
@@ -913,6 +958,9 @@ class _BankLedgerDialogState extends State<BankLedgerDialog> {
       } else {
         totalPending += amt;
       }
+    }
+    for (final p in payRecEntries) {
+      totalCleared += p.billAmount;
     }
 
     final q = _query.trim().toLowerCase();
@@ -1052,16 +1100,131 @@ class _BankLedgerDialogState extends State<BankLedgerDialog> {
 
               // PARTY-WISE DEPOSIT LIST
               Expanded(
-                child: filtered.isEmpty
-                    ? Center(
+                child: Builder(
+                  builder: (ctx) {
+                    final filteredPayRec = payRecEntries.where((p) {
+                      if (_statusFilter != null &&
+                          _statusFilter != ChequeStatus.cleared) {
+                        return false;
+                      }
+                      if (q.isEmpty) return true;
+                      return p.partyName.toLowerCase().contains(q) ||
+                          p.gstBillNo.toLowerCase().contains(q) ||
+                          p.aavelChqNo.toLowerCase().contains(q) ||
+                          p.gaiChqNo.toLowerCase().contains(q);
+                    }).toList();
+
+                    if (filtered.isEmpty && filteredPayRec.isEmpty) {
+                      return Center(
                         child: Text(
-                          allEntries.isEmpty
+                          allEntries.isEmpty && payRecEntries.isEmpty
                               ? 'No Cheque entries deposited in this bank account yet.'
                               : 'No matching Cheque entries.',
-                          style: TextStyle(color: AppColors.mutedBodyText(context)),
+                          style: TextStyle(color: AppColors.mutedBodyText(ctx)),
                         ),
-                      )
-                    : AppDataTableShell(
+                      );
+                    }
+
+                    return SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (filteredPayRec.isNotEmpty) ...[
+                            Text(
+                              'Payment Receive Cheques (${filteredPayRec.length})',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            AppExcelDataGrid<PaymentReceiveEntry>(
+                              items: filteredPayRec,
+                              minWidth: 780,
+                              columns: [
+                                AppExcelColumn<PaymentReceiveEntry>(
+                                  label: 'AAVEL DATE',
+                                  fixedWidth: 96,
+                                  cellBuilder: (_, p, _) => Text(
+                                    Formatters.shortDate(p.aavelDate),
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                                AppExcelColumn<PaymentReceiveEntry>(
+                                  label: 'PARTY NAME',
+                                  flex: 3,
+                                  cellBuilder: (_, p, _) => Text(
+                                    p.partyName,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                                AppExcelColumn<PaymentReceiveEntry>(
+                                  label: 'GST BILL',
+                                  fixedWidth: 92,
+                                  cellBuilder: (_, p, _) => Text(
+                                    p.gstBillNo.isEmpty ? '-' : p.gstBillNo,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                                AppExcelColumn<PaymentReceiveEntry>(
+                                  label: 'CHQ NO.',
+                                  fixedWidth: 96,
+                                  cellBuilder: (_, p, _) => Text(
+                                    p.gaiChqNo.isNotEmpty
+                                        ? p.gaiChqNo
+                                        : (p.aavelChqNo.isEmpty ? '-' : p.aavelChqNo),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ),
+                                AppExcelColumn<PaymentReceiveEntry>(
+                                  label: 'FIRM',
+                                  fixedWidth: 64,
+                                  cellBuilder: (_, p, _) => Text(
+                                    p.firmName.isEmpty ? '-' : p.firmName,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                                AppExcelColumn<PaymentReceiveEntry>(
+                                  label: 'BILL AMT (₹)',
+                                  flex: 2,
+                                  align: TextAlign.right,
+                                  cellBuilder: (_, p, _) => Text(
+                                    Formatters.currency(p.billAmount),
+                                    textAlign: TextAlign.right,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.successText,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                          ],
+                          if (filtered.isNotEmpty) ...[
+                            Text(
+                              'Challan Cheques (${filtered.length})',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            AppDataTableShell(
                         minWidth: 780,
                         header: const Row(
                           children: [
@@ -1227,6 +1390,12 @@ class _BankLedgerDialogState extends State<BankLedgerDialog> {
                         ),
                         ),
                       ),
+                          ],
+                        ],
+                      ),
+                    );
+                  },
+                ),
               ),
             ],
           ),

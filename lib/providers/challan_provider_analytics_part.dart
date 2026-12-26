@@ -412,10 +412,50 @@ extension ChallanProviderAnalyticsExt on ChallanProvider {
   }
 
   // --- PAYMENT RECEIVE CRUD ---
+  Future<void> _syncChallanPaidForGstBill(
+    String gstBillNo,
+    String partyName,
+  ) async {
+    final cleanBill = gstBillNo.trim().toUpperCase();
+    final cleanParty = partyName.trim().toLowerCase();
+    if (cleanBill.isEmpty) return;
+
+    bool changed = false;
+    for (int i = 0; i < _challans.length; i++) {
+      final c = _challans[i];
+      if (c.gstBillNo.trim().toUpperCase() == cleanBill &&
+          (cleanParty.isEmpty ||
+              c.partyName.trim().toLowerCase() == cleanParty)) {
+        final totalReceivedForBill = _paymentReceiveEntries
+            .where((p) =>
+                p.gstBillNo.trim().toUpperCase() == cleanBill &&
+                p.partyName.trim().toLowerCase() ==
+                    c.partyName.trim().toLowerCase())
+            .fold<double>(0.0, (sum, p) => sum + p.billAmount);
+        final clampedPaid =
+            totalReceivedForBill.clamp(0.0, c.finalAmount).toDouble();
+        final fullyPaid =
+            c.finalAmount > 0 && clampedPaid >= c.finalAmount - 0.001;
+        if ((c.paidAmount - clampedPaid).abs() > 0.001 ||
+            c.isCashPaid != fullyPaid) {
+          _challans[i] = c.copyWith(
+            paidAmount: clampedPaid,
+            isCashPaid: fullyPaid,
+          );
+          changed = true;
+        }
+      }
+    }
+    if (changed) {
+      await _storage.saveChallans(_challans);
+    }
+  }
+
   Future<void> addPaymentReceiveEntry(PaymentReceiveEntry entry) async {
     _paymentReceiveEntries.insert(0, entry);
     _paymentReceiveEntries.sort((a, b) => b.aavelDate.compareTo(a.aavelDate));
     await _storage.savePaymentReceiveEntries(_paymentReceiveEntries);
+    await _syncChallanPaidForGstBill(entry.gstBillNo, entry.partyName);
     await logAction(
       action: AuditAction.create,
       entityType: AuditEntityType.challan,
@@ -433,9 +473,15 @@ extension ChallanProviderAnalyticsExt on ChallanProvider {
   Future<void> updatePaymentReceiveEntry(PaymentReceiveEntry updated) async {
     final idx = _paymentReceiveEntries.indexWhere((e) => e.id == updated.id);
     if (idx != -1) {
+      final old = _paymentReceiveEntries[idx];
       _paymentReceiveEntries[idx] = updated;
       _paymentReceiveEntries.sort((a, b) => b.aavelDate.compareTo(a.aavelDate));
       await _storage.savePaymentReceiveEntries(_paymentReceiveEntries);
+      if (old.gstBillNo != updated.gstBillNo ||
+          old.partyName != updated.partyName) {
+        await _syncChallanPaidForGstBill(old.gstBillNo, old.partyName);
+      }
+      await _syncChallanPaidForGstBill(updated.gstBillNo, updated.partyName);
       await logAction(
         action: AuditAction.update,
         entityType: AuditEntityType.challan,
@@ -455,6 +501,7 @@ extension ChallanProviderAnalyticsExt on ChallanProvider {
     if (idx == -1) return;
     final removed = _paymentReceiveEntries.removeAt(idx);
     await _storage.savePaymentReceiveEntries(_paymentReceiveEntries);
+    await _syncChallanPaidForGstBill(removed.gstBillNo, removed.partyName);
     await logAction(
       action: AuditAction.permanentDelete,
       entityType: AuditEntityType.challan,

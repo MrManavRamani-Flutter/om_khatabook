@@ -88,7 +88,6 @@ class PdfInvoiceBuilder {
     final breakdown = InvoiceCalculator.computeBreakdown(entry);
     final gstAmount = breakdown.gstAmount;
     final hasGst = breakdown.hasGst;
-    final taxableValue = breakdown.taxableValue;
     final totalInvoiceAmount = breakdown.finalAmount;
     final paidAmount = breakdown.paidAmount;
     final remainingDue = breakdown.remainingDue;
@@ -148,8 +147,6 @@ class PdfInvoiceBuilder {
               : '-';
           final rateDisplay =
               entry.rate > 0 ? Formatters.currencyPdf(entry.rate) : '-';
-          final discPctStr = breakdown.discountPercentLabel;
-          final gstPctStr = breakdown.gstPercentLabel;
 
           pw.Widget kvLine(String label, String val, {bool boldVal = false}) {
             return pw.Padding(
@@ -391,25 +388,21 @@ class PdfInvoiceBuilder {
                   columnWidths: isA5
                       ? const {
                           0: pw.FixedColumnWidth(32),
-                          1: pw.FixedColumnWidth(36),
-                          2: pw.FlexColumnWidth(2.6),
-                          3: pw.FixedColumnWidth(24),
-                          4: pw.FixedColumnWidth(36),
-                          5: pw.FixedColumnWidth(44),
-                          6: pw.FixedColumnWidth(38),
-                          7: pw.FixedColumnWidth(38),
-                          8: pw.FixedColumnWidth(50),
+                          1: pw.FixedColumnWidth(38),
+                          2: pw.FlexColumnWidth(2.8),
+                          3: pw.FixedColumnWidth(26),
+                          4: pw.FixedColumnWidth(40),
+                          5: pw.FixedColumnWidth(50),
+                          6: pw.FixedColumnWidth(54),
                         }
                       : const {
                           0: pw.FixedColumnWidth(44),
-                          1: pw.FixedColumnWidth(52),
-                          2: pw.FlexColumnWidth(2.8),
-                          3: pw.FixedColumnWidth(34),
-                          4: pw.FixedColumnWidth(50),
-                          5: pw.FixedColumnWidth(64),
-                          6: pw.FixedColumnWidth(54),
-                          7: pw.FixedColumnWidth(54),
-                          8: pw.FixedColumnWidth(68),
+                          1: pw.FixedColumnWidth(56),
+                          2: pw.FlexColumnWidth(3.0),
+                          3: pw.FixedColumnWidth(38),
+                          4: pw.FixedColumnWidth(56),
+                          5: pw.FixedColumnWidth(72),
+                          6: pw.FixedColumnWidth(76),
                         },
                   children: [
                     pw.TableRow(
@@ -421,8 +414,6 @@ class PdfInvoiceBuilder {
                         _pdfCell('Qty', fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
                         _pdfCell('Rate', fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
                         _pdfCell('Challan', fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
-                        _pdfCell('Disc.', fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
-                        _pdfCell('GST', fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
                         _pdfCell('Final Amt', fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
                       ],
                     ),
@@ -435,8 +426,6 @@ class PdfInvoiceBuilder {
                           _pdfCell(qtyDisplay, fSmall, align: pw.TextAlign.right, isA5: isA5),
                           _pdfCell(rateDisplay, fSmall, align: pw.TextAlign.right, isA5: isA5),
                           _pdfCell(Formatters.currencyPdf(entry.challanAmount), fSmall, align: pw.TextAlign.right, isA5: isA5),
-                          _pdfCell(entry.discountAmount > 0 ? '-${Formatters.currencyPdf(entry.discountAmount)}' : 'Rs. 0', fSmall, align: pw.TextAlign.right, isA5: isA5),
-                          _pdfCell(gstAmount > 0 ? '+${Formatters.currencyPdf(gstAmount)}' : 'Rs. 0', fSmall, align: pw.TextAlign.right, isA5: isA5),
                           _pdfCell(Formatters.currencyPdf(totalInvoiceAmount), fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
                         ],
                       )
@@ -490,8 +479,6 @@ class PdfInvoiceBuilder {
                               isA5: isA5,
                             ),
                             _pdfCell('-', fSmall, align: pw.TextAlign.right, isA5: isA5),
-                            _pdfCell('-', fSmall, align: pw.TextAlign.right, isA5: isA5),
-                            _pdfCell('-', fSmall, align: pw.TextAlign.right, isA5: isA5),
                           ],
                         ),
                       pw.TableRow(
@@ -503,8 +490,6 @@ class PdfInvoiceBuilder {
                           _pdfCell(qtyDisplay, fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
                           _pdfCell('-', fSmall, align: pw.TextAlign.right, isA5: isA5),
                           _pdfCell(Formatters.currencyPdf(entry.challanAmount), fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
-                          _pdfCell(entry.discountAmount > 0 ? '-${Formatters.currencyPdf(entry.discountAmount)}' : 'Rs. 0', fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
-                          _pdfCell(gstAmount > 0 ? '+${Formatters.currencyPdf(gstAmount)}' : 'Rs. 0', fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
                           _pdfCell(Formatters.currencyPdf(totalInvoiceAmount), fSmall, bold: true, align: pw.TextAlign.right, isA5: isA5),
                         ],
                       ),
@@ -513,27 +498,14 @@ class PdfInvoiceBuilder {
                 ),
 
                 calcRow(
-                  'Challan Amount (Gross):',
+                  'Challan Amount:',
                   Formatters.currencyPdf(entry.challanAmount),
                 ),
-                calcRow(
-                  'Less: Discount ($discPctStr):',
-                  entry.discountAmount > 0
-                      ? '-${Formatters.currencyPdf(entry.discountAmount)}'
-                      : 'Rs. 0',
-                ),
-                calcRow(
-                  'After Discount (Taxable Value):',
-                  Formatters.currencyPdf(taxableValue),
-                ),
-                calcRow(
-                  entry.gstBillNo.trim().isNotEmpty
-                      ? 'Add: GST ($gstPctStr - ${entry.gstBillNo}):'
-                      : 'Add: GST ($gstPctStr):',
-                  gstAmount > 0
-                      ? '+${Formatters.currencyPdf(gstAmount)}'
-                      : 'Rs. 0',
-                ),
+                if (entry.gstBillNo.trim().isNotEmpty)
+                  calcRow(
+                    'GST Bill No.:',
+                    entry.gstBillNo.trim(),
+                  ),
                 calcRow(
                   'Final Bill Amount:',
                   Formatters.currencyPdf(totalInvoiceAmount),

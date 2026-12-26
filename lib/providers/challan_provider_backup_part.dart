@@ -544,10 +544,10 @@ extension ChallanProviderBackupExt on ChallanProvider {
       await _storage.saveDeletedCashBookSectionsRaw(
         _deletedCashBookSections.map((d) => d.toJson()).toList(),
       );
-      if (analysis.firms.isNotEmpty) {
-        _firms = List.from(analysis.firms);
-        await _storage.saveFirms(_firms);
-      }
+      _firms = analysis.firms.isNotEmpty
+          ? List.from(analysis.firms)
+          : FirmAccount.defaultFirms();
+      await _storage.saveFirms(_firms);
       final dedupPayRec = <PaymentReceiveEntry>[];
       for (final p in analysis.paymentReceiveEntries) {
         if (!dedupPayRec.any(

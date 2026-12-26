@@ -148,13 +148,15 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
       LogicalKeyboardKey.numpad8,
       LogicalKeyboardKey.numpad9,
     ];
+    const sidebarOrder = <int>[0, 1, 3, 4, 7, 8, 5];
     var tabIdx = tabKeys.indexOf(key);
     if (tabIdx == -1) {
       tabIdx = numpadTabKeys.indexOf(key);
     }
-    if (tabIdx != -1) {
-      if (_selectedIndex != tabIdx) {
-        setState(() => _selectedIndex = tabIdx);
+    if (tabIdx != -1 && tabIdx < sidebarOrder.length) {
+      final targetIndex = sidebarOrder[tabIdx];
+      if (_selectedIndex != targetIndex) {
+        setState(() => _selectedIndex = targetIndex);
       }
       return true;
     }

@@ -94,8 +94,8 @@ class AppShortcuts {
       category: 'Navigation',
     ),
     (
-      keys: 'Ctrl + 1..8',
-      description: 'Switch Sidebar Screen (1: Challans .. 8: Cashbook)',
+      keys: 'Ctrl + 1..7',
+      description: 'Switch Sidebar Screen (1: Challans .. 7: Trash)',
       category: 'Navigation',
     ),
     (
