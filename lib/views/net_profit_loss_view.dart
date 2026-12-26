@@ -17,6 +17,7 @@ import '../widgets/profit_loss/profit_loss_ledger_card.dart';
 import '../widgets/profit_loss/profit_loss_summary_cards.dart';
 import '../widgets/view_challan_dialog.dart';
 import '../widgets/app_snack_bar.dart';
+import 'ledger_categories_view.dart';
 
 part 'net_profit_loss_summary_part.dart';
 
@@ -35,6 +36,7 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
   Set<String> _selectedMonthKeys = {};
   String _activePreset = 'all';
   String? _selectedParticularFilter;
+  int _activeTab = 0; // 0 = P&L Ledger, 1 = Categories & Presets
   int? _selectedExpenseIndex;
   int? _selectedIncomeIndex;
   int _expensePage = 0;
@@ -361,50 +363,87 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
 
     return Scaffold(
       backgroundColor: AppColors.transparent,
-      body: SingleChildScrollView(
-        padding: EdgeInsets.all(isMobile ? 12 : 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AppSectionHeader(
-              title: AppStrings.profitLossTitle,
-              subtitle: AppStrings.profitLossSubtitle,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              isMobile ? 12 : 20,
+              isMobile ? 12 : 20,
+              isMobile ? 12 : 20,
+              12,
+            ),
+            child: AppSectionHeader(
+              title: _activeTab == 0
+                  ? AppStrings.profitLossTitle
+                  : AppStrings.categoriesTitle,
+              subtitle: _activeTab == 0
+                  ? AppStrings.profitLossSubtitle
+                  : AppStrings.categoriesSubtitle,
               actions: [
-                AppStatusBadge(
-                  label: 'FINANCIAL',
-                  color: AppColors.primary,
-                  borderColor: AppColors.primary.withValues(alpha: 0.3),
+                SegmentedButton<int>(
+                  segments: [
+                    const ButtonSegment(
+                      value: 0,
+                      label: Text('P&L Ledger'),
+                      icon: Icon(Icons.analytics_outlined, size: 16),
+                    ),
+                    ButtonSegment(
+                      value: 1,
+                      label: Text('Categories (${provider.ledgerCategoryItems.length})'),
+                      icon: const Icon(Icons.category_outlined, size: 16),
+                    ),
+                  ],
+                  selected: {_activeTab},
+                  onSelectionChanged: (s) => setState(() => _activeTab = s.first),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            _buildFilterToolbar(context, provider, calc, isDark, isMobile),
-            const SizedBox(height: 16),
-            ProfitLossSummaryCards(calc: calc),
-            const SizedBox(height: 20),
-            if (isMobile)
-              Column(
-                children: [
-                  _buildExpensesColumn(context, calc),
-                  const SizedBox(height: 16),
-                  _buildIncomeColumn(context, calc),
-                ],
-              )
-            else
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: _buildExpensesColumn(context, calc)),
-                  const SizedBox(width: 16),
-                  Expanded(child: _buildIncomeColumn(context, calc)),
-                ],
+          ),
+          if (_activeTab == 1)
+            const Expanded(child: LedgerCategoriesView())
+          else
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  isMobile ? 12 : 20,
+                  4,
+                  isMobile ? 12 : 20,
+                  isMobile ? 12 : 20,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildFilterToolbar(context, provider, calc, isDark, isMobile),
+                    const SizedBox(height: 16),
+                    ProfitLossSummaryCards(calc: calc),
+                    const SizedBox(height: 20),
+                    if (isMobile)
+                      Column(
+                        children: [
+                          _buildExpensesColumn(context, calc),
+                          const SizedBox(height: 16),
+                          _buildIncomeColumn(context, calc),
+                        ],
+                      )
+                    else
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: _buildExpensesColumn(context, calc)),
+                          const SizedBox(width: 16),
+                          Expanded(child: _buildIncomeColumn(context, calc)),
+                        ],
+                      ),
+                    const SizedBox(height: 20),
+                    _buildPartyWiseChallanSummaryCard(context, calc, isDark),
+                    const SizedBox(height: 20),
+                    _buildChallanRecordsCard(context, provider, isDark),
+                  ],
+                ),
               ),
-            const SizedBox(height: 20),
-            _buildPartyWiseChallanSummaryCard(context, calc, isDark),
-            const SizedBox(height: 20),
-            _buildChallanRecordsCard(context, provider, isDark),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }

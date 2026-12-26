@@ -650,14 +650,40 @@ class _ProfitLossEntryDialogState extends State<ProfitLossEntryDialog> {
                 ),
               ],
             ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text(AppStrings.cancel),
+              ),
+              if (!_isEdit) ...[
+                const SizedBox(width: 8),
+                AppSecondaryButton(
+                  label: AppStrings.saveAndAddNext,
+                  icon: Icons.playlist_add,
+                  iconColor: accentColor,
+                  foregroundColor: accentColor,
+                  borderColor: accentColor.withValues(alpha: 0.45),
+                  onPressed: () => _submitEntry(addNext: true),
+                ),
+              ],
+              const SizedBox(width: 8),
+              Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: AppPrimaryButton(
+                  label: _isEdit
+                      ? AppStrings.saveChanges
+                      : (isExpense ? 'Save Expense' : 'Save Income'),
+                  icon: Icons.check,
+                  backgroundColor: accentColor,
+                  onPressed: () => _submitEntry(),
+                ),
+              ),
+            ],
           ),
-          body: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1120),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: AppCard(
-                  padding: const EdgeInsets.all(20),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: AppCard(
+              padding: const EdgeInsets.all(20),
                   child: FocusTraversalGroup(
                     policy: OrderedTraversalPolicy(),
                     child: Form(
@@ -817,9 +843,7 @@ class _ProfitLossEntryDialogState extends State<ProfitLossEntryDialog> {
             ),
           ),
         ),
-      ),
-      ),
-    );
+      );
   }
 }
 

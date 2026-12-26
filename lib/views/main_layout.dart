@@ -564,15 +564,6 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                 ),
               ],
               _buildNavItem(
-                index: 2,
-                icon: Icons.category_outlined,
-                activeIcon: Icons.category,
-                label: AppStrings.navCategories,
-                badge: '${provider.ledgerCategoryItems.length}',
-                isCollapsed: isCollapsed,
-                isDrawer: isDrawer,
-              ),
-              _buildNavItem(
                 index: 9,
                 icon: Icons.account_balance_outlined,
                 activeIcon: Icons.account_balance,

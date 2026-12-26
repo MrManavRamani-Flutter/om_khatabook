@@ -163,8 +163,9 @@ void main() {
       // Verify single-word sidebar labels & shortcut screen removed
       expect(find.text(AppStrings.navChallans), findsOneWidget);
       expect(find.text(AppStrings.navParties), findsOneWidget);
-      expect(find.text(AppStrings.navCategories), findsOneWidget);
+      expect(find.text(AppStrings.navCategories), findsNothing);
       expect(find.text(AppStrings.navProfitLoss), findsOneWidget);
+      expect(find.text(AppStrings.navPaymentReceive), findsOneWidget);
       expect(find.text(AppStrings.navReports), findsOneWidget);
       expect(find.text(AppStrings.navCashbook), findsOneWidget);
       expect(find.text(AppStrings.navTrash), findsOneWidget);
