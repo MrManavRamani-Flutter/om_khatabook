@@ -53,7 +53,7 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
     'DEPOSIT BANK',
     'GST +5%',
     'WITH GST',
-    'TDS -1%',
+    'TDS (-1%)',
     'FINAL AMT',
     'FIRM',
     'ACTIONS',
@@ -752,9 +752,14 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                       AppExcelColumn<PaymentReceiveEntry>(
                         label: 'RECEIVED DATE',
                         fixedWidth: 92,
-                        cellBuilder: (c, e, _) => Text(
-                          Formatters.shortDate(e.aavelDate),
-                          style: const TextStyle(fontSize: 11.5),
+                        cellBuilder: (c, e, _) => FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            Formatters.shortDate(e.aavelDate),
+                            maxLines: 1,
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
                         ),
                       ),
                       AppExcelColumn<PaymentReceiveEntry>(
@@ -779,14 +784,19 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                         label: 'CHQ AMT',
                         fixedWidth: 88,
                         align: TextAlign.right,
-                        cellBuilder: (c, e, _) => Text(
-                          e.aavelChqAmount > 0
-                              ? Formatters.currency(e.aavelChqAmount, showDecimals: false)
-                              : '-',
-                          textAlign: TextAlign.right,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
+                        cellBuilder: (c, e, _) => FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            e.aavelChqAmount > 0
+                                ? Formatters.currency(e.aavelChqAmount, showDecimals: false)
+                                : '-',
+                            maxLines: 1,
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
@@ -836,12 +846,17 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                         label: 'BILL AMT',
                         fixedWidth: 92,
                         align: TextAlign.right,
-                        cellBuilder: (c, e, _) => Text(
-                          Formatters.currency(e.billAmount, showDecimals: false),
-                          textAlign: TextAlign.right,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
+                        cellBuilder: (c, e, _) => FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            Formatters.currency(e.billAmount, showDecimals: false),
+                            maxLines: 1,
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
@@ -853,13 +868,17 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                           final pctStr = e.discountPct % 1 == 0
                               ? e.discountPct.toStringAsFixed(0)
                               : e.discountPct.toStringAsFixed(1);
-                          return Text(
-                            '${Formatters.currency(e.discountAmount, showDecimals: true)} ($pctStr%)',
-                            textAlign: TextAlign.right,
-                            softWrap: true,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: AppColors.amberAccent,
+                          return FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              '${Formatters.currency(e.discountAmount, showDecimals: true)} ($pctStr%)',
+                              maxLines: 1,
+                              textAlign: TextAlign.right,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.amberAccent,
+                              ),
                             ),
                           );
                         },
@@ -868,26 +887,36 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                         label: 'AFTER DIS',
                         fixedWidth: 88,
                         align: TextAlign.right,
-                        cellBuilder: (c, e, _) => Text(
-                          Formatters.currency(
-                            e.billAmount - e.discountAmount,
-                            showDecimals: true,
-                          ),
-                          textAlign: TextAlign.right,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
+                        cellBuilder: (c, e, _) => FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            Formatters.currency(
+                              e.billAmount - e.discountAmount,
+                              showDecimals: true,
+                            ),
+                            maxLines: 1,
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
                       AppExcelColumn<PaymentReceiveEntry>(
                         label: 'DEPOSIT DATE',
                         fixedWidth: 88,
-                        cellBuilder: (c, e, _) => Text(
-                          e.gaiDate != null
-                              ? Formatters.shortDate(e.gaiDate!)
-                              : '-',
-                          style: const TextStyle(fontSize: 11.5),
+                        cellBuilder: (c, e, _) => FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            e.gaiDate != null
+                                ? Formatters.shortDate(e.gaiDate!)
+                                : '-',
+                            maxLines: 1,
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
                         ),
                       ),
                       AppExcelColumn<PaymentReceiveEntry>(
@@ -912,15 +941,20 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                         label: 'GST +5%',
                         fixedWidth: 80,
                         align: TextAlign.right,
-                        cellBuilder: (c, e, _) => Text(
-                          Formatters.currency(
-                            e.gstFivePctAmount,
-                            showDecimals: true,
-                          ),
-                          textAlign: TextAlign.right,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: AppColors.infoBlue,
+                        cellBuilder: (c, e, _) => FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            Formatters.currency(
+                              e.gstFivePctAmount,
+                              showDecimals: true,
+                            ),
+                            maxLines: 1,
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.infoBlue,
+                            ),
                           ),
                         ),
                       ),
@@ -928,15 +962,20 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                         label: 'WITH GST',
                         fixedWidth: 92,
                         align: TextAlign.right,
-                        cellBuilder: (c, e, _) => Text(
-                          Formatters.currency(
-                            e.gstTotalAmount,
-                            showDecimals: true,
-                          ),
-                          textAlign: TextAlign.right,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
+                        cellBuilder: (c, e, _) => FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            Formatters.currency(
+                              e.gstTotalAmount,
+                              showDecimals: true,
+                            ),
+                            maxLines: 1,
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
@@ -944,14 +983,19 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                         label: 'TDS (-1%)',
                         fixedWidth: 78,
                         align: TextAlign.right,
-                        cellBuilder: (c, e, _) => Text(
-                          e.tdsAmount > 0
-                              ? '-${Formatters.currency(e.tdsAmount, showDecimals: true)}'
-                              : '-',
-                          textAlign: TextAlign.right,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: AppColors.amberAccent,
+                        cellBuilder: (c, e, _) => FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            e.tdsAmount > 0
+                                ? '-${Formatters.currency(e.tdsAmount, showDecimals: true)}'
+                                : '-',
+                            maxLines: 1,
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.amberAccent,
+                            ),
                           ),
                         ),
                       ),
@@ -959,18 +1003,23 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                         label: 'FINAL AMT',
                         fixedWidth: 98,
                         align: TextAlign.right,
-                        cellBuilder: (c, e, _) => Text(
-                          Formatters.currency(
-                            e.effectiveFinalAmount,
-                            showDecimals: true,
-                          ),
-                          textAlign: TextAlign.right,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(c).brightness == Brightness.dark
-                                ? Colors.white
-                                : Colors.black87,
+                        cellBuilder: (c, e, _) => FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            Formatters.currency(
+                              e.effectiveFinalAmount,
+                              showDecimals: true,
+                            ),
+                            maxLines: 1,
+                            textAlign: TextAlign.right,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(c).brightness == Brightness.dark
+                                  ? Colors.white
+                                  : Colors.black87,
+                            ),
                           ),
                         ),
                       ),

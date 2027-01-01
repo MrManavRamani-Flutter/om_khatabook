@@ -29,6 +29,7 @@ class _RepeatedDesignsViewState extends State<RepeatedDesignsView> {
   static const String _gridPersistenceKey = 'repeated_designs_grid_v1';
   static const List<String> _allGridColumns = [
     'SEL',
+    '#',
     'PARTY NAME',
     'DESIGN NO.',
     'SIZE',

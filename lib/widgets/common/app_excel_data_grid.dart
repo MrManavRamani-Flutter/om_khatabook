@@ -299,15 +299,25 @@ class _AppExcelDataGridState<T> extends State<AppExcelDataGrid<T>> {
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 4,
                                   ),
-                                  child: Text(
-                                    activeCols[i].label.toUpperCase(),
-                                    textAlign: activeCols[i].align,
-                                    style: AppDesignTokens.tableHeaderStyle
-                                        .copyWith(
-                                      color: AppColors.mutedBodyText(context),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment:
+                                        activeCols[i].align == TextAlign.right
+                                            ? Alignment.centerRight
+                                            : (activeCols[i].align ==
+                                                    TextAlign.center
+                                                ? Alignment.center
+                                                : Alignment.centerLeft),
+                                    child: Text(
+                                      activeCols[i].label.toUpperCase(),
+                                      textAlign: activeCols[i].align,
+                                      style: AppDesignTokens.tableHeaderStyle
+                                          .copyWith(
+                                        color: AppColors.mutedBodyText(context),
+                                      ),
+                                      maxLines: 1,
+                                      softWrap: false,
                                     ),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                               ),
