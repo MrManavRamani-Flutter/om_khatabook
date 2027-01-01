@@ -679,16 +679,36 @@ extension ChallanProviderCrudExt on ChallanProvider {
   /// Backward compatibility: Deleting a challan moves it to the Recycle Bin
   Future<void> deleteChallan(String id) => moveToBinChallan(id);
 
+  /// Moves multiple Challans to the Recycle Bin in one batch.
+  Future<void> moveMultipleChallansToBin(List<String> ids) async {
+    for (final id in ids) {
+      await moveToBinChallan(id);
+    }
+  }
+
+  /// Moves multiple Parties to the Recycle Bin in one batch.
+  Future<void> moveMultiplePartiesToBin(List<String> ids) async {
+    for (final id in ids) {
+      await moveToBinParty(id);
+    }
+  }
+
   // --- EMPTY RECYCLE BIN ---
   Future<void> emptyRecycleBin({String performedBy = 'OM MAVTAR', String userRole = 'MASTER'}) async {
     final deletedIncomeExpenseCount = _incomeExpenseEntries.where((e) => e.isDeleted).length;
-    final count = deletedChallans.length + deletedParties.length + deletedIncomeExpenseCount;
+    final deletedPrCount = _paymentReceiveEntries.where((e) => e.isDeleted).length;
+    final count = deletedChallans.length +
+        deletedParties.length +
+        deletedIncomeExpenseCount +
+        deletedPrCount;
     _challans.removeWhere((c) => c.isDeleted);
     _parties.removeWhere((p) => p.isDeleted);
     _incomeExpenseEntries.removeWhere((e) => e.isDeleted);
+    _paymentReceiveEntries.removeWhere((e) => e.isDeleted);
     await _storage.saveChallans(_challans);
     await _storage.saveParties(_parties);
     await _storage.saveIncomeExpenseEntries(_incomeExpenseEntries);
+    await _storage.savePaymentReceiveEntries(_paymentReceiveEntries);
 
     await logAction(
       action: AuditAction.permanentDelete,

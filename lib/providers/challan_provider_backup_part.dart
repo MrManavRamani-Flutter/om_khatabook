@@ -1041,4 +1041,35 @@ extension ChallanProviderBackupExt on ChallanProvider {
     return summary.success;
   }
 
+  /// Completely wipes ALL app data across SQLite, SharedPreferences, and memory,
+  /// leaving 0 records in every module without re-seeding sample data.
+  Future<void> clearAllAppData() async {
+    await _storage.clearAllData();
+    await _storage.markCleanDataMigrated();
+    await _storage.markFirstRunComplete();
+
+    _parties = [];
+    _challans = [];
+    _auditLogs = [];
+    _incomeExpenseEntries = [];
+    _ledgerCategoryItems = [];
+    _challanDescriptions = [];
+    _challanSizes = [];
+    _bankAccounts = [];
+    _cashBookEntries = [];
+    _cashBookSections = ['MAIN CASH'];
+    _deletedCashBookSections = [];
+    _cashBookAlertLimit = 0.0;
+    _paymentReceiveEntries = [];
+    _firms = [];
+    _lastMergeUndoSnapshot = null;
+    _lastUsedChallanDate = null;
+    _selectedPartyIds.clear();
+    _searchQuery = '';
+    _paymentOptionFilter = null;
+    _statusFilter = null;
+    _dateFilter = 'all';
+    _invalidateCache();
+    _notify();
+  }
 }

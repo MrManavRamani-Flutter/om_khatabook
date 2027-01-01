@@ -159,7 +159,9 @@ class ChallanProvider extends ChangeNotifier {
   List<DeletedCashBookSection> get deletedCashBookSections =>
       List.unmodifiable(_deletedCashBookSections);
   List<PaymentReceiveEntry> get paymentReceiveEntries =>
-      List.unmodifiable(_paymentReceiveEntries);
+      List.unmodifiable(_paymentReceiveEntries.where((e) => !e.isDeleted));
+  List<PaymentReceiveEntry> get deletedPaymentReceives =>
+      List.unmodifiable(_paymentReceiveEntries.where((e) => e.isDeleted));
 
   ChallanProvider(this._storage);
 
@@ -204,7 +206,10 @@ class ChallanProvider extends ChangeNotifier {
   List<ChallanEntry> get challans =>
       _cachedActiveChallans ??= _challans.where((c) => !c.isDeleted).toList();
   List<ChallanEntry> get deletedChallans => _challans.where((c) => c.isDeleted).toList();
-  int get recycleBinCount => deletedChallans.length + deletedParties.length;
+  int get recycleBinCount =>
+      deletedChallans.length +
+      deletedParties.length +
+      deletedPaymentReceives.length;
   List<AuditLogEntry> get auditLogs => List.unmodifiable(_auditLogs);
 
   bool get isDarkMode => _isDarkMode;

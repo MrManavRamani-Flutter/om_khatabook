@@ -30,6 +30,7 @@ class _PartiesViewState extends State<PartiesView> {
   String _sortBy = 'name';
   int? _selectedRowIndex = 0;
   int _currentPage = 0;
+  final Set<String> _checkedPartyIds = {};
   int _pageSize = 50;
 
   @override
@@ -254,6 +255,56 @@ class _PartiesViewState extends State<PartiesView> {
             ),
             const SizedBox(height: 12),
 
+            if (_checkedPartyIds.isNotEmpty) ...[
+              AppCard(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                borderColor: AppColors.warningText.withValues(alpha: 0.45),
+                child: Row(
+                  children: [
+                    Icon(Icons.checklist_rounded, size: 18, color: AppColors.primary),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${_checkedPartyIds.length} Party(s) selected',
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                    ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () => setState(() => _checkedPartyIds.clear()),
+                      child: const Text('Clear', style: TextStyle(fontSize: 12)),
+                    ),
+                    const SizedBox(width: 8),
+                    if (auth.canManageParties)
+                      AppDangerButton(
+                        label: 'Delete Selected (${_checkedPartyIds.length})',
+                        icon: Icons.delete_outline,
+                        filled: true,
+                        onPressed: () async {
+                          final ids = _checkedPartyIds.toList();
+                          final ok = await promptPasswordConfirmation(
+                            context,
+                            title: 'Move ${ids.length} Parties to Recycle Bin',
+                            message:
+                                'Move ${ids.length} selected Parties to Recycle Bin? You can restore them anytime.',
+                            actionLabel: 'Move to Bin',
+                            icon: Icons.delete_outline,
+                            iconColor: AppColors.warningText,
+                          );
+                          if (!ok || !context.mounted) return;
+                          await provider.moveMultiplePartiesToBin(ids);
+                          if (!context.mounted) return;
+                          setState(() => _checkedPartyIds.clear());
+                          AppSnackBar.show(
+                            context,
+                            message: 'Moved ${ids.length} Parties to Recycle Bin.',
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+
             if (filtered.isEmpty)
               AppEmptyState(
                 icon: Icons.people_outline,
@@ -349,6 +400,21 @@ class _PartiesViewState extends State<PartiesView> {
       statsByPartyId: statsByPartyId,
       startSerialIndex: startIdx,
       selectedRowIndex: _selectedRowIndex,
+      checkedIds: _checkedPartyIds,
+      onToggleCheck: (party) => setState(() {
+        if (_checkedPartyIds.contains(party.id)) {
+          _checkedPartyIds.remove(party.id);
+        } else {
+          _checkedPartyIds.add(party.id);
+        }
+      }),
+      onToggleSelectAll: (selectAll) => setState(() {
+        if (selectAll) {
+          _checkedPartyIds.addAll(pageParties.map((e) => e.id));
+        } else {
+          _checkedPartyIds.removeAll(pageParties.map((e) => e.id));
+        }
+      }),
       onSelectRow: (idx) => setState(() => _selectedRowIndex = idx),
       onOpenLedger: (party) => _openPartyLedger(context, party),
       onEdit: (party) => _openEditParty(context, party),
@@ -406,6 +472,7 @@ class _PartiesViewState extends State<PartiesView> {
                     ),
                   ),
                   const SizedBox(height: 12),
+
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [

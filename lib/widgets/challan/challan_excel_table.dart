@@ -24,6 +24,9 @@ class ChallanExcelTable extends StatelessWidget {
   final ValueChanged<ChallanEntry> onEdit;
   final ValueChanged<ChallanEntry> onPrint;
   final ValueChanged<ChallanEntry> onDelete;
+  final Set<String> checkedIds;
+  final ValueChanged<ChallanEntry>? onToggleCheck;
+  final ValueChanged<bool>? onToggleSelectAll;
 
   const ChallanExcelTable({
     super.key,
@@ -39,6 +42,9 @@ class ChallanExcelTable extends StatelessWidget {
     required this.onEdit,
     required this.onPrint,
     required this.onDelete,
+    this.checkedIds = const {},
+    this.onToggleCheck,
+    this.onToggleSelectAll,
   });
 
   @override
@@ -57,10 +63,25 @@ class ChallanExcelTable extends StatelessWidget {
           : (c.chequeDetails?.status != ChequeStatus.cleared ? c.finalAmount : 0.0);
     }
 
+    final showCheckboxes = onToggleCheck != null;
+    final hideSingleActions = checkedIds.length > 1;
+    final allChecked = showCheckboxes &&
+        entries.isNotEmpty &&
+        entries.every((e) => checkedIds.contains(e.id));
+
     return AppDataTableShell(
-      minWidth: 1050,
+      minWidth: showCheckboxes ? 1086 : 1050,
       header: Row(
         children: [
+          if (showCheckboxes)
+            SizedBox(
+              width: 34,
+              child: Checkbox(
+                value: allChecked,
+                visualDensity: VisualDensity.compact,
+                onChanged: (v) => onToggleSelectAll?.call(v == true),
+              ),
+            ),
           const SizedBox(width: 26, child: AppTableHeaderCell(AppStrings.colHash)),
           SizedBox(
             width: 72,
@@ -176,12 +197,23 @@ class ChallanExcelTable extends StatelessWidget {
               baseColor: rowBg,
               onTap: () {
                 onSelectRow(index);
-                onView(item);
+                if (!hideSingleActions) {
+                  onView(item);
+                }
               },
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 child: Row(
                   children: [
+                    if (showCheckboxes)
+                      SizedBox(
+                        width: 34,
+                        child: Checkbox(
+                          value: checkedIds.contains(item.id),
+                          visualDensity: VisualDensity.compact,
+                          onChanged: (_) => onToggleCheck?.call(item),
+                        ),
+                      ),
                     SizedBox(
                       width: 26,
                       child: Text(
@@ -379,7 +411,7 @@ class ChallanExcelTable extends StatelessWidget {
                             if (val == 'delete') onDelete(item);
                           },
                           itemBuilder: (ctx) => [
-                            if (ctx.read<AuthProvider>().canPrintInvoice)
+                            if (!hideSingleActions && ctx.read<AuthProvider>().canPrintInvoice)
                               PopupMenuItem(
                                 value: 'print',
                                 child: Row(
@@ -390,17 +422,18 @@ class ChallanExcelTable extends StatelessWidget {
                                   ],
                                 ),
                               ),
-                            const PopupMenuItem(
-                              value: 'view',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.visibility_outlined, size: 18),
-                                  SizedBox(width: 10),
-                                  Text(AppStrings.viewFullDetails),
-                                ],
+                            if (!hideSingleActions)
+                              const PopupMenuItem(
+                                value: 'view',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.visibility_outlined, size: 18),
+                                    SizedBox(width: 10),
+                                    Text(AppStrings.viewFullDetails),
+                                  ],
+                                ),
                               ),
-                            ),
-                            if (ctx.read<AuthProvider>().canEditChallan)
+                            if (!hideSingleActions && ctx.read<AuthProvider>().canEditChallan)
                               PopupMenuItem(
                                 value: 'edit',
                                 child: Row(

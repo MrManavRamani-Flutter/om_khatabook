@@ -20,6 +20,9 @@ class PartyExcelTable extends StatelessWidget {
   final ValueChanged<Party> onOpenLedger;
   final ValueChanged<Party> onEdit;
   final ValueChanged<Party> onDelete;
+  final Set<String> checkedIds;
+  final ValueChanged<Party>? onToggleCheck;
+  final ValueChanged<bool>? onToggleSelectAll;
 
   const PartyExcelTable({
     super.key,
@@ -31,6 +34,9 @@ class PartyExcelTable extends StatelessWidget {
     required this.onOpenLedger,
     required this.onEdit,
     required this.onDelete,
+    this.checkedIds = const {},
+    this.onToggleCheck,
+    this.onToggleSelectAll,
   });
 
   @override
@@ -49,11 +55,26 @@ class PartyExcelTable extends StatelessWidget {
       }
     }
 
+    final showCheckboxes = onToggleCheck != null;
+    final hideSingleActions = checkedIds.length > 1;
+    final allChecked = showCheckboxes &&
+        parties.isNotEmpty &&
+        parties.every((p) => checkedIds.contains(p.id));
+
     return AppDataTableShell(
-      minWidth: 900,
-      header: const Row(
+      minWidth: showCheckboxes ? 934 : 900,
+      header: Row(
         children: [
-          SizedBox(width: 44, child: AppTableHeaderCell(AppStrings.colHash, alignment: Alignment.center)),
+          if (showCheckboxes)
+            SizedBox(
+              width: 34,
+              child: Checkbox(
+                value: allChecked,
+                visualDensity: VisualDensity.compact,
+                onChanged: (v) => onToggleSelectAll?.call(v == true),
+              ),
+            ),
+          const SizedBox(width: 44, child: AppTableHeaderCell(AppStrings.colHash, alignment: Alignment.center)),
           Expanded(flex: 4, child: AppTableHeaderCell(AppStrings.colPartyName)),
           Expanded(flex: 3, child: AppTableHeaderCell(AppStrings.colPhone)),
           Expanded(flex: 3, child: AppTableHeaderCell(AppStrings.colCityAddress)),
@@ -97,13 +118,24 @@ class PartyExcelTable extends StatelessWidget {
               baseColor: rowBg,
               onTap: () {
                 onSelectRow(index);
-                onOpenLedger(party);
+                if (!hideSingleActions) {
+                  onOpenLedger(party);
+                }
               },
               child: Container(
                 height: 42,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Row(
                   children: [
+                    if (showCheckboxes)
+                      SizedBox(
+                        width: 34,
+                        child: Checkbox(
+                          value: checkedIds.contains(party.id),
+                          visualDensity: VisualDensity.compact,
+                          onChanged: (_) => onToggleCheck?.call(party),
+                        ),
+                      ),
                     SizedBox(
                       width: 44,
                       child: Center(
@@ -214,27 +246,29 @@ class PartyExcelTable extends StatelessWidget {
                             if (val == 'delete') onDelete(party);
                           },
                           itemBuilder: (ctx) => [
-                            const PopupMenuItem(
-                              value: 'view',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.visibility_outlined, size: 18),
-                                  SizedBox(width: 10),
-                                  Text('Open Party Ledger'),
-                                ],
-                              ),
-                            ),
-                            if (ctx.read<AuthProvider>().canManageParties) ...[
-                              PopupMenuItem(
-                                value: 'edit',
+                            if (!hideSingleActions)
+                              const PopupMenuItem(
+                                value: 'view',
                                 child: Row(
                                   children: [
-                                    Icon(Icons.edit_outlined, size: 18, color: AppColors.primary),
-                                    const SizedBox(width: 10),
-                                    const Text('Edit Party Details'),
+                                    Icon(Icons.visibility_outlined, size: 18),
+                                    SizedBox(width: 10),
+                                    Text('Open Party Ledger'),
                                   ],
                                 ),
                               ),
+                            if (ctx.read<AuthProvider>().canManageParties) ...[
+                              if (!hideSingleActions)
+                                PopupMenuItem(
+                                  value: 'edit',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.edit_outlined, size: 18, color: AppColors.primary),
+                                      const SizedBox(width: 10),
+                                      const Text('Edit Party Details'),
+                                    ],
+                                  ),
+                                ),
                               const PopupMenuItem(
                                 value: 'delete',
                                 child: Row(

@@ -496,21 +496,130 @@ extension ChallanProviderAnalyticsExt on ChallanProvider {
     }
   }
 
+  Future<void> _revertLinkedChallansForPaymentReceive(
+    PaymentReceiveEntry entry,
+  ) async {
+    if (entry.linkedChallanIds.isEmpty) return;
+    final stillLinkedByOther = <String>{};
+    for (final other in _paymentReceiveEntries) {
+      if (other.id == entry.id || other.isDeleted) continue;
+      stillLinkedByOther.addAll(other.linkedChallanIds);
+    }
+    bool changed = false;
+    for (int i = 0; i < _challans.length; i++) {
+      final c = _challans[i];
+      if (!entry.linkedChallanIds.contains(c.id)) continue;
+      if (stillLinkedByOther.contains(c.id)) continue;
+      if (c.paymentOption == PaymentOption.cash && c.paidAmount > 0) {
+        _challans[i] = c.copyWith(paidAmount: 0.0);
+        changed = true;
+      } else if (c.paymentOption == PaymentOption.cheque &&
+          c.chequeDetails != null &&
+          c.chequeDetails!.status == ChequeStatus.cleared) {
+        _challans[i] = c.copyWith(
+          chequeDetails: c.chequeDetails!.copyWith(status: ChequeStatus.pending),
+        );
+        changed = true;
+      }
+    }
+    if (changed) {
+      await _storage.saveChallans(_challans);
+    }
+  }
+
   Future<void> deletePaymentReceiveEntry(String id) async {
+    final idx = _paymentReceiveEntries.indexWhere((e) => e.id == id);
+    if (idx == -1) return;
+    final target = _paymentReceiveEntries[idx];
+    if (target.isDeleted) return;
+    _paymentReceiveEntries[idx] = target.copyWith(
+      isDeleted: true,
+      deletedAt: DateTime.now(),
+    );
+    await _storage.savePaymentReceiveEntries(_paymentReceiveEntries);
+    await _revertLinkedChallansForPaymentReceive(target);
+    await _syncChallanPaidForGstBill(target.gstBillNo, target.partyName);
+    await logAction(
+      action: AuditAction.softDelete,
+      entityType: AuditEntityType.challan,
+      entityId: target.id,
+      entityTitle: 'PAYMENT RECEIVE TRASHED: ${target.partyName}',
+      performedBy: 'OM MAVTAR',
+      userRole: 'MASTER',
+      description:
+          'Moved Payment Receive entry for ${target.partyName} (₹${target.effectiveFinalAmount.toStringAsFixed(0)}) to Recycle Bin',
+    );
+    notifyListeners();
+  }
+
+  Future<void> deleteMultiplePaymentReceiveEntries(List<String> ids) async {
+    if (ids.isEmpty) return;
+    final idSet = ids.toSet();
+    final now = DateTime.now();
+    final trashed = <PaymentReceiveEntry>[];
+    for (int i = 0; i < _paymentReceiveEntries.length; i++) {
+      final e = _paymentReceiveEntries[i];
+      if (idSet.contains(e.id) && !e.isDeleted) {
+        final upd = e.copyWith(isDeleted: true, deletedAt: now);
+        _paymentReceiveEntries[i] = upd;
+        trashed.add(upd);
+      }
+    }
+    if (trashed.isEmpty) return;
+    await _storage.savePaymentReceiveEntries(_paymentReceiveEntries);
+    for (final e in trashed) {
+      await _revertLinkedChallansForPaymentReceive(e);
+      await _syncChallanPaidForGstBill(e.gstBillNo, e.partyName);
+    }
+    await logAction(
+      action: AuditAction.softDelete,
+      entityType: AuditEntityType.challan,
+      entityId: 'bulk_pr_${trashed.length}',
+      entityTitle: 'BULK PAYMENT RECEIVE TRASHED (${trashed.length})',
+      performedBy: 'OM MAVTAR',
+      userRole: 'MASTER',
+      description: 'Moved ${trashed.length} Payment Receive entries to Recycle Bin',
+    );
+    notifyListeners();
+  }
+
+  Future<void> restorePaymentReceiveEntry(String id) async {
+    final idx = _paymentReceiveEntries.indexWhere((e) => e.id == id);
+    if (idx == -1) return;
+    final target = _paymentReceiveEntries[idx];
+    if (!target.isDeleted) return;
+    _paymentReceiveEntries[idx] = target.copyWith(
+      isDeleted: false,
+      clearDeletedAt: true,
+    );
+    await _storage.savePaymentReceiveEntries(_paymentReceiveEntries);
+    await _syncChallanPaidForGstBill(target.gstBillNo, target.partyName);
+    await logAction(
+      action: AuditAction.restore,
+      entityType: AuditEntityType.challan,
+      entityId: target.id,
+      entityTitle: 'PAYMENT RECEIVE RESTORED: ${target.partyName}',
+      performedBy: 'OM MAVTAR',
+      userRole: 'MASTER',
+      description: 'Restored Payment Receive entry for ${target.partyName}',
+    );
+    notifyListeners();
+  }
+
+  Future<void> permanentlyDeletePaymentReceiveEntry(String id) async {
     final idx = _paymentReceiveEntries.indexWhere((e) => e.id == id);
     if (idx == -1) return;
     final removed = _paymentReceiveEntries.removeAt(idx);
     await _storage.savePaymentReceiveEntries(_paymentReceiveEntries);
-    await _syncChallanPaidForGstBill(removed.gstBillNo, removed.partyName);
     await logAction(
       action: AuditAction.permanentDelete,
       entityType: AuditEntityType.challan,
       entityId: removed.id,
-      entityTitle: 'PAYMENT RECEIVE DELETED: ${removed.partyName}',
+      entityTitle: 'PAYMENT RECEIVE PERMANENTLY DELETED: ${removed.partyName}',
       performedBy: 'OM MAVTAR',
       userRole: 'MASTER',
       description:
-          'Deleted Payment Receive entry for ${removed.partyName} (₹${removed.gstTotalAmount.toStringAsFixed(0)})',
+          'Permanently deleted Payment Receive entry for ${removed.partyName}',
     );
     notifyListeners();
   }

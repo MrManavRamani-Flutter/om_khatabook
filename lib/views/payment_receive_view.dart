@@ -30,8 +30,9 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
   String _modeFilter = 'all'; // 'all', 'cash', 'cheque'
   String _firmFilter = 'ALL'; // 'ALL' or firm name
   String _bankFilter = 'ALL'; // 'ALL' or deposit bank name
-  int _activeTab = 0; // 0 = Register, 1 = Banks & Firms
+  int _activeTab = 0; // 0 = Register, 1 = Ledger & PDF, 2 = Banks & Firms
   int? _selectedIndex;
+  final Set<String> _checkedIds = {};
 
   @override
   void initState() {
@@ -58,14 +59,40 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
   Future<void> _deleteEntry(PaymentReceiveEntry entry) async {
     final confirmed = await promptPasswordConfirmation(
       context,
-      title: 'Delete Payment Receive Entry',
+      title: 'Move Payment Receive to Recycle Bin',
       message:
-          'Delete payment receive for "${entry.partyName}" (${Formatters.currency(entry.billAmount)})?',
+          'Move payment receive for "${entry.partyName}" (${Formatters.currency(entry.effectiveFinalAmount)}) to Recycle Bin?',
     );
     if (!confirmed || !mounted) return;
     await context.read<ChallanProvider>().deletePaymentReceiveEntry(entry.id);
     if (mounted) {
-      AppSnackBar.show(context, message: 'Payment Receive entry deleted');
+      setState(() => _checkedIds.remove(entry.id));
+      AppSnackBar.show(context, message: 'Moved to Recycle Bin');
+    }
+  }
+
+  Future<void> _bulkDeleteSelected() async {
+    final ids = _checkedIds.toList();
+    if (ids.isEmpty) return;
+    final confirmed = await promptPasswordConfirmation(
+      context,
+      title: 'Move ${ids.length} Entries to Recycle Bin',
+      message:
+          'Move ${ids.length} selected Payment Receive entries to Recycle Bin? You can restore them anytime.',
+      actionLabel: 'Move to Bin',
+      icon: Icons.delete_outline,
+      iconColor: AppColors.warningText,
+    );
+    if (!confirmed || !mounted) return;
+    await context
+        .read<ChallanProvider>()
+        .deleteMultiplePaymentReceiveEntries(ids);
+    if (mounted) {
+      setState(() => _checkedIds.clear());
+      AppSnackBar.show(
+        context,
+        message: 'Moved ${ids.length} entries to Recycle Bin',
+      );
     }
   }
 
@@ -419,6 +446,52 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
               ),
               const SizedBox(height: 10),
 
+              if (_checkedIds.isNotEmpty) ...[
+                AppCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  borderColor: AppColors.warningText.withValues(alpha: 0.45),
+                  child: Row(
+                    children: [
+                      Icon(Icons.checklist_rounded, size: 18, color: AppColors.primary),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${_checkedIds.length} selected',
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(width: 12),
+                      TextButton(
+                        onPressed: () => setState(() {
+                          if (_checkedIds.length == filtered.length) {
+                            _checkedIds.clear();
+                          } else {
+                            _checkedIds
+                              ..clear()
+                              ..addAll(filtered.map((e) => e.id));
+                          }
+                        }),
+                        child: Text(
+                          _checkedIds.length == filtered.length ? 'Unselect All' : 'Select All (${filtered.length})',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      const Spacer(),
+                      TextButton(
+                        onPressed: () => setState(() => _checkedIds.clear()),
+                        child: const Text('Clear', style: TextStyle(fontSize: 12)),
+                      ),
+                      const SizedBox(width: 8),
+                      AppDangerButton(
+                        label: 'Delete Selected (${_checkedIds.length})',
+                        icon: Icons.delete_outline,
+                        filled: true,
+                        onPressed: _bulkDeleteSelected,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+
               // Single-row Excel Data Grid
               Expanded(
                 child: SingleChildScrollView(
@@ -427,13 +500,33 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                     selectedIndex: _selectedIndex,
                     onSelectIndex: (idx) =>
                         setState(() => _selectedIndex = idx),
-                    onActivate: (item) => _openEntryDialog(item),
-                    onEdit: (item) => _openEntryDialog(item),
+                    onActivate: (item) =>
+                        _checkedIds.length > 1 ? null : _openEntryDialog(item),
+                    onEdit: (item) =>
+                        _checkedIds.length > 1 ? null : _openEntryDialog(item),
                     onDelete: _deleteEntry,
-                    minWidth: 1520,
+                    minWidth: 1560,
                     emptyMessage:
                         'No Payment Receive entries yet. Click "Add Payment Receive" or press Ctrl+Shift+R.',
                     columns: [
+                      AppExcelColumn<PaymentReceiveEntry>(
+                        label: 'SEL',
+                        fixedWidth: 40,
+                        align: TextAlign.center,
+                        cellBuilder: (c, e, _) => Checkbox(
+                          value: _checkedIds.contains(e.id),
+                          visualDensity: VisualDensity.compact,
+                          onChanged: (v) {
+                            setState(() {
+                              if (v == true) {
+                                _checkedIds.add(e.id);
+                              } else {
+                                _checkedIds.remove(e.id);
+                              }
+                            });
+                          },
+                        ),
+                      ),
                       AppExcelColumn<PaymentReceiveEntry>(
                         label: 'MODE',
                         fixedWidth: 66,
@@ -699,33 +792,37 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                       AppExcelColumn<PaymentReceiveEntry>(
                         label: 'ACTIONS',
                         fixedWidth: 74,
-                        cellBuilder: (c, e, _) => Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            InkWell(
-                              onTap: () => _openEntryDialog(e),
-                              child: Padding(
-                                padding: const EdgeInsets.all(4),
-                                child: Icon(
-                                  Icons.edit_outlined,
-                                  size: 16,
-                                  color: AppColors.primary,
+                        cellBuilder: (c, e, _) {
+                          final hideEdit = _checkedIds.length > 1;
+                          return Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (!hideEdit)
+                                InkWell(
+                                  onTap: () => _openEntryDialog(e),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(4),
+                                    child: Icon(
+                                      Icons.edit_outlined,
+                                      size: 16,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ),
+                              InkWell(
+                                onTap: () => _deleteEntry(e),
+                                child: const Padding(
+                                  padding: EdgeInsets.all(4),
+                                  child: Icon(
+                                    Icons.delete_outline,
+                                    size: 16,
+                                    color: AppColors.overdueRed,
+                                  ),
                                 ),
                               ),
-                            ),
-                            InkWell(
-                              onTap: () => _deleteEntry(e),
-                              child: const Padding(
-                                padding: EdgeInsets.all(4),
-                                child: Icon(
-                                  Icons.delete_outline,
-                                  size: 16,
-                                  color: AppColors.overdueRed,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                            ],
+                          );
+                        },
                       ),
                     ],
                     footer: Row(

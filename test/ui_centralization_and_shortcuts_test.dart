@@ -2282,6 +2282,29 @@ void main() {
       );
       final alerts = ChallanChequeAlertBanner.findAlertCheques([dueToday, bounced, cleared, farFuture]);
       expect(alerts.map((e) => e.id).toList(), ['chq_1', 'chq_2']);
+
+      // 4. Bulk soft-delete PaymentReceive -> Recycle Bin -> Restore -> Clear All App Data (0 records)
+      await provider.addPaymentReceiveEntry(prEntry);
+      await provider.addPaymentReceiveEntry(
+        prEntry.copyWith(id: 'pr_tds_2', partyName: 'SECOND PARTY'),
+      );
+      expect(provider.paymentReceiveEntries.length, 2);
+      await provider.deleteMultiplePaymentReceiveEntries(['pr_tds_1', 'pr_tds_2']);
+      expect(provider.paymentReceiveEntries.isEmpty, isTrue);
+      expect(provider.deletedPaymentReceives.length, 2);
+      await provider.restorePaymentReceiveEntry('pr_tds_1');
+      expect(provider.paymentReceiveEntries.length, 1);
+      expect(provider.deletedPaymentReceives.length, 1);
+
+      await provider.clearAllAppData();
+      expect(provider.parties.isEmpty, isTrue);
+      expect(provider.challans.isEmpty, isTrue);
+      expect(provider.paymentReceiveEntries.isEmpty, isTrue);
+      expect(provider.deletedPaymentReceives.isEmpty, isTrue);
+      expect(provider.cashBookEntries.isEmpty, isTrue);
+      expect(provider.firms.isEmpty, isTrue);
+      expect(provider.bankAccounts.isEmpty, isTrue);
+      expect(provider.recycleBinCount, 0);
     });
   });
 }

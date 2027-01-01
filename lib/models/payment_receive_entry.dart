@@ -22,6 +22,8 @@ class PaymentReceiveEntry {
   final String notes;
   final List<String> linkedChallanIds;
   final List<String> linkedChallanNos;
+  final bool isDeleted;
+  final DateTime? deletedAt;
   final DateTime createdAt;
 
   const PaymentReceiveEntry({
@@ -48,6 +50,8 @@ class PaymentReceiveEntry {
     this.notes = '',
     this.linkedChallanIds = const [],
     this.linkedChallanNos = const [],
+    this.isDeleted = false,
+    this.deletedAt,
     required this.createdAt,
   });
 
@@ -82,6 +86,9 @@ class PaymentReceiveEntry {
     String? notes,
     List<String>? linkedChallanIds,
     List<String>? linkedChallanNos,
+    bool? isDeleted,
+    DateTime? deletedAt,
+    bool clearDeletedAt = false,
     DateTime? createdAt,
   }) {
     return PaymentReceiveEntry(
@@ -108,6 +115,8 @@ class PaymentReceiveEntry {
       notes: notes ?? this.notes,
       linkedChallanIds: linkedChallanIds ?? this.linkedChallanIds,
       linkedChallanNos: linkedChallanNos ?? this.linkedChallanNos,
+      isDeleted: isDeleted ?? this.isDeleted,
+      deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -136,6 +145,8 @@ class PaymentReceiveEntry {
         'notes': notes,
         'linkedChallanIds': linkedChallanIds,
         'linkedChallanNos': linkedChallanNos,
+        'isDeleted': isDeleted,
+        'deletedAt': deletedAt?.toIso8601String(),
         'createdAt': createdAt.toIso8601String(),
       };
 
@@ -173,6 +184,10 @@ class PaymentReceiveEntry {
           .map((e) => e.toString())
           .where((e) => e.isNotEmpty)
           .toList(),
+      isDeleted: json['isDeleted'] == true,
+      deletedAt: json['deletedAt'] != null
+          ? DateTime.tryParse(json['deletedAt'].toString())
+          : null,
       createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
           DateTime.now(),
     );

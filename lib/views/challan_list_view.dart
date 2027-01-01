@@ -6,8 +6,10 @@ import '../models/challan_entry.dart';
 import '../providers/auth_provider.dart';
 import '../providers/challan_provider.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_snack_bar.dart';
 import '../widgets/challan/challan_ui.dart';
 import '../widgets/common/app_ui.dart';
+import '../widgets/password_confirmation_dialog.dart';
 import '../widgets/table_pagination_footer.dart';
 
 class ChallanListView extends StatefulWidget {
@@ -23,6 +25,7 @@ class _ChallanListViewState extends State<ChallanListView> {
   int _pageSize = 50;
   bool _overdueExpanded = false;
   bool _chequeAlertExpanded = false;
+  final Set<String> _checkedChallanIds = {};
   final TextEditingController _searchController = TextEditingController();
 
   @override
@@ -278,6 +281,56 @@ class _ChallanListViewState extends State<ChallanListView> {
             // ACTIVE FILTER BANNER + VIEW SWITCHER
             _buildActiveFilterBanner(context, provider, entries.length, isMobile),
             const SizedBox(height: 12),
+
+            if (_checkedChallanIds.isNotEmpty) ...[
+              AppCard(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                borderColor: AppColors.warningText.withValues(alpha: 0.45),
+                child: Row(
+                  children: [
+                    Icon(Icons.checklist_rounded, size: 18, color: AppColors.primary),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${_checkedChallanIds.length} Challan(s) selected',
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                    ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () => setState(() => _checkedChallanIds.clear()),
+                      child: const Text('Clear', style: TextStyle(fontSize: 12)),
+                    ),
+                    const SizedBox(width: 8),
+                    if (auth.canDelete)
+                      AppDangerButton(
+                        label: 'Delete Selected (${_checkedChallanIds.length})',
+                        icon: Icons.delete_outline,
+                        filled: true,
+                        onPressed: () async {
+                          final ids = _checkedChallanIds.toList();
+                          final ok = await promptPasswordConfirmation(
+                            context,
+                            title: 'Move ${ids.length} Challans to Recycle Bin',
+                            message:
+                                'Move ${ids.length} selected Challans to Recycle Bin? You can restore them anytime.',
+                            actionLabel: 'Move to Bin',
+                            icon: Icons.delete_outline,
+                            iconColor: AppColors.warningText,
+                          );
+                          if (!ok || !context.mounted) return;
+                          await provider.moveMultipleChallansToBin(ids);
+                          if (!context.mounted) return;
+                          setState(() => _checkedChallanIds.clear());
+                          AppSnackBar.show(
+                            context,
+                            message: 'Moved ${ids.length} Challans to Recycle Bin.',
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
 
             // LEDGER RECORDS LIST
             if (entries.isEmpty)
@@ -644,6 +697,21 @@ class _ChallanListViewState extends State<ChallanListView> {
       sortField: provider.sortField,
       sortAscending: provider.sortAscending,
       showPartyColumn: true,
+      checkedIds: _checkedChallanIds,
+      onToggleCheck: (item) => setState(() {
+        if (_checkedChallanIds.contains(item.id)) {
+          _checkedChallanIds.remove(item.id);
+        } else {
+          _checkedChallanIds.add(item.id);
+        }
+      }),
+      onToggleSelectAll: (selectAll) => setState(() {
+        if (selectAll) {
+          _checkedChallanIds.addAll(pageEntries.map((e) => e.id));
+        } else {
+          _checkedChallanIds.removeAll(pageEntries.map((e) => e.id));
+        }
+      }),
       onSelectRow: (idx) => setState(() => _selectedRowIndex = idx),
       onToggleSort: provider.setSortField,
       onView: (item) => ChallanDialogsHelper.openViewDialog(context, item),

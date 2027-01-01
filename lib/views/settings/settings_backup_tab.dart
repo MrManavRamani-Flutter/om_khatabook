@@ -6,6 +6,7 @@ import '../../providers/challan_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/common/app_ui.dart';
 import '../../widgets/import_backup_dialog.dart';
+import '../../widgets/password_confirmation_dialog.dart';
 import '../../widgets/app_snack_bar.dart';
 
 /// Backup & Database Settings Tab (Record Counts, JSON Export, Restore, Sample Reset).
@@ -88,35 +89,26 @@ class SettingsBackupTab extends StatelessWidget {
     );
   }
 
-  void _showResetConfirm(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Reset to Sample Data?'),
-        content: const Text(
-          'This will restore default sample parties and challan records for OM Mavtar Group.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text(AppStrings.cancel),
-          ),
-          AppPrimaryButton(
-            label: 'Reset Data',
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-            onPressed: () async {
-              Navigator.of(ctx).pop();
-              await context.read<ChallanProvider>().initialize();
-              if (context.mounted) {
-                AppSnackBar.showRaw(context, 
-                  const SnackBar(content: Text('Sample data reloaded.')),
-                );
-              }
-            },
-          ),
-        ],
-      ),
+  Future<void> _showResetConfirm(BuildContext context) async {
+    final confirmed = await promptPasswordConfirmation(
+      context,
+      title: 'Clear ALL App Data?',
+      message:
+          'This will permanently erase ALL Challans, Parties, Cash Book, Payment Receives, P&L, Categories, Banks, Firms, Audit Logs, and Recycle Bin data. Zero records will remain.',
+      actionLabel: 'Clear All Data',
+      icon: Icons.delete_forever,
+      iconColor: AppColors.warningText,
     );
+    if (!confirmed || !context.mounted) return;
+    await context.read<ChallanProvider>().clearAllAppData();
+    if (context.mounted) {
+      AppSnackBar.show(
+        context,
+        message: 'All app data cleared completely (0 records).',
+        backgroundColor: AppColors.warningAccent,
+        icon: Icons.delete_sweep_outlined,
+      );
+    }
   }
 
   @override
@@ -301,8 +293,8 @@ class SettingsBackupTab extends StatelessWidget {
                           onPressed: () => _showImportDialog(context),
                         ),
                         AppDangerButton(
-                          icon: Icons.restart_alt,
-                          label: AppStrings.resetToSampleData,
+                          icon: Icons.delete_forever_outlined,
+                          label: 'Clear All App Data',
                           onPressed: () => _showResetConfirm(context),
                         ),
                       ],

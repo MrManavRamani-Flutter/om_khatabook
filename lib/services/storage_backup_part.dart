@@ -513,7 +513,7 @@ extension StorageServiceBackupExt on StorageService {
     await _prefs.remove(StorageService._keyCashBookAlertLimit);
     await _prefs.remove(StorageService._keyPaymentReceiveEntries);
     await _prefs.remove(StorageService._keyFirms);
-    await _prefs.remove(StorageService._keyPaymentReceiveEntries);
-    await _prefs.remove(StorageService._keyFirms);
+    await _prefs.remove(StorageService._keyLastMergeUndoSnapshot);
+    await _prefs.remove(StorageService._keyLastUsedChallanDate);
   }
 }

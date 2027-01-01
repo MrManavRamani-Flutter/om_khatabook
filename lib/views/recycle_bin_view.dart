@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../constants/app_strings.dart';
 import '../models/challan_entry.dart';
 import '../models/party.dart';
+import '../models/payment_receive_entry.dart';
 import '../providers/auth_provider.dart';
 import '../providers/challan_provider.dart';
 import '../services/export_service.dart';
@@ -27,6 +28,7 @@ class _RecycleBinViewState extends State<RecycleBinView> {
   final DateFormat _dateTimeFormat = DateFormat('dd MMM yyyy, hh:mm a');
   int _selectedChallanIdx = -1;
   int _selectedPartyIdx = -1;
+  int _selectedPaymentIdx = -1;
 
   Future<void> _shareRecycleBinPdf(BuildContext context) async {
     final provider = context.read<ChallanProvider>();
@@ -48,6 +50,15 @@ class _RecycleBinViewState extends State<RecycleBinView> {
         p.name,
         p.phone.isNotEmpty ? p.phone : '-',
         p.deletedAt != null ? _dateFormat.format(p.deletedAt!) : '-',
+      ]);
+    }
+    for (final pr in provider.deletedPaymentReceives) {
+      rows.add([
+        '${idx++}',
+        'Payment',
+        '${pr.partyName} (${pr.gstBillNo.isEmpty ? pr.paymentMode.toUpperCase() : pr.gstBillNo})',
+        'Rs. ${Formatters.currencyPdf(pr.effectiveFinalAmount)}',
+        pr.deletedAt != null ? _dateFormat.format(pr.deletedAt!) : '-',
       ]);
     }
     await ExportService.shareGenericTablePdf(
@@ -136,11 +147,13 @@ class _RecycleBinViewState extends State<RecycleBinView> {
     final auth = context.read<AuthProvider>();
     final deletedChallans = provider.deletedChallans;
     final deletedParties = provider.deletedParties;
-    final totalDeleted = deletedChallans.length + deletedParties.length;
+    final deletedPayments = provider.deletedPaymentReceives;
+    final totalDeleted =
+        deletedChallans.length + deletedParties.length + deletedPayments.length;
     final isMobile = MediaQuery.of(context).size.width < 600;
 
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: AppBar(
           title: Column(
@@ -203,6 +216,16 @@ class _RecycleBinViewState extends State<RecycleBinView> {
                     const Icon(Icons.people, size: 18),
                     const SizedBox(width: 8),
                     Text('Deleted Parties (${deletedParties.length})'),
+                  ],
+                ),
+              ),
+              Tab(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.payments_outlined, size: 18),
+                    const SizedBox(width: 8),
+                    Text('Deleted Payments (${deletedPayments.length})'),
                   ],
                 ),
               ),
@@ -461,6 +484,119 @@ class _RecycleBinViewState extends State<RecycleBinView> {
                             constraints: const BoxConstraints(),
                             padding: const EdgeInsets.all(4),
                             onPressed: () => _confirmPermanentDeleteParty(p),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.all(isMobile ? 10 : 16),
+              child: AppExcelDataGrid<PaymentReceiveEntry>(
+                items: deletedPayments,
+                minWidth: 720,
+                selectedIndex: _selectedPaymentIdx,
+                onSelectIndex: (i) => setState(() => _selectedPaymentIdx = i),
+                emptyMessage: 'No deleted Payment Receive entries in Recycle Bin.',
+                columns: [
+                  AppExcelColumn<PaymentReceiveEntry>(
+                    label: '#',
+                    fixedWidth: 42,
+                    align: TextAlign.center,
+                    cellBuilder: (_, _, i) => Text('${i + 1}', style: const TextStyle(fontSize: 12)),
+                  ),
+                  AppExcelColumn<PaymentReceiveEntry>(
+                    label: 'DATE',
+                    fixedWidth: 96,
+                    cellBuilder: (_, pr, _) => Text(
+                      Formatters.shortDate(pr.aavelDate),
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                  AppExcelColumn<PaymentReceiveEntry>(
+                    label: 'PARTY',
+                    flex: 3,
+                    cellBuilder: (_, pr, _) => Text(
+                      pr.partyName,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  AppExcelColumn<PaymentReceiveEntry>(
+                    label: 'GST / CHALLAN',
+                    flex: 2,
+                    cellBuilder: (_, pr, _) => Text(
+                      pr.linkedChallanNos.isNotEmpty
+                          ? '${pr.gstBillNo} (Ch #${pr.linkedChallanNos.join(', #')})'
+                          : (pr.gstBillNo.isEmpty ? '-' : pr.gstBillNo),
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                  AppExcelColumn<PaymentReceiveEntry>(
+                    label: 'FINAL AMT',
+                    fixedWidth: 110,
+                    align: TextAlign.right,
+                    cellBuilder: (_, pr, _) => Text(
+                      Formatters.currency(pr.effectiveFinalAmount, showDecimals: true),
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  AppExcelColumn<PaymentReceiveEntry>(
+                    label: 'DELETED ON',
+                    fixedWidth: 120,
+                    cellBuilder: (_, pr, _) => Text(
+                      pr.deletedAt != null ? _dateTimeFormat.format(pr.deletedAt!) : '-',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                  AppExcelColumn<PaymentReceiveEntry>(
+                    label: 'ACTIONS',
+                    fixedWidth: 90,
+                    cellBuilder: (_, pr, _) => Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (auth.canRestoreFromBin)
+                          IconButton(
+                            tooltip: 'Restore',
+                            icon: Icon(Icons.restore, size: 17, color: AppColors.primary),
+                            constraints: const BoxConstraints(),
+                            padding: const EdgeInsets.all(4),
+                            onPressed: () async {
+                              await provider.restorePaymentReceiveEntry(pr.id);
+                              if (context.mounted) {
+                                AppSnackBar.show(
+                                  context,
+                                  message: 'Payment Receive for "${pr.partyName}" restored.',
+                                );
+                              }
+                            },
+                          ),
+                        if (auth.canPurgeRecycleBin)
+                          IconButton(
+                            tooltip: AppStrings.deletePermanently,
+                            icon: const Icon(
+                              Icons.delete_forever,
+                              size: 17,
+                              color: AppColors.warningText,
+                            ),
+                            constraints: const BoxConstraints(),
+                            padding: const EdgeInsets.all(4),
+                            onPressed: () async {
+                              final ok = await promptPasswordConfirmation(
+                                context,
+                                title: 'Permanently Erase Payment Receive',
+                                message:
+                                    'Permanently delete payment for "${pr.partyName}" (${Formatters.currency(pr.effectiveFinalAmount)})?',
+                                actionLabel: 'Delete Permanently',
+                                icon: Icons.delete_forever,
+                                iconColor: AppColors.warningText,
+                              );
+                              if (!ok || !context.mounted) return;
+                              await provider.permanentlyDeletePaymentReceiveEntry(pr.id);
+                            },
                           ),
                       ],
                     ),
