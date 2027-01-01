@@ -21,7 +21,19 @@ extension _PaymentReceiveChallanLinkerExt on _PaymentReceiveEntryDialogState {
       var updated = ch;
       bool changed = false;
 
-      if (finalGstBillNo.isNotEmpty &&
+      var perChallanGst = _challanGstControllers[ch.id]?.text.trim() ?? '';
+      if (perChallanGst.isNotEmpty &&
+          _firmName.isNotEmpty &&
+          RegExp(r'^\d+$').hasMatch(perChallanGst)) {
+        perChallanGst = '$_firmName-$perChallanGst';
+      }
+
+      if (perChallanGst.isNotEmpty && perChallanGst != ch.gstBillNo) {
+        updated = updated.copyWith(gstBillNo: perChallanGst);
+        changed = true;
+      } else if (linkedChallans.length == 1 &&
+          finalGstBillNo.isNotEmpty &&
+          !finalGstBillNo.contains(',') &&
           _isOnlyFirmPrefixOrEmpty(ch.gstBillNo, firms)) {
         updated = updated.copyWith(gstBillNo: finalGstBillNo);
         changed = true;
@@ -131,6 +143,80 @@ extension _PaymentReceiveChallanLinkerExt on _PaymentReceiveEntryDialogState {
               ),
           ],
         ),
+        if (linked.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: AppColors.primary.withValues(alpha: 0.22),
+              ),
+              color: AppColors.primary.withValues(alpha: 0.03),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Individual GST Bill No. per Challan (${linked.length})',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: linked.map((c) {
+                    final ctrl = _challanGstControllers.putIfAbsent(
+                      c.id,
+                      () => TextEditingController(text: c.gstBillNo),
+                    );
+                    return SizedBox(
+                      width: 240,
+                      child: TextFormField(
+                        controller: ctrl,
+                        style: const TextStyle(fontSize: 12),
+                        inputFormatters: const [
+                          DynamicCaseTextInputFormatter(
+                            TextCasingStyle.uppercase,
+                          ),
+                        ],
+                        decoration: InputDecoration(
+                          isDense: true,
+                          labelText:
+                              'Ch. #${c.challanNo} (${Formatters.currency(c.finalAmount, showDecimals: false)})',
+                          hintText: 'Separate GST Bill No.',
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                        ),
+                        onChanged: (_) {
+                          final combined = linked
+                              .map((lc) =>
+                                  _challanGstControllers[lc.id]?.text.trim() ??
+                                  lc.gstBillNo.trim())
+                              .where((g) => g.isNotEmpty)
+                              .toSet()
+                              .toList();
+                          if (combined.isNotEmpty) {
+                            _gstBillNoController.text = combined.join(', ');
+                          }
+                        },
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
+        ],
         if (_showChallanLinker) ...[
           const SizedBox(height: 8),
           Container(

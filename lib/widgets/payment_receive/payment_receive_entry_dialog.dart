@@ -37,6 +37,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
   bool _showChallanLinker = false;
   bool _markLinkedChallansPaid = true;
   final Set<String> _selectedChallanIds = {};
+  final Map<String, TextEditingController> _challanGstControllers = {};
 
   void _refresh(VoidCallback fn) => setState(fn);
 
@@ -153,6 +154,10 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     _tdsAmtController.dispose();
     _finalNetAmtController.dispose();
     _notesController.dispose();
+    for (final ctrl in _challanGstControllers.values) {
+      ctrl.dispose();
+    }
+    _challanGstControllers.clear();
     super.dispose();
   }
 
@@ -526,6 +531,10 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
       _challanSearchCtrl.clear();
       setState(() {
         _selectedChallanIds.clear();
+        for (final ctrl in _challanGstControllers.values) {
+          ctrl.dispose();
+        }
+        _challanGstControllers.clear();
         _showChallanLinker = false;
         _tdsApplied = false;
         _gaiDate = null;
@@ -1279,35 +1288,6 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                               ),
                             ],
                           ),
-                          // MULTI-CHALLAN FINDER & LINKER (FOR 1 CHEQUE = 1, 2, 3+ CHALLANS)
-                          _buildMultiChallanLinker(provider, firms),
-                          if (!isCash)
-                            Builder(
-                              builder: (_) {
-                                final chqAmt = _parseNum(_aavelChqAmtController.text);
-                                final finalAmt = _parseNum(_finalNetAmtController.text);
-                                final diff = chqAmt - finalAmt;
-                                if (chqAmt <= 0 || finalAmt <= 0 || diff.abs() < 0.01) {
-                                  return const SizedBox.shrink();
-                                }
-                                final isShort = diff < 0;
-                                return Padding(
-                                  padding: const EdgeInsets.only(top: 8),
-                                  child: Text(
-                                    isShort
-                                        ? 'Kasar / Short Received: ${Formatters.currency(diff.abs(), showDecimals: true)} (Chq ${Formatters.currency(chqAmt)} vs Final ${Formatters.currency(finalAmt, showDecimals: true)})'
-                                        : 'Excess Received: +${Formatters.currency(diff, showDecimals: true)} (Chq ${Formatters.currency(chqAmt)} vs Final ${Formatters.currency(finalAmt, showDecimals: true)})',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: isShort
-                                          ? AppColors.amberAccent
-                                          : AppColors.cashInGreen,
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
                         ],
                       ),
                     ),
@@ -1379,35 +1359,6 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                               ),
                             ],
                           ),
-                          // MULTI-CHALLAN FINDER & LINKER (FOR 1 CHEQUE = 1, 2, 3+ CHALLANS)
-                          _buildMultiChallanLinker(provider, firms),
-                          if (!isCash)
-                            Builder(
-                              builder: (_) {
-                                final chqAmt = _parseNum(_aavelChqAmtController.text);
-                                final finalAmt = _parseNum(_finalNetAmtController.text);
-                                final diff = chqAmt - finalAmt;
-                                if (chqAmt <= 0 || finalAmt <= 0 || diff.abs() < 0.01) {
-                                  return const SizedBox.shrink();
-                                }
-                                final isShort = diff < 0;
-                                return Padding(
-                                  padding: const EdgeInsets.only(top: 8),
-                                  child: Text(
-                                    isShort
-                                        ? 'Kasar / Short Received: ${Formatters.currency(diff.abs(), showDecimals: true)} (Chq ${Formatters.currency(chqAmt)} vs Final ${Formatters.currency(finalAmt, showDecimals: true)})'
-                                        : 'Excess Received: +${Formatters.currency(diff, showDecimals: true)} (Chq ${Formatters.currency(chqAmt)} vs Final ${Formatters.currency(finalAmt, showDecimals: true)})',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: isShort
-                                          ? AppColors.amberAccent
-                                          : AppColors.cashInGreen,
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
                         ],
                       ),
                     ),
