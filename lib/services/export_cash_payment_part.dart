@@ -501,31 +501,31 @@ Future<Uint8List> _generatePaymentReceivePdfDataImpl({
 }
 
 enum PaymentReceiveField {
-  mode('Mode', false),
   receivedDate('Received Date', false),
-  receivedChqNo('Rec. Chq No.', false),
-  receivedBank('Rec. Bank', false),
-  receivedChqAmt('Rec. Chq Amt', true),
   partyName('Party Name', false),
   linkedChallans('Challan #s', false),
+  gstBillNo('GST Bill No.', false),
   designNo('Design No.', false),
   description('Description', false),
-  challanAmount('Challan Amt', true),
-  gstBillNo('GST Bill No.', false),
   billAmt('Bill Amt', true),
   disPct('Dis %', true),
   disAmt('Dis. Amt', true),
   afterDis('After Dis', true),
-  depositDate('Deposit Date', false),
-  depositChqNo('Dep. Chq No.', false),
-  depositBank('Deposit Bank', false),
   gst5Pct('GST +5%', true),
   gstTotalAmt('With GST', true),
   tdsAmt('TDS (-1%)', true),
   finalNetAmt('Final Amt', true),
   paidStatus('Paid / Unpaid', false),
   balanceDue('Pending / Bal.', true),
+  receivedChqAmt('Rec. Chq Amt', true),
+  receivedBank('Rec. Bank', false),
+  receivedChqNo('Rec. Chq No.', false),
+  depositDate('Deposit Date', false),
+  depositBank('Deposit Bank', false),
+  depositChqNo('Dep. Chq No.', false),
+  mode('Mode', false),
   firmName('Firm', false),
+  challanAmount('Challan Amt', true),
   notes('Notes', false);
 
   final String label;
@@ -729,6 +729,51 @@ Future<Uint8List> _generateCustomPaymentReceivePdfDataImpl({
     }
   }
 
+  final double tblFontSize = activeFields.length <= 8
+      ? 8.5
+      : (activeFields.length <= 12
+          ? 7.5
+          : (activeFields.length <= 16 ? 6.6 : 5.9));
+
+  double colWeight(PaymentReceiveField f) {
+    switch (f) {
+      case PaymentReceiveField.partyName:
+      case PaymentReceiveField.description:
+      case PaymentReceiveField.notes:
+        return 2.2;
+      case PaymentReceiveField.gstBillNo:
+      case PaymentReceiveField.linkedChallans:
+        return 1.9;
+      case PaymentReceiveField.designNo:
+        return 1.6;
+      case PaymentReceiveField.finalNetAmt:
+      case PaymentReceiveField.gstTotalAmt:
+      case PaymentReceiveField.billAmt:
+      case PaymentReceiveField.afterDis:
+      case PaymentReceiveField.receivedChqAmt:
+      case PaymentReceiveField.challanAmount:
+        return 1.55;
+      case PaymentReceiveField.disAmt:
+      case PaymentReceiveField.gst5Pct:
+      case PaymentReceiveField.tdsAmt:
+      case PaymentReceiveField.balanceDue:
+      case PaymentReceiveField.receivedDate:
+      case PaymentReceiveField.depositDate:
+        return 1.4;
+      case PaymentReceiveField.receivedBank:
+      case PaymentReceiveField.depositBank:
+      case PaymentReceiveField.paidStatus:
+        return 1.25;
+      case PaymentReceiveField.mode:
+      case PaymentReceiveField.firmName:
+      case PaymentReceiveField.disPct:
+        return 0.85;
+      case PaymentReceiveField.receivedChqNo:
+      case PaymentReceiveField.depositChqNo:
+        return 1.1;
+    }
+  }
+
   final rows = <pw.TableRow>[
     pw.TableRow(
       decoration: const pw.BoxDecoration(color: PdfColors.teal800),
@@ -739,7 +784,7 @@ Future<Uint8List> _generateCustomPaymentReceivePdfDataImpl({
             bold: true,
             alignRight: f.isNumeric,
             color: PdfColors.white,
-            fontSize: 8.0,
+            fontSize: tblFontSize,
           ),
       ],
     ),
@@ -755,7 +800,7 @@ Future<Uint8List> _generateCustomPaymentReceivePdfDataImpl({
               bold: f == PaymentReceiveField.finalNetAmt ||
                   f == PaymentReceiveField.partyName,
               alignRight: f.isNumeric,
-              fontSize: 8.0,
+              fontSize: tblFontSize,
             ),
         ],
       ),
@@ -768,7 +813,7 @@ Future<Uint8List> _generateCustomPaymentReceivePdfDataImpl({
             bold: true,
             alignRight: activeFields[i].isNumeric,
             color: PdfColors.teal900,
-            fontSize: 8.0,
+            fontSize: tblFontSize,
           ),
       ],
     ),
@@ -914,6 +959,10 @@ Future<Uint8List> _generateCustomPaymentReceivePdfDataImpl({
         pw.SizedBox(height: 10),
         pw.Table(
           border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
+          columnWidths: {
+            for (int i = 0; i < activeFields.length; i++)
+              i: pw.FlexColumnWidth(colWeight(activeFields[i])),
+          },
           children: rows,
         ),
       ],

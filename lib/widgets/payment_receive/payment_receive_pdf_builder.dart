@@ -42,23 +42,20 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
       List<PaymentReceiveField>.of(PaymentReceiveField.values);
 
   final Set<PaymentReceiveField> _selectedFields = {
-    PaymentReceiveField.mode,
     PaymentReceiveField.receivedDate,
-    PaymentReceiveField.receivedChqNo,
-    PaymentReceiveField.receivedBank,
-    PaymentReceiveField.receivedChqAmt,
     PaymentReceiveField.partyName,
     PaymentReceiveField.linkedChallans,
     PaymentReceiveField.gstBillNo,
     PaymentReceiveField.billAmt,
     PaymentReceiveField.disAmt,
     PaymentReceiveField.afterDis,
-    PaymentReceiveField.depositDate,
-    PaymentReceiveField.depositBank,
     PaymentReceiveField.gst5Pct,
     PaymentReceiveField.gstTotalAmt,
     PaymentReceiveField.tdsAmt,
     PaymentReceiveField.finalNetAmt,
+    PaymentReceiveField.paidStatus,
+    PaymentReceiveField.depositDate,
+    PaymentReceiveField.depositBank,
     PaymentReceiveField.firmName,
   };
 
