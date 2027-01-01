@@ -28,6 +28,7 @@ import 'parties_view.dart';
 import 'payment_receive_view.dart';
 import 'pdf_bill_studio_view.dart';
 import 'recycle_bin_view.dart';
+import 'repeated_designs_view.dart';
 import 'settings_view.dart';
 import 'summary_reports_view.dart';
 
@@ -279,6 +280,7 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
       8 => const PaymentReceiveView(),
       9 => const BanksView(),
       10 => const PdfBillStudioView(initialTab: 1),
+      11 => const RepeatedDesignsView(),
       _ => const ChallanListView(),
     };
 
@@ -691,6 +693,15 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                   activeIcon: Icons.people,
                   label: AppStrings.navParties,
                   badge: '${provider.parties.length}',
+                  isCollapsed: isCollapsed,
+                  isDrawer: isDrawer,
+                ),
+                _buildNavItem(
+                  index: 11,
+                  icon: Icons.design_services_outlined,
+                  activeIcon: Icons.design_services,
+                  label: 'Designs',
+                  badge: '${provider.repeatedDesigns.length}',
                   isCollapsed: isCollapsed,
                   isDrawer: isDrawer,
                 ),

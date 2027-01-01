@@ -243,6 +243,7 @@ extension ChallanProviderBackupExt on ChallanProvider {
       final parsedCashSections = <String>[];
       final parsedDeletedCashSections = <DeletedCashBookSection>[];
       final parsedPaymentReceives = <PaymentReceiveEntry>[];
+      final parsedRepeatedDesigns = <RepeatedDesign>[];
       final parsedFirms = <FirmAccount>[];
       double? parsedCashLimit;
 
@@ -330,6 +331,23 @@ extension ChallanProviderBackupExt on ChallanProvider {
             }
           }
         }
+        final rawRepDesigns = decoded['repeatedDesigns'];
+        if (rawRepDesigns is List) {
+          for (final item in rawRepDesigns) {
+            if (item is Map) {
+              try {
+                final rd = RepeatedDesign.fromJson(
+                  Map<String, dynamic>.from(item),
+                );
+                if (rd.designNo.isNotEmpty && rd.partyName.isNotEmpty) {
+                  parsedRepeatedDesigns.add(rd);
+                }
+              } catch (e) {
+                debugPrint('Backup skipped invalid RepeatedDesign: $e');
+              }
+            }
+          }
+        }
         final rawFirms = decoded['firms'];
         if (rawFirms is List) {
           for (final item in rawFirms) {
@@ -354,6 +372,7 @@ extension ChallanProviderBackupExt on ChallanProvider {
           parsedBanks.isEmpty &&
           parsedCashBook.isEmpty &&
           parsedPaymentReceives.isEmpty &&
+          parsedRepeatedDesigns.isEmpty &&
           brandingMap == null) {
         return BackupAnalysisResult(
           isValid: false,
@@ -374,6 +393,7 @@ extension ChallanProviderBackupExt on ChallanProvider {
         cashBookSections: parsedCashSections,
         deletedCashBookSections: parsedDeletedCashSections,
         paymentReceiveEntries: parsedPaymentReceives,
+        repeatedDesigns: parsedRepeatedDesigns,
         firms: parsedFirms,
         cashBookAlertLimit: parsedCashLimit,
         branding: brandingMap,
@@ -576,6 +596,16 @@ extension ChallanProviderBackupExt on ChallanProvider {
       dedupPayRec.sort((a, b) => b.aavelDate.compareTo(a.aavelDate));
       _paymentReceiveEntries = dedupPayRec;
       await _storage.savePaymentReceiveEntries(_paymentReceiveEntries);
+      final dedupRepDesigns = <RepeatedDesign>[];
+      for (final rd in analysis.repeatedDesigns) {
+        if (!dedupRepDesigns.any(
+          (x) => x.id == rd.id || x.identityKey == rd.identityKey,
+        )) {
+          dedupRepDesigns.add(rd);
+        }
+      }
+      _repeatedDesigns = dedupRepDesigns;
+      await _storage.saveRepeatedDesigns(_repeatedDesigns);
       if (analysis.cashBookAlertLimit != null) {
         _cashBookAlertLimit = analysis.cashBookAlertLimit!;
         await _storage.setCashBookAlertLimit(_cashBookAlertLimit);
@@ -887,6 +917,21 @@ extension ChallanProviderBackupExt on ChallanProvider {
           await _storage.savePaymentReceiveEntries(_paymentReceiveEntries);
         }
       }
+      if (analysis.repeatedDesigns.isNotEmpty) {
+        bool rdChanged = false;
+        for (final rd in analysis.repeatedDesigns) {
+          final exists = _repeatedDesigns.any(
+            (x) => x.id == rd.id || x.identityKey == rd.identityKey,
+          );
+          if (!exists) {
+            _repeatedDesigns.add(rd);
+            rdChanged = true;
+          }
+        }
+        if (rdChanged) {
+          await _storage.saveRepeatedDesigns(_repeatedDesigns);
+        }
+      }
 
       await addAuditLog(AuditLogEntry(
         id: _uuid.v4(),
@@ -1061,6 +1106,7 @@ extension ChallanProviderBackupExt on ChallanProvider {
     _deletedCashBookSections = [];
     _cashBookAlertLimit = 0.0;
     _paymentReceiveEntries = [];
+    _repeatedDesigns = [];
     _firms = [];
     _lastMergeUndoSnapshot = null;
     _lastUsedChallanDate = null;

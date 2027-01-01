@@ -12,6 +12,7 @@ extension StorageServiceBackupExt on StorageService {
       loadBankAccounts(),
       loadCashBookEntries(),
       loadPaymentReceiveEntries(),
+      loadRepeatedDesigns(),
     ]);
 
     final parties = results[0] as List<Party>;
@@ -22,6 +23,7 @@ extension StorageServiceBackupExt on StorageService {
     final banks = results[5] as List<BankAccount>;
     final cashBook = results[6] as List<CashBookEntry>;
     final paymentReceives = results[7] as List<PaymentReceiveEntry>;
+    final repeatedDesigns = results[8] as List<RepeatedDesign>;
 
     final usersStr = _prefs.getString(StorageService._keyUsers) ?? '[]';
     final permissionsStr = _prefs.getString(StorageService._keyRolePermissions) ?? '{}';
@@ -61,6 +63,7 @@ extension StorageServiceBackupExt on StorageService {
       'cashBookAlertLimit': cashBookAlertLimit,
       'paymentReceiveEntries':
           paymentReceives.map((e) => e.toJson()).toList(),
+      'repeatedDesigns': repeatedDesigns.map((d) => d.toJson()).toList(),
       'firms': loadFirms().map((f) => f.toJson()).toList(),
       'branding': {
         'companyName': companyName,
@@ -494,6 +497,7 @@ extension StorageServiceBackupExt on StorageService {
     await _db.replaceAllBanks([]);
     await _db.replaceAllCashBookEntries([]);
     await _db.replaceAllPaymentReceiveEntries([]);
+    await _db.replaceAllRepeatedDesigns([]);
     await _prefs.remove(StorageService._keyParties);
     await _prefs.remove(StorageService._keyChallans);
     await _prefs.remove(StorageService._keyFirstRun);
@@ -512,6 +516,7 @@ extension StorageServiceBackupExt on StorageService {
     await _prefs.remove(StorageService._keyDeletedCashBookSections);
     await _prefs.remove(StorageService._keyCashBookAlertLimit);
     await _prefs.remove(StorageService._keyPaymentReceiveEntries);
+    await _prefs.remove(StorageService._keyRepeatedDesigns);
     await _prefs.remove(StorageService._keyFirms);
     await _prefs.remove(StorageService._keyLastMergeUndoSnapshot);
     await _prefs.remove(StorageService._keyLastUsedChallanDate);

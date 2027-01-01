@@ -15,6 +15,7 @@ import '../models/income_expense_entry.dart';
 import '../models/ledger_category_item.dart';
 import '../models/party.dart';
 import '../models/payment_receive_entry.dart';
+import '../models/repeated_design.dart';
 
 part 'storage_backup_part.dart';
 
@@ -71,6 +72,7 @@ class StorageService {
   static const String _keyUiScale = 'om_ui_scale_v1';
   static const String _keyLastMergeUndoSnapshot = 'om_last_merge_undo_snapshot_v1';
   static const String _keyAutoBackupEnabled = 'om_auto_backup_enabled_v1';
+  static const String _keyRepeatedDesigns = 'om_repeated_designs_v1';
 
   late SharedPreferences _prefs;
   final DatabaseHelper _db;
@@ -1183,4 +1185,11 @@ class StorageService {
     await _prefs.setString(_keyLastUsedChallanDate, date.toIso8601String());
   }
 
+  Future<List<RepeatedDesign>> loadRepeatedDesigns() async {
+    return _db.loadRepeatedDesigns();
+  }
+
+  Future<void> saveRepeatedDesigns(List<RepeatedDesign> items) async {
+    await _db.replaceAllRepeatedDesigns(items);
+  }
 }

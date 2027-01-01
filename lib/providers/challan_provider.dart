@@ -12,6 +12,7 @@ import '../models/income_expense_entry.dart';
 import '../models/ledger_category_item.dart';
 import '../models/party.dart';
 import '../models/payment_receive_entry.dart';
+import '../models/repeated_design.dart';
 import '../services/app_icon_service.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
@@ -23,6 +24,7 @@ part 'challan_provider_analytics_part.dart';
 part 'challan_provider_merge_part.dart';
 part 'challan_provider_backup_part.dart';
 part 'challan_provider_seed_part.dart';
+part 'challan_provider_repeated_designs_part.dart';
 
 class ChallanProvider extends ChangeNotifier {
   final StorageService _storage;
@@ -143,6 +145,7 @@ class ChallanProvider extends ChangeNotifier {
   List<String> _cashBookSections = [CashBookEntry.defaultSection];
   List<DeletedCashBookSection> _deletedCashBookSections = [];
   List<PaymentReceiveEntry> _paymentReceiveEntries = [];
+  List<RepeatedDesign> _repeatedDesigns = [];
   List<FirmAccount> _firms = FirmAccount.defaultFirms();
   double _cashBookAlertLimit = 0.0;
   ({
@@ -162,6 +165,10 @@ class ChallanProvider extends ChangeNotifier {
       List.unmodifiable(_paymentReceiveEntries.where((e) => !e.isDeleted));
   List<PaymentReceiveEntry> get deletedPaymentReceives =>
       List.unmodifiable(_paymentReceiveEntries.where((e) => e.isDeleted));
+  List<RepeatedDesign> get repeatedDesigns =>
+      List.unmodifiable(_repeatedDesigns.where((d) => !d.isDeleted));
+  List<RepeatedDesign> get deletedRepeatedDesigns =>
+      List.unmodifiable(_repeatedDesigns.where((d) => d.isDeleted));
 
   ChallanProvider(this._storage);
 
@@ -209,7 +216,8 @@ class ChallanProvider extends ChangeNotifier {
   int get recycleBinCount =>
       deletedChallans.length +
       deletedParties.length +
-      deletedPaymentReceives.length;
+      deletedPaymentReceives.length +
+      deletedRepeatedDesigns.length;
   List<AuditLogEntry> get auditLogs => List.unmodifiable(_auditLogs);
 
   bool get isDarkMode => _isDarkMode;
@@ -587,6 +595,7 @@ class ChallanProvider extends ChangeNotifier {
     _paymentReceiveEntries = (await _storage.loadPaymentReceiveEntries())
       ..sort((a, b) => b.aavelDate.compareTo(a.aavelDate));
     _firms = _storage.loadFirms();
+    _repeatedDesigns = await _storage.loadRepeatedDesigns();
     _lastMergeUndoSnapshot = _storage.loadLastMergeUndoSnapshot();
 
     if (!_storage.isCleanDataMigrated) {

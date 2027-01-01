@@ -11,6 +11,7 @@ import '../utils/challan_form_helpers.dart';
 import '../utils/formatters.dart';
 import '../utils/invoice_calculator.dart';
 import 'add_edit_party_dialog.dart';
+import 'challan_form/challan_design_autocomplete.dart';
 import 'challan_form/challan_gst_section.dart';
 import 'challan_form/challan_party_autocomplete.dart';
 import 'challan_form/challan_payment_section.dart';

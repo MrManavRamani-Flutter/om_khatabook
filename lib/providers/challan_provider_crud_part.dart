@@ -697,18 +697,22 @@ extension ChallanProviderCrudExt on ChallanProvider {
   Future<void> emptyRecycleBin({String performedBy = 'OM MAVTAR', String userRole = 'MASTER'}) async {
     final deletedIncomeExpenseCount = _incomeExpenseEntries.where((e) => e.isDeleted).length;
     final deletedPrCount = _paymentReceiveEntries.where((e) => e.isDeleted).length;
+    final deletedRdCount = _repeatedDesigns.where((d) => d.isDeleted).length;
     final count = deletedChallans.length +
         deletedParties.length +
         deletedIncomeExpenseCount +
-        deletedPrCount;
+        deletedPrCount +
+        deletedRdCount;
     _challans.removeWhere((c) => c.isDeleted);
     _parties.removeWhere((p) => p.isDeleted);
     _incomeExpenseEntries.removeWhere((e) => e.isDeleted);
     _paymentReceiveEntries.removeWhere((e) => e.isDeleted);
+    _repeatedDesigns.removeWhere((d) => d.isDeleted);
     await _storage.saveChallans(_challans);
     await _storage.saveParties(_parties);
     await _storage.saveIncomeExpenseEntries(_incomeExpenseEntries);
     await _storage.savePaymentReceiveEntries(_paymentReceiveEntries);
+    await _storage.saveRepeatedDesigns(_repeatedDesigns);
 
     await logAction(
       action: AuditAction.permanentDelete,

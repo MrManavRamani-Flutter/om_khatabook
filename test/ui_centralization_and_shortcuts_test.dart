@@ -2304,7 +2304,99 @@ void main() {
       expect(provider.cashBookEntries.isEmpty, isTrue);
       expect(provider.firms.isEmpty, isTrue);
       expect(provider.bankAccounts.isEmpty, isTrue);
+      expect(provider.repeatedDesigns.isEmpty, isTrue);
+      expect(provider.deletedRepeatedDesigns.isEmpty, isTrue);
       expect(provider.recycleBinCount, 0);
+    });
+
+    test('RepeatedDesigns CRUD, duplicate guard, party filter, backup merge/replace, recycle bin, and clearAllAppData', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      final provider = ChallanProvider(storage);
+      await provider.initialize();
+
+      final p1 = await provider.addParty(name: 'ALPHA FABRICS');
+      final p2 = await provider.addParty(name: 'BETA TEXTILES');
+
+      // 1. Add & duplicate guard
+      final d1 = (await provider.addRepeatedDesign(
+        partyId: p1.id,
+        partyName: p1.name,
+        designNo: 'D-101',
+        size: '18 to 40',
+        description: 'SEQ TOP',
+        fixedRate: 250,
+      ))!;
+      final d2 = (await provider.addRepeatedDesign(
+        partyId: p2.id,
+        partyName: p2.name,
+        designNo: 'D-202',
+        size: '',
+        description: 'DUPATTA',
+        fixedRate: 180,
+      ))!;
+      expect(provider.repeatedDesigns.length, 2);
+      final dup = await provider.addRepeatedDesign(
+        partyId: p1.id,
+        partyName: p1.name,
+        designNo: 'd-101',
+        size: '18 to 40',
+        description: 'DUP',
+        fixedRate: 300,
+      );
+      expect(dup, isNull);
+      expect(provider.repeatedDesigns.length, 2);
+
+      // 2. Party filter
+      final p1Designs = provider.repeatedDesignsForParty(
+        partyId: p1.id,
+        partyName: p1.name,
+      );
+      expect(p1Designs.map((e) => e.id).toList(), [d1.id]);
+
+      // 3. Update
+      await provider.updateRepeatedDesign(
+        d1.copyWith(fixedRate: 275, description: 'SEQ TOP UPDATED'),
+      );
+      expect(provider.repeatedDesigns.firstWhere((e) => e.id == d1.id).fixedRate, 275);
+
+      // 4. Backup export + analyze + merge deduplication + replace
+      final backupJson = await storage.exportBackupJson();
+      final analysis = provider.analyzeBackupJson(backupJson);
+      expect(analysis.repeatedDesigns.length, 2);
+
+      // Soft delete d2 -> Recycle Bin -> Restore
+      await provider.deleteRepeatedDesign(d2.id);
+      expect(provider.repeatedDesigns.length, 1);
+      expect(provider.deletedRepeatedDesigns.length, 1);
+      await provider.restoreRepeatedDesign(d2.id);
+      expect(provider.repeatedDesigns.length, 2);
+      expect(provider.deletedRepeatedDesigns.isEmpty, isTrue);
+
+      // Merge backup should not duplicate existing designs
+      await provider.importBackupWithStrategy(
+        jsonString: backupJson,
+        mode: BackupImportMode.merge,
+      );
+      expect(provider.repeatedDesigns.length, 2);
+
+      // Clear & Replace restore
+      await provider.clearAllAppData();
+      expect(provider.repeatedDesigns.isEmpty, isTrue);
+      await provider.importBackupWithStrategy(
+        jsonString: backupJson,
+        mode: BackupImportMode.replace,
+      );
+      expect(provider.repeatedDesigns.length, 2);
+
+      // Bulk delete & clearAllAppData
+      await provider.deleteMultipleRepeatedDesigns([d1.id, d2.id]);
+      expect(provider.repeatedDesigns.isEmpty, isTrue);
+      expect(provider.deletedRepeatedDesigns.length, 2);
+      await provider.clearAllAppData();
+      expect(provider.repeatedDesigns.isEmpty, isTrue);
+      expect(provider.deletedRepeatedDesigns.isEmpty, isTrue);
     });
   });
 }

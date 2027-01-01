@@ -5,6 +5,7 @@ import '../constants/app_strings.dart';
 import '../models/challan_entry.dart';
 import '../models/party.dart';
 import '../models/payment_receive_entry.dart';
+import '../models/repeated_design.dart';
 import '../providers/auth_provider.dart';
 import '../providers/challan_provider.dart';
 import '../services/export_service.dart';
@@ -29,6 +30,7 @@ class _RecycleBinViewState extends State<RecycleBinView> {
   int _selectedChallanIdx = -1;
   int _selectedPartyIdx = -1;
   int _selectedPaymentIdx = -1;
+  int _selectedDesignIdx = -1;
 
   Future<void> _shareRecycleBinPdf(BuildContext context) async {
     final provider = context.read<ChallanProvider>();
@@ -59,6 +61,15 @@ class _RecycleBinViewState extends State<RecycleBinView> {
         '${pr.partyName} (${pr.gstBillNo.isEmpty ? pr.paymentMode.toUpperCase() : pr.gstBillNo})',
         'Rs. ${Formatters.currencyPdf(pr.effectiveFinalAmount)}',
         pr.deletedAt != null ? _dateFormat.format(pr.deletedAt!) : '-',
+      ]);
+    }
+    for (final rd in provider.deletedRepeatedDesigns) {
+      rows.add([
+        '${idx++}',
+        'Design',
+        '${rd.designNo} - ${rd.partyName}',
+        'Rs. ${Formatters.currencyPdf(rd.fixedRate)}',
+        rd.deletedAt != null ? _dateFormat.format(rd.deletedAt!) : '-',
       ]);
     }
     await ExportService.shareGenericTablePdf(
@@ -148,12 +159,15 @@ class _RecycleBinViewState extends State<RecycleBinView> {
     final deletedChallans = provider.deletedChallans;
     final deletedParties = provider.deletedParties;
     final deletedPayments = provider.deletedPaymentReceives;
-    final totalDeleted =
-        deletedChallans.length + deletedParties.length + deletedPayments.length;
+    final deletedDesigns = provider.deletedRepeatedDesigns;
+    final totalDeleted = deletedChallans.length +
+        deletedParties.length +
+        deletedPayments.length +
+        deletedDesigns.length;
     final isMobile = MediaQuery.of(context).size.width < 600;
 
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
         appBar: AppBar(
           title: Column(
@@ -226,6 +240,16 @@ class _RecycleBinViewState extends State<RecycleBinView> {
                     const Icon(Icons.payments_outlined, size: 18),
                     const SizedBox(width: 8),
                     Text('Deleted Payments (${deletedPayments.length})'),
+                  ],
+                ),
+              ),
+              Tab(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.design_services_outlined, size: 18),
+                    const SizedBox(width: 8),
+                    Text('Deleted Designs (${deletedDesigns.length})'),
                   ],
                 ),
               ),
@@ -596,6 +620,109 @@ class _RecycleBinViewState extends State<RecycleBinView> {
                               );
                               if (!ok || !context.mounted) return;
                               await provider.permanentlyDeletePaymentReceiveEntry(pr.id);
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.all(isMobile ? 10 : 16),
+              child: AppExcelDataGrid<RepeatedDesign>(
+                items: deletedDesigns,
+                minWidth: 720,
+                selectedIndex: _selectedDesignIdx,
+                onSelectIndex: (i) => setState(() => _selectedDesignIdx = i),
+                emptyMessage: 'No deleted Repeated Designs in Recycle Bin.',
+                columns: [
+                  AppExcelColumn<RepeatedDesign>(
+                    label: '#',
+                    fixedWidth: 42,
+                    align: TextAlign.center,
+                    cellBuilder: (_, _, i) => Text('${i + 1}', style: const TextStyle(fontSize: 12)),
+                  ),
+                  AppExcelColumn<RepeatedDesign>(
+                    label: 'PARTY',
+                    flex: 2,
+                    cellBuilder: (_, rd, _) => Text(
+                      rd.partyName,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  AppExcelColumn<RepeatedDesign>(
+                    label: 'DESIGN NO.',
+                    flex: 2,
+                    cellBuilder: (_, rd, _) => Text(
+                      rd.size.isNotEmpty ? '${rd.designNo} (${rd.size})' : rd.designNo,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  AppExcelColumn<RepeatedDesign>(
+                    label: 'RATE',
+                    fixedWidth: 96,
+                    align: TextAlign.right,
+                    cellBuilder: (_, rd, _) => Text(
+                      Formatters.currency(rd.fixedRate),
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  AppExcelColumn<RepeatedDesign>(
+                    label: 'DELETED ON',
+                    fixedWidth: 120,
+                    cellBuilder: (_, rd, _) => Text(
+                      rd.deletedAt != null ? _dateTimeFormat.format(rd.deletedAt!) : '-',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                  AppExcelColumn<RepeatedDesign>(
+                    label: 'ACTIONS',
+                    fixedWidth: 90,
+                    cellBuilder: (_, rd, _) => Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (auth.canRestoreFromBin)
+                          IconButton(
+                            tooltip: 'Restore',
+                            icon: Icon(Icons.restore, size: 17, color: AppColors.primary),
+                            constraints: const BoxConstraints(),
+                            padding: const EdgeInsets.all(4),
+                            onPressed: () async {
+                              await provider.restoreRepeatedDesign(rd.id);
+                              if (context.mounted) {
+                                AppSnackBar.show(
+                                  context,
+                                  message: 'Design "${rd.designNo}" restored.',
+                                );
+                              }
+                            },
+                          ),
+                        if (auth.canPurgeRecycleBin)
+                          IconButton(
+                            tooltip: AppStrings.deletePermanently,
+                            icon: const Icon(
+                              Icons.delete_forever,
+                              size: 17,
+                              color: AppColors.warningText,
+                            ),
+                            constraints: const BoxConstraints(),
+                            padding: const EdgeInsets.all(4),
+                            onPressed: () async {
+                              final ok = await promptPasswordConfirmation(
+                                context,
+                                title: 'Permanently Erase Design',
+                                message:
+                                    'Permanently delete Repeated Design "${rd.designNo}" for "${rd.partyName}"?',
+                                actionLabel: 'Delete Permanently',
+                                icon: Icons.delete_forever,
+                                iconColor: AppColors.warningText,
+                              );
+                              if (!ok || !context.mounted) return;
+                              await provider.permanentlyDeleteRepeatedDesign(rd.id);
                             },
                           ),
                       ],

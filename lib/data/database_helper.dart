@@ -12,12 +12,13 @@ import '../models/income_expense_entry.dart';
 import '../models/ledger_category_item.dart';
 import '../models/party.dart';
 import '../models/payment_receive_entry.dart';
+import '../models/repeated_design.dart';
 
 /// Indexed SQLite persistence engine for 1,00,000–10,00,000+ records.
 /// Uses `sqflite_common_ffi` on macOS/Windows/Linux and supports isolated
 /// in-memory databases during `flutter test`.
 class DatabaseHelper {
-  static const int _dbVersion = 2;
+  static const int _dbVersion = 3;
   static const String _dbFileName = 'om_khatabook_v3.db';
 
   Database? _db;
@@ -170,12 +171,34 @@ class DatabaseHelper {
       'CREATE INDEX idx_audit_ts ON audit_logs (timestamp_ms DESC)',
     );
     await _createPaymentReceiveTable(db);
+    await _createRepeatedDesignsTable(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
       await _createPaymentReceiveTable(db);
     }
+    if (oldVersion < 3) {
+      await _createRepeatedDesignsTable(db);
+    }
+  }
+
+  Future<void> _createRepeatedDesignsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS repeated_designs (
+        id TEXT PRIMARY KEY,
+        party_id TEXT NOT NULL,
+        party_name TEXT NOT NULL,
+        design_no TEXT NOT NULL,
+        json_data TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_rep_designs_party ON repeated_designs (party_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_rep_designs_party_name ON repeated_designs (party_name)',
+    );
   }
 
   Future<void> _createPaymentReceiveTable(Database db) async {
@@ -767,6 +790,49 @@ class DatabaseHelper {
             'party_name': e.partyName,
             'firm_name': e.firmName,
             'json_data': jsonEncode(e.toJson()),
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      await batch.commit(noResult: true);
+    });
+  }
+
+  // --- REPEATED DESIGNS MASTER ---
+
+  Future<List<RepeatedDesign>> loadRepeatedDesigns() async {
+    final db = await database;
+    final rows = await db.query(
+      'repeated_designs',
+      columns: ['json_data'],
+      orderBy: 'party_name ASC, design_no ASC',
+    );
+    final result = <RepeatedDesign>[];
+    for (final row in rows) {
+      try {
+        final map = jsonDecode(row['json_data'] as String) as Map<String, dynamic>;
+        result.add(RepeatedDesign.fromJson(map));
+      } catch (e) {
+        debugPrint('SQLite repeated design decode warning: $e');
+      }
+    }
+    return result;
+  }
+
+  Future<void> replaceAllRepeatedDesigns(List<RepeatedDesign> items) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('repeated_designs');
+      final batch = txn.batch();
+      for (final d in items) {
+        batch.insert(
+          'repeated_designs',
+          {
+            'id': d.id,
+            'party_id': d.partyId,
+            'party_name': d.partyName,
+            'design_no': d.designNo,
+            'json_data': jsonEncode(d.toJson()),
           },
           conflictAlgorithm: ConflictAlgorithm.replace,
         );

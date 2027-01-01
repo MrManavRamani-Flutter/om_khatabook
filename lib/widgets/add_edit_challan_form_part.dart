@@ -62,27 +62,25 @@ extension _AddEditChallanFormExt on _AddEditChallanDialogState {
       validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
     );
 
-    final designNoField = TextFormField(
-      validator: (_) => null,
+    final partyDesigns = context.watch<ChallanProvider>().repeatedDesignsForParty(
+      partyId: _selectedParty?.id,
+      partyName: _selectedParty?.name ?? _partySearchController.text,
+    );
+
+    final designNoField = ChallanDesignAutocompleteField(
       controller: _designNoController,
-      textInputAction: TextInputAction.next,
-      onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
-      style: TextStyle(fontSize: useExcelRow ? 12.5 : 13),
-      inputFormatters: const [
-        DynamicCaseTextInputFormatter(TextCasingStyle.uppercase),
-      ],
-      textCapitalization: TextCapitalization.characters,
-      decoration: InputDecoration(
-        labelText: useExcelRow ? 'Design' : 'Design No.',
-        isDense: true,
-        labelStyle: useExcelRow ? compactLabelStyle : null,
-        floatingLabelStyle: useExcelRow ? compactFloatingLabelStyle : null,
-        hintStyle: useExcelRow ? compactHintStyle : null,
-        contentPadding: useExcelRow ? compactPadding : null,
-        prefixIcon:
-            useExcelRow ? null : const Icon(Icons.style_outlined, size: 17),
-        hintText: 'D-101',
-      ),
+      designs: partyDesigns,
+      casingStyle: casingStyle,
+      useCompact: useExcelRow,
+      onDesignSelected: (d) {
+        final upper = d.designNo.trim().toUpperCase();
+        _designNoController.text = upper;
+        _descriptionController.text = casingStyle.apply(d.description);
+        _sizeController.text = casingStyle.apply(d.size);
+        _rateController.text = _formatCleanAmount(d.fixedRate);
+        _lastSyncedPrimaryDesign = upper;
+        _onQtyOrRateChanged();
+      },
       onChanged: (val) {
         final upper = val.trim().toUpperCase();
         for (final extra in _extraItems) {

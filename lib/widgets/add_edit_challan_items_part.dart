@@ -221,26 +221,25 @@ extension _AddEditChallanItemsExt on _AddEditChallanDialogState {
       ),
     );
 
+    final partyDesigns = context.watch<ChallanProvider>().repeatedDesignsForParty(
+      partyId: _selectedParty?.id,
+      partyName: _selectedParty?.name ?? _partySearchController.text,
+    );
+
     final designField = FocusTraversalOrder(
       order: NumericFocusOrder(7.01 + index * 0.05),
-      child: TextFormField(
-        validator: (_) => null,
+      child: ChallanDesignAutocompleteField(
         controller: item.designNoController,
-        textInputAction: TextInputAction.next,
-        onFieldSubmitted: (_) => FocusScope.of(context).nextFocus(),
-        style: TextStyle(fontSize: useCompact ? 12.5 : 13),
-        inputFormatters: const [
-          DynamicCaseTextInputFormatter(TextCasingStyle.uppercase),
-        ],
-        textCapitalization: TextCapitalization.characters,
-        decoration: InputDecoration(
-          labelText: useCompact ? 'Design' : 'Design No.',
-          isDense: true,
-          labelStyle: useCompact ? lbl : null,
-          floatingLabelStyle: useCompact ? flt : null,
-          contentPadding: useCompact ? pad : null,
-          hintText: 'D-101',
-        ),
+        designs: partyDesigns,
+        casingStyle: casingStyle,
+        useCompact: useCompact,
+        onDesignSelected: (d) {
+          item.designNoController.text = d.designNo.trim().toUpperCase();
+          item.descriptionController.text = casingStyle.apply(d.description);
+          item.sizeController.text = casingStyle.apply(d.size);
+          item.rateController.text = _formatCleanAmount(d.fixedRate);
+          _onExtraItemQtyOrRateChanged(item);
+        },
       ),
     );
 
