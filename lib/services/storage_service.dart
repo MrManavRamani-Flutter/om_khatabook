@@ -980,9 +980,6 @@ class StorageService {
   static const String _keyPdfPreviewZoom = 'om_payment_pdf_preview_zoom_v1';
   static const String _keyPdfSidebarWidth = 'om_payment_pdf_sidebar_width_v1';
 
-  static const String _keyPdfPreviewZoom = 'om_payment_pdf_preview_zoom_v1';
-  static const String _keyPdfSidebarWidth = 'om_payment_pdf_sidebar_width_v1';
-
   double loadPaymentPdfPreviewZoom() =>
       (_prefs.getDouble(_keyPdfPreviewZoom) ?? 1.0).clamp(0.5, 1.3);
 
