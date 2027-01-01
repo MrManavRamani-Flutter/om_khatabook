@@ -179,11 +179,12 @@ Future<void> showAppRightFilterDrawer(
   );
 }
 
-/// Reusable column visibility + reset width section for the Right Filter Drawer.
+/// Reusable column visibility + drag-reorder + reset width section for the Right Filter Drawer.
 class AppGridColumnsSection extends StatelessWidget {
   final List<String> allColumns;
   final Set<String> hiddenColumns;
   final ValueChanged<String> onToggleColumn;
+  final void Function(int oldIndex, int newIndex)? onReorderColumn;
   final VoidCallback onResetColumns;
 
   const AppGridColumnsSection({
@@ -191,6 +192,7 @@ class AppGridColumnsSection extends StatelessWidget {
     required this.allColumns,
     required this.hiddenColumns,
     required this.onToggleColumn,
+    this.onReorderColumn,
     required this.onResetColumns,
   });
 
@@ -207,7 +209,7 @@ class AppGridColumnsSection extends StatelessWidget {
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                'Visible Columns ($visibleCount/${allColumns.length})',
+                'Columns & Order ($visibleCount/${allColumns.length})',
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.bold,
@@ -218,28 +220,121 @@ class AppGridColumnsSection extends StatelessWidget {
             TextButton(
               onPressed: onResetColumns,
               child: const Text(
-                'Show All & Reset Widths',
+                'Reset All',
                 style: TextStyle(fontSize: 11),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: allColumns.map((label) {
-            final isVisible = !hiddenColumns.contains(label);
-            return FilterChip(
-              label: Text(label, style: const TextStyle(fontSize: 11.5)),
-              selected: isVisible,
-              visualDensity: VisualDensity.compact,
-              onSelected: (_) {
-                if (isVisible && visibleCount <= 1) return;
-                onToggleColumn(label);
-              },
-            );
-          }).toList(),
+        Text(
+          'Drag handle to reorder • Tick to show/hide',
+          style: TextStyle(
+            fontSize: 10.5,
+            color: AppColors.mutedBodyText(context),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          height: 300,
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: AppColors.dividerLine(context, alpha: 0.25),
+            ),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: ReorderableListView.builder(
+            buildDefaultDragHandles: false,
+            itemCount: allColumns.length,
+            onReorder: (oldIndex, newIndex) {
+              onReorderColumn?.call(oldIndex, newIndex);
+            },
+            itemBuilder: (context, index) {
+              final label = allColumns[index];
+              final isVisible = !hiddenColumns.contains(label);
+              return Container(
+                key: ValueKey('grid_col_$label'),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: AppColors.dividerLine(context, alpha: 0.1),
+                    ),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    if (onReorderColumn != null)
+                      ReorderableDragStartListener(
+                        index: index,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 8,
+                          ),
+                          child: Icon(
+                            Icons.drag_indicator_rounded,
+                            size: 16,
+                            color: AppColors.mutedBodyText(context),
+                          ),
+                        ),
+                      )
+                    else
+                      const SizedBox(width: 8),
+                    Checkbox(
+                      value: isVisible,
+                      visualDensity: VisualDensity.compact,
+                      onChanged: (_) {
+                        if (isVisible && visibleCount <= 1) return;
+                        onToggleColumn(label);
+                      },
+                    ),
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight:
+                              isVisible ? FontWeight.w600 : FontWeight.normal,
+                          color: isVisible
+                              ? null
+                              : AppColors.mutedBodyText(context),
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (onReorderColumn != null) ...[
+                      IconButton(
+                        icon: const Icon(Icons.arrow_upward_rounded, size: 14),
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 26,
+                          minHeight: 26,
+                        ),
+                        tooltip: 'Move up',
+                        onPressed: index > 0
+                            ? () => onReorderColumn!(index, index - 1)
+                            : null,
+                      ),
+                      IconButton(
+                        icon:
+                            const Icon(Icons.arrow_downward_rounded, size: 14),
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 26,
+                          minHeight: 26,
+                        ),
+                        tooltip: 'Move down',
+                        onPressed: index < allColumns.length - 1
+                            ? () => onReorderColumn!(index, index + 2)
+                            : null,
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            },
+          ),
         ),
       ],
     );

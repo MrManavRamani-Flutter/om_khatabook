@@ -1241,8 +1241,19 @@ class StorageService {
     await _prefs.setStringList('om_grid_hidden_$gridId', hiddenLabels);
   }
 
+  List<String>? loadGridColumnOrder(String gridId) =>
+      _prefs.getStringList('om_grid_order_$gridId');
+
+  Future<void> saveGridColumnOrder(
+    String gridId,
+    List<String> orderedLabels,
+  ) async {
+    await _prefs.setStringList('om_grid_order_$gridId', orderedLabels);
+  }
+
   Future<void> resetGridPreferences(String gridId) async {
     await _prefs.remove('om_grid_widths_$gridId');
     await _prefs.remove('om_grid_hidden_$gridId');
+    await _prefs.remove('om_grid_order_$gridId');
   }
 }

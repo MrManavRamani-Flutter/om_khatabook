@@ -59,6 +59,7 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
     'ACTIONS',
   ];
   final Set<String> _hiddenColumns = {};
+  final List<String> _columnOrder = List<String>.of(_allGridColumns);
   int _gridRevision = 0;
 
   @override
@@ -66,11 +67,22 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
     super.initState();
     AppShortcuts.registerSearchFocus(_searchFocusNode);
     try {
-      final savedHidden = context
-          .read<StorageService>()
-          .loadGridHiddenColumns(_gridPersistenceKey);
+      final storage = context.read<StorageService>();
+      final savedHidden = storage.loadGridHiddenColumns(_gridPersistenceKey);
       if (savedHidden != null) {
         _hiddenColumns.addAll(savedHidden);
+      }
+      final savedOrder = storage.loadGridColumnOrder(_gridPersistenceKey);
+      if (savedOrder != null && savedOrder.isNotEmpty) {
+        final merged = <String>[
+          for (final l in savedOrder)
+            if (_allGridColumns.contains(l)) l,
+          for (final l in _allGridColumns)
+            if (!savedOrder.contains(l)) l,
+        ];
+        _columnOrder
+          ..clear()
+          ..addAll(merged);
       }
     } catch (_) {}
   }
@@ -262,7 +274,7 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
             ),
             const Divider(height: 24),
             AppGridColumnsSection(
-              allColumns: _allGridColumns,
+              allColumns: _columnOrder,
               hiddenColumns: _hiddenColumns,
               onToggleColumn: (label) {
                 setState(() {
@@ -280,9 +292,26 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                 } catch (_) {}
                 setDrawerState(() {});
               },
+              onReorderColumn: (oldIndex, newIndex) {
+                setState(() {
+                  if (newIndex > oldIndex) newIndex--;
+                  final item = _columnOrder.removeAt(oldIndex);
+                  _columnOrder.insert(newIndex, item);
+                });
+                try {
+                  context.read<StorageService>().saveGridColumnOrder(
+                        _gridPersistenceKey,
+                        _columnOrder,
+                      );
+                } catch (_) {}
+                setDrawerState(() {});
+              },
               onResetColumns: () async {
                 setState(() {
                   _hiddenColumns.clear();
+                  _columnOrder
+                    ..clear()
+                    ..addAll(_allGridColumns);
                   _gridRevision++;
                 });
                 try {
@@ -662,6 +691,7 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                   persistenceKey: _gridPersistenceKey,
                   fitToWidth: true,
                   externalHiddenColumns: _hiddenColumns,
+                  externalColumnOrder: _columnOrder,
                   items: filtered,
                   selectedIndex: _selectedIndex,
                   onSelectIndex: (idx) =>

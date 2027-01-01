@@ -40,6 +40,7 @@ class AppExcelDataGrid<T> extends StatefulWidget {
   final bool fitToWidth;
   final String? persistenceKey;
   final Set<String>? externalHiddenColumns;
+  final List<String>? externalColumnOrder;
 
   const AppExcelDataGrid({
     super.key,
@@ -57,6 +58,7 @@ class AppExcelDataGrid<T> extends StatefulWidget {
     this.fitToWidth = true,
     this.persistenceKey,
     this.externalHiddenColumns,
+    this.externalColumnOrder,
   });
 
   @override
@@ -66,6 +68,7 @@ class AppExcelDataGrid<T> extends StatefulWidget {
 class _AppExcelDataGridState<T> extends State<AppExcelDataGrid<T>> {
   Map<String, double> _customWidths = {};
   Set<String> _hiddenColumns = {};
+  List<String> _columnOrder = [];
   bool _loadedPrefs = false;
 
   @override
@@ -92,11 +95,15 @@ class _AppExcelDataGridState<T> extends State<AppExcelDataGrid<T>> {
     if (storage == null) return;
     final savedWidths = storage.loadGridColumnWidths(key);
     final savedHidden = storage.loadGridHiddenColumns(key);
+    final savedOrder = storage.loadGridColumnOrder(key);
     if (savedWidths.isNotEmpty) {
       _customWidths = savedWidths;
     }
     if (savedHidden != null) {
       _hiddenColumns = savedHidden.toSet();
+    }
+    if (savedOrder != null) {
+      _columnOrder = savedOrder;
     }
   }
 
@@ -166,10 +173,24 @@ class _AppExcelDataGridState<T> extends State<AppExcelDataGrid<T>> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final hidden = widget.externalHiddenColumns ?? _hiddenColumns;
-    final visibleCols = widget.columns
+    final order = widget.externalColumnOrder ?? _columnOrder;
+    List<AppExcelColumn<T>> orderedCols = widget.columns;
+    if (order.isNotEmpty) {
+      final byLabel = {for (final c in widget.columns) c.label: c};
+      final rebuilt = <AppExcelColumn<T>>[];
+      for (final lbl in order) {
+        final col = byLabel[lbl];
+        if (col != null && !rebuilt.contains(col)) rebuilt.add(col);
+      }
+      for (final col in widget.columns) {
+        if (!rebuilt.contains(col)) rebuilt.add(col);
+      }
+      orderedCols = rebuilt;
+    }
+    final visibleCols = orderedCols
         .where((c) => !hidden.contains(c.label))
         .toList(growable: false);
-    final activeCols = visibleCols.isEmpty ? widget.columns : visibleCols;
+    final activeCols = visibleCols.isEmpty ? orderedCols : visibleCols;
 
     if (widget.items.isEmpty) {
       return Center(
