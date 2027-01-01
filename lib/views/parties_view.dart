@@ -179,9 +179,27 @@ class _PartiesViewState extends State<PartiesView> {
               title: AppStrings.partiesDirectoryTitle,
               subtitle: AppStrings.partiesDirectorySubtitle,
               actions: [
+                SizedBox(
+                  width: isMobile ? 180 : 240,
+                  child: AppSearchField(
+                    controller: _searchController,
+                    hintText: 'Search party, phone, city, GSTIN...',
+                    currentQuery: _searchQuery,
+                    onChanged: (val) => setState(() {
+                      _searchQuery = val;
+                      _selectedRowIndex = null;
+                    }),
+                    onClear: () {
+                      _searchController.clear();
+                      setState(() {
+                        _searchQuery = '';
+                        _selectedRowIndex = null;
+                      });
+                    },
+                  ),
+                ),
                 AppRightFilterButton(
-                  activeCount: (_searchQuery.trim().isNotEmpty ? 1 : 0) +
-                      (_statusFilter != 'all' ? 1 : 0) +
+                  activeCount: (_statusFilter != 'all' ? 1 : 0) +
                       (_sortBy != 'name' ? 1 : 0),
                   label: 'Filters',
                   onPressed: () {
@@ -190,8 +208,6 @@ class _PartiesViewState extends State<PartiesView> {
                       title: 'Party Filters',
                       onReset: () {
                         setState(() {
-                          _searchController.clear();
-                          _searchQuery = '';
                           _statusFilter = 'all';
                           _sortBy = 'name';
                           _selectedRowIndex = null;
@@ -201,28 +217,6 @@ class _PartiesViewState extends State<PartiesView> {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            AppSearchField(
-                              controller: _searchController,
-                              hintText:
-                                  'Search party by name, phone, city, or GSTIN...',
-                              currentQuery: _searchQuery,
-                              onChanged: (val) {
-                                setState(() {
-                                  _searchQuery = val;
-                                  _selectedRowIndex = null;
-                                });
-                                setDrawerState(() {});
-                              },
-                              onClear: () {
-                                _searchController.clear();
-                                setState(() {
-                                  _searchQuery = '';
-                                  _selectedRowIndex = null;
-                                });
-                                setDrawerState(() {});
-                              },
-                            ),
-                            const SizedBox(height: 16),
                             const Text(
                               'Balance Status',
                               style: TextStyle(

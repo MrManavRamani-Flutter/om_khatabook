@@ -179,9 +179,21 @@ class _CashBookViewState extends State<CashBookView> {
                   ? 'Section Detail View • Green (Cash In) vs Red (Cash Out)'
                   : 'Green (Cash In) vs Red (Cash Out) • Live In-Hand Balance',
               actions: [
+                SizedBox(
+                  width: 230,
+                  child: AppSearchField(
+                    controller: _searchController,
+                    hintText: 'Search description, notes, amount...',
+                    currentQuery: _searchQuery,
+                    onChanged: (v) => setState(() => _searchQuery = v),
+                    onClear: () {
+                      _searchController.clear();
+                      setState(() => _searchQuery = '');
+                    },
+                  ),
+                ),
                 AppRightFilterButton(
-                  activeCount: (_searchQuery.trim().isNotEmpty ? 1 : 0) +
-                      (_dateFilter != 'all' ? 1 : 0),
+                  activeCount: _dateFilter != 'all' ? 1 : 0,
                   label: 'Filters',
                   onPressed: () {
                     showAppRightFilterDrawer(
@@ -189,8 +201,6 @@ class _CashBookViewState extends State<CashBookView> {
                       title: 'Cashbook Filters',
                       onReset: () {
                         setState(() {
-                          _searchController.clear();
-                          _searchQuery = '';
                           _dateFilter = 'all';
                         });
                       },
@@ -198,21 +208,6 @@ class _CashBookViewState extends State<CashBookView> {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            AppSearchField(
-                              controller: _searchController,
-                              hintText: 'Search description, notes, or amount...',
-                              currentQuery: _searchQuery,
-                              onChanged: (v) {
-                                setState(() => _searchQuery = v);
-                                setDrawerState(() {});
-                              },
-                              onClear: () {
-                                _searchController.clear();
-                                setState(() => _searchQuery = '');
-                                setDrawerState(() {});
-                              },
-                            ),
-                            const SizedBox(height: 14),
                             Wrap(
                               spacing: 8,
                               runSpacing: 8,

@@ -206,9 +206,27 @@ class _ChallanListViewState extends State<ChallanListView> {
               title: AppStrings.challanLedgerTitle,
               subtitle: AppStrings.challanLedgerSubtitle,
               actions: [
+                SizedBox(
+                  width: isMobile ? 180 : 240,
+                  child: AppSearchField(
+                    controller: _searchController,
+                    hintText: 'Search Challan, Party, GST, Cheque...',
+                    currentQuery: provider.searchQuery,
+                    onChanged: (val) {
+                      if (_selectedRowIndex != null) {
+                        setState(() => _selectedRowIndex = null);
+                      }
+                      provider.setSearchQuery(val);
+                    },
+                    onClear: () {
+                      _searchController.clear();
+                      setState(() => _selectedRowIndex = null);
+                      provider.setSearchQuery('');
+                    },
+                  ),
+                ),
                 AppRightFilterButton(
-                  activeCount: (provider.searchQuery.trim().isNotEmpty ? 1 : 0) +
-                      (provider.selectedPartyIds.isNotEmpty ? 1 : 0) +
+                  activeCount: (provider.selectedPartyIds.isNotEmpty ? 1 : 0) +
                       (provider.paymentOptionFilter != null ? 1 : 0) +
                       (provider.statusFilter != null ? 1 : 0) +
                       (provider.dateFilter != 'recent2days' ? 1 : 0),
@@ -218,7 +236,6 @@ class _ChallanListViewState extends State<ChallanListView> {
                       context,
                       title: 'Challan Filters',
                       onReset: () {
-                        _searchController.clear();
                         provider.resetFilters();
                       },
                       builder: (ctx, setDrawerState) {
@@ -226,21 +243,6 @@ class _ChallanListViewState extends State<ChallanListView> {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            AppSearchField(
-                              controller: _searchController,
-                              hintText: 'Search Challan, Party, GST, Cheque...',
-                              currentQuery: p.searchQuery,
-                              onChanged: (val) {
-                                p.setSearchQuery(val);
-                                setDrawerState(() {});
-                              },
-                              onClear: () {
-                                _searchController.clear();
-                                p.setSearchQuery('');
-                                setDrawerState(() {});
-                              },
-                            ),
-                            const SizedBox(height: 12),
                             Row(
                               children: [
                                 Expanded(

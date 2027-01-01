@@ -89,7 +89,6 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
 
   int get _activeFilterCount {
     int c = 0;
-    if (_searchQuery.trim().isNotEmpty) c++;
     if (_modeFilter != 'all') c++;
     if (_statusFilter != 'all') c++;
     if (_firmFilter != 'ALL') c++;
@@ -103,8 +102,6 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
       title: 'Payment Filters & Columns',
       onReset: () {
         setState(() {
-          _searchController.clear();
-          _searchQuery = '';
           _modeFilter = 'all';
           _statusFilter = 'all';
           _firmFilter = 'ALL';
@@ -115,22 +112,6 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AppSearchField(
-              controller: _searchController,
-              focusNode: _searchFocusNode,
-              currentQuery: _searchQuery,
-              hintText: 'Search party, bill no, chq no, bank, firm...',
-              onChanged: (v) {
-                setState(() => _searchQuery = v);
-                setDrawerState(() {});
-              },
-              onClear: () {
-                _searchController.clear();
-                setState(() => _searchQuery = '');
-                setDrawerState(() {});
-              },
-            ),
-            const SizedBox(height: 14),
             Text(
               'Payment Mode',
               style: TextStyle(
@@ -548,6 +529,20 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                     onSelectionChanged: (s) => setState(() => _activeTab = s.first),
                   ),
                   if (_activeTab == 0) ...[
+                    SizedBox(
+                      width: 230,
+                      child: AppSearchField(
+                        controller: _searchController,
+                        focusNode: _searchFocusNode,
+                        currentQuery: _searchQuery,
+                        hintText: 'Search party, bill, chq, bank...',
+                        onChanged: (v) => setState(() => _searchQuery = v),
+                        onClear: () {
+                          _searchController.clear();
+                          setState(() => _searchQuery = '');
+                        },
+                      ),
+                    ),
                     AppRightFilterButton(
                       activeCount: _activeFilterCount,
                       onPressed: () => _openFiltersDrawer(provider),

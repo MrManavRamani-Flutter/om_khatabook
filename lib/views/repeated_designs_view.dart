@@ -65,8 +65,7 @@ class _RepeatedDesignsViewState extends State<RepeatedDesignsView> {
     } catch (_) {}
   }
 
-  int get _activeFilterCount =>
-      (_query.trim().isNotEmpty ? 1 : 0) + (_partyFilter != 'ALL' ? 1 : 0);
+  int get _activeFilterCount => _partyFilter != 'ALL' ? 1 : 0;
 
   void _openFiltersDrawer(List<String> partyNames) {
     showAppRightFilterDrawer(
@@ -74,8 +73,6 @@ class _RepeatedDesignsViewState extends State<RepeatedDesignsView> {
       title: 'Design Filters & Columns',
       onReset: () {
         setState(() {
-          _searchCtrl.clear();
-          _query = '';
           _partyFilter = 'ALL';
         });
       },
@@ -83,21 +80,6 @@ class _RepeatedDesignsViewState extends State<RepeatedDesignsView> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AppSearchField(
-              controller: _searchCtrl,
-              hintText: 'Search party, design no, size, desc...',
-              currentQuery: _query,
-              onChanged: (v) {
-                setState(() => _query = v);
-                setDrawerState(() {});
-              },
-              onClear: () {
-                _searchCtrl.clear();
-                setState(() => _query = '');
-                setDrawerState(() {});
-              },
-            ),
-            const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue:
                   partyNames.contains(_partyFilter) ? _partyFilter : 'ALL',
@@ -286,6 +268,19 @@ class _RepeatedDesignsViewState extends State<RepeatedDesignsView> {
                 subtitle:
                     'Fixed Party -> Design -> Size -> Description -> Rate templates for auto-suggestion in Challan Entry',
                 actions: [
+                  SizedBox(
+                    width: 240,
+                    child: AppSearchField(
+                      controller: _searchCtrl,
+                      hintText: 'Search party, design, size, desc...',
+                      currentQuery: _query,
+                      onChanged: (v) => setState(() => _query = v),
+                      onClear: () {
+                        _searchCtrl.clear();
+                        setState(() => _query = '');
+                      },
+                    ),
+                  ),
                   AppRightFilterButton(
                     activeCount: _activeFilterCount,
                     onPressed: () => _openFiltersDrawer(partyNames),
