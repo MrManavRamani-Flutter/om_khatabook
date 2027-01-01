@@ -144,75 +144,325 @@ extension _PaymentReceiveChallanLinkerExt on _PaymentReceiveEntryDialogState {
           ],
         ),
         if (linked.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: AppColors.primary.withValues(alpha: 0.22),
+                color: AppColors.primary.withValues(alpha: 0.25),
               ),
               color: AppColors.primary.withValues(alpha: 0.03),
             ),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Individual GST Bill No. per Challan (${linked.length})',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.primary,
-                  ),
+                Row(
+                  children: [
+                    Icon(Icons.calculate_outlined,
+                        size: 16, color: AppColors.primary),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Per-Challan GST Bill No. & Discount % (${linked.length} Challan${linked.length == 1 ? '' : 's'})',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      'Set 0% if no discount on a challan',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: AppColors.mutedBodyText(context),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  children: linked.map((c) {
-                    final ctrl = _challanGstControllers.putIfAbsent(
-                      c.id,
-                      () => TextEditingController(text: c.gstBillNo),
-                    );
-                    return SizedBox(
-                      width: 240,
-                      child: TextFormField(
-                        controller: ctrl,
-                        style: const TextStyle(fontSize: 12),
-                        inputFormatters: const [
-                          DynamicCaseTextInputFormatter(
-                            TextCasingStyle.uppercase,
-                          ),
-                        ],
-                        decoration: InputDecoration(
-                          isDense: true,
-                          labelText:
-                              'Ch. #${c.challanNo} (${Formatters.currency(c.finalAmount, showDecimals: false)})',
-                          hintText: 'Separate GST Bill No.',
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 8,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(6),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Row(
+                    children: [
+                      SizedBox(
+                        width: 96,
+                        child: Text(
+                          'CHALLAN',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                        onChanged: (_) {
-                          final combined = linked
-                              .map((lc) =>
-                                  _challanGstControllers[lc.id]?.text.trim() ??
-                                  lc.gstBillNo.trim())
-                              .where((g) => g.isNotEmpty)
-                              .toSet()
-                              .toList();
-                          if (combined.isNotEmpty) {
-                            _gstBillNoController.text = combined.join(', ');
-                          }
-                        },
                       ),
-                    );
-                  }).toList(),
+                      SizedBox(
+                        width: 82,
+                        child: Text(
+                          'BILL AMT',
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      SizedBox(width: 10),
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          'GST BILL NO.',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      SizedBox(width: 8),
+                      SizedBox(
+                        width: 88,
+                        child: Text(
+                          'DIS %',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      SizedBox(width: 8),
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          'AFTER DIS',
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          'GST +5%',
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          'TDS (-1%)',
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          'NET FINAL',
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(height: 4),
+                ...linked.map((c) {
+                  final gstCtrl = _challanGstControllers.putIfAbsent(
+                    c.id,
+                    () => TextEditingController(text: c.gstBillNo),
+                  );
+                  final disCtrl = _challanDisPctControllers.putIfAbsent(
+                    c.id,
+                    () => TextEditingController(
+                      text: _disPctController.text.trim().isNotEmpty
+                          ? _disPctController.text.trim()
+                          : '5',
+                    ),
+                  );
+                  final cDisPct = _parseNum(disCtrl.text).clamp(0.0, 100.0);
+                  final cDisAmt = c.finalAmount * (cDisPct / 100.0);
+                  final cAfterDis =
+                      (c.finalAmount - cDisAmt).clamp(0.0, double.infinity);
+                  final cGst5 = cAfterDis * 0.05;
+                  final cTds = _tdsApplied ? (cAfterDis * 0.01) : 0.0;
+                  final cFinal =
+                      (cAfterDis + cGst5 - cTds).clamp(0.0, double.infinity);
+
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 5,
+                    ),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 96,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Ch. #${c.challanNo}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              Text(
+                                Formatters.shortDate(c.date),
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: AppColors.mutedBodyText(context),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(
+                          width: 82,
+                          child: Text(
+                            Formatters.currency(c.finalAmount, showDecimals: false),
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 3,
+                          child: TextFormField(
+                            controller: gstCtrl,
+                            style: const TextStyle(fontSize: 12),
+                            inputFormatters: const [
+                              DynamicCaseTextInputFormatter(
+                                TextCasingStyle.uppercase,
+                              ),
+                            ],
+                            decoration: InputDecoration(
+                              isDense: true,
+                              hintText: 'OM-39',
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 7,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            ),
+                            onChanged: (_) {
+                              final combined = linked
+                                  .map((lc) =>
+                                      _challanGstControllers[lc.id]
+                                          ?.text
+                                          .trim() ??
+                                      lc.gstBillNo.trim())
+                                  .where((g) => g.isNotEmpty)
+                                  .toSet()
+                                  .toList();
+                              if (combined.isNotEmpty) {
+                                _gstBillNoController.text = combined.join(', ');
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          width: 88,
+                          child: TextFormField(
+                            controller: disCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              suffixText: '%',
+                              hintText: '0',
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 7,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            ),
+                            onChanged: (_) {
+                              _refresh(() {});
+                              _recalculateFromLinkedChallans(linked);
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 2,
+                          child: Text(
+                            Formatters.currency(cAfterDis, showDecimals: true),
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                        ),
+                        Expanded(
+                          flex: 2,
+                          child: Text(
+                            Formatters.currency(cGst5, showDecimals: true),
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.infoBlue,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          flex: 2,
+                          child: Text(
+                            _tdsApplied
+                                ? '-${Formatters.currency(cTds, showDecimals: true)}'
+                                : '-',
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.amberAccent,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          flex: 2,
+                          child: Text(
+                            Formatters.currency(cFinal, showDecimals: true),
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
               ],
             ),
           ),

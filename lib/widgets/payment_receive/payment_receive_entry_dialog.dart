@@ -38,6 +38,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
   bool _markLinkedChallansPaid = true;
   final Set<String> _selectedChallanIds = {};
   final Map<String, TextEditingController> _challanGstControllers = {};
+  final Map<String, TextEditingController> _challanDisPctControllers = {};
 
   void _refresh(VoidCallback fn) => setState(fn);
 
@@ -158,6 +159,10 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
       ctrl.dispose();
     }
     _challanGstControllers.clear();
+    for (final ctrl in _challanDisPctControllers.values) {
+      ctrl.dispose();
+    }
+    _challanDisPctControllers.clear();
     super.dispose();
   }
 
@@ -247,11 +252,76 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
 
   void _toggleTds(bool applied) {
     setState(() => _tdsApplied = applied);
+    if (_selectedChallanIds.isNotEmpty) {
+      final provider = context.read<ChallanProvider>();
+      final linked = _partyAllChallans(provider)
+          .where((c) => _selectedChallanIds.contains(c.id))
+          .toList();
+      if (linked.isNotEmpty) {
+        _recalculateFromLinkedChallans(linked);
+        return;
+      }
+    }
     _isUpdatingMath = true;
     final disNet = _parseNum(_disNetAmtController.text);
     final gstTotal = _parseNum(_gstTotalAmtController.text);
     _syncTdsAndFinal(disNet, gstTotal, clearIfZero: gstTotal == 0);
     _isUpdatingMath = false;
+  }
+
+  void _recalculateFromLinkedChallans(List<ChallanEntry> linked) {
+    if (linked.isEmpty) {
+      _recalculateFromBill();
+      return;
+    }
+    if (_isUpdatingMath) return;
+    _isUpdatingMath = true;
+
+    double totalBill = 0.0;
+    double totalDisAmt = 0.0;
+    double totalAfterDis = 0.0;
+    double totalGst5 = 0.0;
+    double totalWithGst = 0.0;
+    double totalTds = 0.0;
+    double totalFinal = 0.0;
+
+    for (final c in linked) {
+      final cBill = c.finalAmount;
+      final pctText = _challanDisPctControllers[c.id]?.text ??
+          (_disPctController.text.trim().isNotEmpty
+              ? _disPctController.text.trim()
+              : '5');
+      final cDisPct = _parseNum(pctText).clamp(0.0, 100.0);
+      final cDisAmt = cBill * (cDisPct / 100.0);
+      final cAfterDis = (cBill - cDisAmt).clamp(0.0, double.infinity);
+      final cGst5 = cAfterDis * 0.05;
+      final cWithGst = cAfterDis + cGst5;
+      final cTds = _tdsApplied ? (cAfterDis * 0.01) : 0.0;
+      final cFinal = (cWithGst - cTds).clamp(0.0, double.infinity);
+
+      totalBill += cBill;
+      totalDisAmt += cDisAmt;
+      totalAfterDis += cAfterDis;
+      totalGst5 += cGst5;
+      totalWithGst += cWithGst;
+      totalTds += cTds;
+      totalFinal += cFinal;
+    }
+
+    _billAmtController.text = _fmtNum(totalBill);
+    _disPctController.text =
+        totalBill > 0 ? _fmtNum((totalDisAmt / totalBill) * 100.0) : '0';
+    _disFivePctController.text = totalBill == 0 ? '' : _fmtNum(totalDisAmt);
+    _disNetAmtController.text = totalBill == 0 ? '' : _fmtNum(totalAfterDis);
+    _gstFivePctController.text = totalBill == 0 ? '' : _fmtNum(totalGst5);
+    _gstTotalAmtController.text = totalBill == 0 ? '' : _fmtNum(totalWithGst);
+    _tdsAmtController.text = !_tdsApplied || totalAfterDis == 0
+        ? ''
+        : _fmtNum(totalTds);
+    _finalNetAmtController.text = totalWithGst == 0 ? '' : _fmtNum(totalFinal);
+
+    _isUpdatingMath = false;
+    _checkDuplicateMatch();
   }
 
   void _checkDuplicateMatch() {
@@ -361,17 +431,29 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
         _selectedChallanIds.remove(ch.id);
       } else {
         _selectedChallanIds.add(ch.id);
+        _challanGstControllers.putIfAbsent(
+          ch.id,
+          () => TextEditingController(text: ch.gstBillNo),
+        );
+        _challanDisPctControllers.putIfAbsent(
+          ch.id,
+          () => TextEditingController(
+            text: _disPctController.text.trim().isNotEmpty
+                ? _disPctController.text.trim()
+                : '5',
+          ),
+        );
       }
       final selected = allPartyChallans
           .where((c) => _selectedChallanIds.contains(c.id))
           .toList();
       if (selected.isNotEmpty) {
-        final totalAmt = selected.fold<double>(0.0, (s, c) => s + c.finalAmount);
-        _billAmtController.text = _fmtNum(totalAmt);
-        _recalculateFromBill();
+        _recalculateFromLinkedChallans(selected);
 
         final gstList = selected
-            .map((c) => c.gstBillNo.trim())
+            .map((c) =>
+                _challanGstControllers[c.id]?.text.trim() ??
+                c.gstBillNo.trim())
             .where((g) => g.isNotEmpty)
             .toSet()
             .toList();
@@ -535,6 +617,10 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
           ctrl.dispose();
         }
         _challanGstControllers.clear();
+        for (final ctrl in _challanDisPctControllers.values) {
+          ctrl.dispose();
+        }
+        _challanDisPctControllers.clear();
         _showChallanLinker = false;
         _tdsApplied = false;
         _gaiDate = null;
@@ -1184,7 +1270,19 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                   controller: _disPctController,
                                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                   textInputAction: TextInputAction.next,
-                                  onChanged: (_) => _recalculateFromBill(),
+                                  onChanged: (v) {
+                                    if (_selectedChallanIds.isNotEmpty) {
+                                      for (final id in _selectedChallanIds) {
+                                        _challanDisPctControllers[id]?.text = v;
+                                      }
+                                      final linked = _partyAllChallans(provider)
+                                          .where((c) => _selectedChallanIds.contains(c.id))
+                                          .toList();
+                                      _recalculateFromLinkedChallans(linked);
+                                    } else {
+                                      _recalculateFromBill();
+                                    }
+                                  },
                                   style: const TextStyle(fontSize: 13),
                                   decoration: _deco('Dis %'),
                                 ),
