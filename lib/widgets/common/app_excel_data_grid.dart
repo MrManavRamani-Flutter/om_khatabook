@@ -104,27 +104,33 @@ class AppExcelDataGrid<T> extends StatelessWidget {
                         if (col.fixedWidth != null)
                           SizedBox(
                             width: col.fixedWidth,
-                            child: Text(
-                              col.label.toUpperCase(),
-                              textAlign: col.align,
-                              style: AppDesignTokens.tableHeaderStyle.copyWith(
-                                color: AppColors.mutedBodyText(context),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              child: Text(
+                                col.label.toUpperCase(),
+                                textAlign: col.align,
+                                style: AppDesignTokens.tableHeaderStyle.copyWith(
+                                  color: AppColors.mutedBodyText(context),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
                           )
                         else
                           Expanded(
                             flex: col.flex,
-                            child: Text(
-                              col.label.toUpperCase(),
-                              textAlign: col.align,
-                              style: AppDesignTokens.tableHeaderStyle.copyWith(
-                                color: AppColors.mutedBodyText(context),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              child: Text(
+                                col.label.toUpperCase(),
+                                textAlign: col.align,
+                                style: AppDesignTokens.tableHeaderStyle.copyWith(
+                                  color: AppColors.mutedBodyText(context),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                     ],
@@ -172,12 +178,18 @@ class AppExcelDataGrid<T> extends StatelessWidget {
                                   if (col.fixedWidth != null)
                                     SizedBox(
                                       width: col.fixedWidth,
-                                      child: col.cellBuilder(ctx, item, index),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                                        child: col.cellBuilder(ctx, item, index),
+                                      ),
                                     )
                                   else
                                     Expanded(
                                       flex: col.flex,
-                                      child: col.cellBuilder(ctx, item, index),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                                        child: col.cellBuilder(ctx, item, index),
+                                      ),
                                     ),
                               ],
                             ),

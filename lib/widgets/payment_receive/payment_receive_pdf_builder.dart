@@ -36,6 +36,9 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
   bool _showHeaderTotals = true;
   bool _initializedCompany = false;
 
+  final List<PaymentReceiveField> _fieldOrder =
+      List<PaymentReceiveField>.of(PaymentReceiveField.values);
+
   final Set<PaymentReceiveField> _selectedFields = {
     PaymentReceiveField.mode,
     PaymentReceiveField.receivedDate,
@@ -108,6 +111,19 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
           PaymentReceiveField.depositBank,
           PaymentReceiveField.finalNetAmt,
           PaymentReceiveField.firmName,
+        ]);
+      } else if (preset == 'ledger') {
+        _selectedFields.addAll([
+          PaymentReceiveField.receivedDate,
+          PaymentReceiveField.linkedChallans,
+          PaymentReceiveField.partyName,
+          PaymentReceiveField.designNo,
+          PaymentReceiveField.description,
+          PaymentReceiveField.challanAmount,
+          PaymentReceiveField.gstBillNo,
+          PaymentReceiveField.paidStatus,
+          PaymentReceiveField.balanceDue,
+          PaymentReceiveField.notes,
         ]);
       } else if (preset == 'gst') {
         _selectedFields.addAll([
@@ -229,7 +245,7 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
 
     final allEntries = provider.paymentReceiveEntries;
     final filtered = _filterEntries(allEntries);
-    final orderedFields = PaymentReceiveField.values
+    final orderedFields = _fieldOrder
         .where(_selectedFields.contains)
         .toList();
 
@@ -480,6 +496,11 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
                             style: TextStyle(fontSize: 11)),
                       ),
                       TextButton(
+                        onPressed: () => _applyPreset('ledger'),
+                        child: const Text('Ledger',
+                            style: TextStyle(fontSize: 11)),
+                      ),
+                      TextButton(
                         onPressed: () => _applyPreset('cheque'),
                         child: const Text('Cheque',
                             style: TextStyle(fontSize: 11)),
@@ -488,30 +509,141 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
                         onPressed: () => _applyPreset('gst'),
                         child: const Text('GST', style: TextStyle(fontSize: 11)),
                       ),
+                      TextButton(
+                        onPressed: () => setState(() {
+                          _fieldOrder
+                            ..clear()
+                            ..addAll(PaymentReceiveField.values);
+                        }),
+                        child: const Text('Reset Order',
+                            style: TextStyle(fontSize: 11)),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: PaymentReceiveField.values.map((f) {
-                      final selected = _selectedFields.contains(f);
-                      return FilterChip(
-                        label: Text(f.label,
-                            style: const TextStyle(fontSize: 11)),
-                        selected: selected,
-                        visualDensity: VisualDensity.compact,
-                        onSelected: (val) {
-                          setState(() {
-                            if (val) {
-                              _selectedFields.add(f);
-                            } else if (_selectedFields.length > 1) {
-                              _selectedFields.remove(f);
-                            }
-                          });
-                        },
-                      );
-                    }).toList(),
+                  Text(
+                    'Drag handle to reorder columns (${orderedFields.length}/${_fieldOrder.length} active)',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: AppColors.mutedBodyText(context),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    height: 300,
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: AppColors.dividerLine(context, alpha: 0.25),
+                      ),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: ReorderableListView.builder(
+                      buildDefaultDragHandles: false,
+                      itemCount: _fieldOrder.length,
+                      onReorder: (oldIndex, newIndex) {
+                        setState(() {
+                          if (newIndex > oldIndex) newIndex--;
+                          final item = _fieldOrder.removeAt(oldIndex);
+                          _fieldOrder.insert(newIndex, item);
+                        });
+                      },
+                      itemBuilder: (context, index) {
+                        final f = _fieldOrder[index];
+                        final selected = _selectedFields.contains(f);
+                        return Container(
+                          key: ValueKey('pr_field_${f.name}'),
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                color: AppColors.dividerLine(context, alpha: 0.1),
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              ReorderableDragStartListener(
+                                index: index,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 8,
+                                  ),
+                                  child: Icon(
+                                    Icons.drag_indicator_rounded,
+                                    size: 16,
+                                    color: AppColors.mutedBodyText(context),
+                                  ),
+                                ),
+                              ),
+                              Checkbox(
+                                value: selected,
+                                visualDensity: VisualDensity.compact,
+                                onChanged: (val) {
+                                  setState(() {
+                                    if (val == true) {
+                                      _selectedFields.add(f);
+                                    } else if (_selectedFields.length > 1) {
+                                      _selectedFields.remove(f);
+                                    }
+                                  });
+                                },
+                              ),
+                              Expanded(
+                                child: Text(
+                                  f.label,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: selected
+                                        ? FontWeight.w600
+                                        : FontWeight.normal,
+                                    color: selected
+                                        ? null
+                                        : AppColors.mutedBodyText(context),
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.arrow_upward_rounded,
+                                    size: 14),
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 26,
+                                  minHeight: 26,
+                                ),
+                                tooltip: 'Move up',
+                                onPressed: index > 0
+                                    ? () => setState(() {
+                                          final item =
+                                              _fieldOrder.removeAt(index);
+                                          _fieldOrder.insert(index - 1, item);
+                                        })
+                                    : null,
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.arrow_downward_rounded,
+                                    size: 14),
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 26,
+                                  minHeight: 26,
+                                ),
+                                tooltip: 'Move down',
+                                onPressed: index < _fieldOrder.length - 1
+                                    ? () => setState(() {
+                                          final item =
+                                              _fieldOrder.removeAt(index);
+                                          _fieldOrder.insert(index + 1, item);
+                                        })
+                                    : null,
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ],
               ),
@@ -537,6 +669,7 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
                 build: (_) => ExportService.generateCustomPaymentReceivePdfData(
                   entries: filtered,
                   fields: orderedFields,
+                  challans: provider.challans,
                   companyName: _companyCtrl.text,
                   reportTitle: _titleCtrl.text,
                   customSubtitle: _subtitleCtrl.text,

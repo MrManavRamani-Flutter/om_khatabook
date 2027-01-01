@@ -494,20 +494,19 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
 
               // Single-row Excel Data Grid
               Expanded(
-                child: SingleChildScrollView(
-                  child: AppExcelDataGrid<PaymentReceiveEntry>(
-                    items: filtered,
-                    selectedIndex: _selectedIndex,
-                    onSelectIndex: (idx) =>
-                        setState(() => _selectedIndex = idx),
-                    onActivate: (item) =>
-                        _checkedIds.length > 1 ? null : _openEntryDialog(item),
-                    onEdit: (item) =>
-                        _checkedIds.length > 1 ? null : _openEntryDialog(item),
-                    onDelete: _deleteEntry,
-                    minWidth: 1560,
-                    emptyMessage:
-                        'No Payment Receive entries yet. Click "Add Payment Receive" or press Ctrl+Shift+R.',
+                child: AppExcelDataGrid<PaymentReceiveEntry>(
+                  items: filtered,
+                  selectedIndex: _selectedIndex,
+                  onSelectIndex: (idx) =>
+                      setState(() => _selectedIndex = idx),
+                  onActivate: (item) =>
+                      _checkedIds.length > 1 ? null : _openEntryDialog(item),
+                  onEdit: (item) =>
+                      _checkedIds.length > 1 ? null : _openEntryDialog(item),
+                  onDelete: _deleteEntry,
+                  minWidth: 1820,
+                  emptyMessage:
+                      'No Payment Receive entries yet. Click "Add Payment Receive" or press Ctrl+Shift+R.',
                     columns: [
                       AppExcelColumn<PaymentReceiveEntry>(
                         label: 'SEL',
@@ -932,7 +931,6 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                     ),
                   ),
                 ),
-              ),
               ],
             ],
           ),

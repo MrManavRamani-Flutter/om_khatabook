@@ -508,6 +508,9 @@ enum PaymentReceiveField {
   receivedChqAmt('Rec. Chq Amt', true),
   partyName('Party Name', false),
   linkedChallans('Challan #s', false),
+  designNo('Design No.', false),
+  description('Description', false),
+  challanAmount('Challan Amt', true),
   gstBillNo('GST Bill No.', false),
   billAmt('Bill Amt', true),
   disPct('Dis %', true),
@@ -520,6 +523,8 @@ enum PaymentReceiveField {
   gstTotalAmt('With GST', true),
   tdsAmt('TDS (-1%)', true),
   finalNetAmt('Final Amt', true),
+  paidStatus('Paid / Unpaid', false),
+  balanceDue('Pending / Bal.', true),
   firmName('Firm', false),
   notes('Notes', false);
 
@@ -531,6 +536,7 @@ enum PaymentReceiveField {
 Future<Uint8List> _generateCustomPaymentReceivePdfDataImpl({
   required List<PaymentReceiveEntry> entries,
   required List<PaymentReceiveField> fields,
+  List<ChallanEntry> challans = const [],
   String companyName = 'OM Mavtar Group',
   String reportTitle = 'Payment Receive Ledger Statement',
   String customSubtitle = '',
@@ -554,8 +560,32 @@ Future<Uint8List> _generateCustomPaymentReceivePdfDataImpl({
   final safeTitle = reportTitle.trim().isNotEmpty ? reportTitle.trim() : 'Payment Receive Ledger Statement';
   final safeFooter = footerNote.trim().isNotEmpty ? footerNote.trim() : 'System Generated Statement';
 
+  final challanById = <String, ChallanEntry>{
+    for (final c in challans) c.id: c,
+  };
+
+  List<ChallanEntry> linkedChallansFor(PaymentReceiveEntry e) {
+    final matched = <ChallanEntry>[];
+    for (final cid in e.linkedChallanIds) {
+      final c = challanById[cid];
+      if (c != null) matched.add(c);
+    }
+    if (matched.isEmpty && e.linkedChallanNos.isNotEmpty) {
+      final partyLower = e.partyName.trim().toLowerCase();
+      final noSet = e.linkedChallanNos.map((n) => n.trim().toUpperCase()).toSet();
+      for (final c in challans) {
+        if (c.partyName.trim().toLowerCase() == partyLower &&
+            noSet.contains(c.challanNo.trim().toUpperCase())) {
+          matched.add(c);
+        }
+      }
+    }
+    return matched;
+  }
+
   String cellVal(PaymentReceiveEntry e, PaymentReceiveField f) {
     final disNet = e.billAmount - e.discountAmount;
+    final linked = linkedChallansFor(e);
     switch (f) {
       case PaymentReceiveField.mode:
         return e.isCash ? 'CASH' : 'CHQ';
@@ -573,6 +603,26 @@ Future<Uint8List> _generateCustomPaymentReceivePdfDataImpl({
         return e.linkedChallanNos.isEmpty
             ? '-'
             : '#${e.linkedChallanNos.join(', #')}';
+      case PaymentReceiveField.designNo:
+        if (linked.isEmpty) return '-';
+        final designs = linked
+            .map((c) => c.designNo.trim())
+            .where((d) => d.isNotEmpty)
+            .toSet()
+            .toList();
+        return designs.isEmpty ? '-' : designs.join(', ');
+      case PaymentReceiveField.description:
+        if (linked.isEmpty) return '-';
+        final descs = linked
+            .map((c) => c.description.trim())
+            .where((d) => d.isNotEmpty)
+            .toSet()
+            .toList();
+        return descs.isEmpty ? '-' : descs.join(', ');
+      case PaymentReceiveField.challanAmount:
+        if (linked.isEmpty) return Formatters.currencyPdf(e.billAmount);
+        final sum = linked.fold(0.0, (s, c) => s + c.finalAmount);
+        return Formatters.currencyPdf(sum);
       case PaymentReceiveField.gstBillNo:
         return e.gstBillNo.isEmpty ? '-' : e.gstBillNo;
       case PaymentReceiveField.billAmt:
@@ -599,6 +649,16 @@ Future<Uint8List> _generateCustomPaymentReceivePdfDataImpl({
             : '-';
       case PaymentReceiveField.finalNetAmt:
         return Formatters.currencyPdf(e.effectiveFinalAmount, showDecimals: true);
+      case PaymentReceiveField.paidStatus:
+        if (linked.isEmpty) return 'PAID';
+        final totalBal = linked.fold(0.0, (s, c) => s + c.remainingAmount);
+        if (totalBal <= 0.01) return 'PAID';
+        final totalFinal = linked.fold(0.0, (s, c) => s + c.finalAmount);
+        return totalBal < totalFinal ? 'PARTIAL' : 'UNPAID';
+      case PaymentReceiveField.balanceDue:
+        if (linked.isEmpty) return Formatters.currencyPdf(0);
+        final bal = linked.fold(0.0, (s, c) => s + c.remainingAmount);
+        return Formatters.currencyPdf(bal);
       case PaymentReceiveField.firmName:
         return e.firmName.isEmpty ? '-' : e.firmName;
       case PaymentReceiveField.notes:
@@ -612,6 +672,23 @@ Future<Uint8List> _generateCustomPaymentReceivePdfDataImpl({
       case PaymentReceiveField.receivedChqAmt:
         return Formatters.currencyPdf(
           entries.fold(0.0, (s, e) => s + e.aavelChqAmount),
+        );
+      case PaymentReceiveField.challanAmount:
+        return Formatters.currencyPdf(
+          entries.fold(0.0, (s, e) {
+            final linked = linkedChallansFor(e);
+            return s +
+                (linked.isEmpty
+                    ? e.billAmount
+                    : linked.fold(0.0, (cs, c) => cs + c.finalAmount));
+          }),
+        );
+      case PaymentReceiveField.balanceDue:
+        return Formatters.currencyPdf(
+          entries.fold(0.0, (s, e) {
+            final linked = linkedChallansFor(e);
+            return s + linked.fold(0.0, (cs, c) => cs + c.remainingAmount);
+          }),
         );
       case PaymentReceiveField.billAmt:
         return Formatters.currencyPdf(

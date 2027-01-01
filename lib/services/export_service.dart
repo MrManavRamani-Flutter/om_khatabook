@@ -781,6 +781,7 @@ class ExportService {
   static Future<Uint8List> generateCustomPaymentReceivePdfData({
     required List<PaymentReceiveEntry> entries,
     required List<PaymentReceiveField> fields,
+    List<ChallanEntry> challans = const [],
     String companyName = 'OM Mavtar Group',
     String reportTitle = 'Payment Receive Ledger Statement',
     String customSubtitle = '',
@@ -791,6 +792,7 @@ class ExportService {
       _generateCustomPaymentReceivePdfDataImpl(
         entries: entries,
         fields: fields,
+        challans: challans,
         companyName: companyName,
         reportTitle: reportTitle,
         customSubtitle: customSubtitle,
