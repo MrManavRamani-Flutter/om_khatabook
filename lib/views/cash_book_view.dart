@@ -179,6 +179,76 @@ class _CashBookViewState extends State<CashBookView> {
                   ? 'Section Detail View • Green (Cash In) vs Red (Cash Out)'
                   : 'Green (Cash In) vs Red (Cash Out) • Live In-Hand Balance',
               actions: [
+                AppRightFilterButton(
+                  activeCount: (_searchQuery.trim().isNotEmpty ? 1 : 0) +
+                      (_dateFilter != 'all' ? 1 : 0),
+                  label: 'Filters',
+                  onPressed: () {
+                    showAppRightFilterDrawer(
+                      context,
+                      title: 'Cashbook Filters',
+                      onReset: () {
+                        setState(() {
+                          _searchController.clear();
+                          _searchQuery = '';
+                          _dateFilter = 'all';
+                        });
+                      },
+                      builder: (ctx, setDrawerState) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            AppSearchField(
+                              controller: _searchController,
+                              hintText: 'Search description, notes, or amount...',
+                              currentQuery: _searchQuery,
+                              onChanged: (v) {
+                                setState(() => _searchQuery = v);
+                                setDrawerState(() {});
+                              },
+                              onClear: () {
+                                _searchController.clear();
+                                setState(() => _searchQuery = '');
+                                setDrawerState(() {});
+                              },
+                            ),
+                            const SizedBox(height: 14),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                AppFilterChip(
+                                  label: AppStrings.filterAllTime,
+                                  selected: _dateFilter == 'all',
+                                  onSelected: (_) {
+                                    setState(() => _dateFilter = 'all');
+                                    setDrawerState(() {});
+                                  },
+                                ),
+                                AppFilterChip(
+                                  label: AppStrings.filterToday,
+                                  selected: _dateFilter == 'today',
+                                  onSelected: (_) {
+                                    setState(() => _dateFilter = 'today');
+                                    setDrawerState(() {});
+                                  },
+                                ),
+                                AppFilterChip(
+                                  label: 'This Month',
+                                  selected: _dateFilter == 'month',
+                                  onSelected: (_) {
+                                    setState(() => _dateFilter = 'month');
+                                    setDrawerState(() {});
+                                  },
+                                ),
+                              ],
+                            ),
+                          ],
+                        );
+                      },
+                    );
+                  },
+                ),
                 if (_isDetailView)
                   AppSecondaryButton(
                     label: 'All Sections',
@@ -289,45 +359,7 @@ class _CashBookViewState extends State<CashBookView> {
               const SizedBox(height: 16),
             ],
 
-            AppCard(
-              padding: const EdgeInsets.all(12),
-              child: Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  SizedBox(
-                    width: isDesktop ? 320 : double.infinity,
-                    child: AppSearchField(
-                      controller: _searchController,
-                      hintText: 'Search description, notes, or amount...',
-                      currentQuery: _searchQuery,
-                      onChanged: (v) => setState(() => _searchQuery = v),
-                      onClear: () {
-                        _searchController.clear();
-                        setState(() => _searchQuery = '');
-                      },
-                    ),
-                  ),
-                  AppFilterChip(
-                    label: AppStrings.filterAllTime,
-                    selected: _dateFilter == 'all',
-                    onSelected: (_) => setState(() => _dateFilter = 'all'),
-                  ),
-                  AppFilterChip(
-                    label: AppStrings.filterToday,
-                    selected: _dateFilter == 'today',
-                    onSelected: (_) => setState(() => _dateFilter = 'today'),
-                  ),
-                  AppFilterChip(
-                    label: 'This Month',
-                    selected: _dateFilter == 'month',
-                    onSelected: (_) => setState(() => _dateFilter = 'month'),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
 
             if (isDesktop)
               Row(

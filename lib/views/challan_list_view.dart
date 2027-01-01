@@ -193,7 +193,6 @@ class _ChallanListViewState extends State<ChallanListView> {
     final provider = context.watch<ChallanProvider>();
     final auth = context.read<AuthProvider>();
     final entries = provider.filteredChallans;
-    final parties = provider.parties;
     final isMobile = MediaQuery.of(context).size.width < 768;
 
     return Scaffold(
@@ -207,6 +206,31 @@ class _ChallanListViewState extends State<ChallanListView> {
               title: AppStrings.challanLedgerTitle,
               subtitle: AppStrings.challanLedgerSubtitle,
               actions: [
+                AppRightFilterButton(
+                  activeCount: (provider.searchQuery.trim().isNotEmpty ? 1 : 0) +
+                      (provider.selectedPartyIds.isNotEmpty ? 1 : 0) +
+                      (provider.paymentOptionFilter != null ? 1 : 0) +
+                      (provider.statusFilter != null ? 1 : 0) +
+                      (provider.dateFilter != 'recent2days' ? 1 : 0),
+                  label: 'Filters',
+                  onPressed: () {
+                    showAppRightFilterDrawer(
+                      context,
+                      title: 'Challan Filters',
+                      onReset: () => provider.resetFilters(),
+                      builder: (ctx, setDrawerState) {
+                        final p = ctx.watch<ChallanProvider>();
+                        return _buildFilterToolbar(
+                          ctx,
+                          p,
+                          p.filteredChallans,
+                          p.parties,
+                          true,
+                        );
+                      },
+                    );
+                  },
+                ),
                 if (auth.canExportReports)
                   AppSecondaryButton(
                     label: isMobile ? AppStrings.exportPdfExcel : 'Generate PDF / Excel',
@@ -273,10 +297,6 @@ class _ChallanListViewState extends State<ChallanListView> {
                 );
               },
             ),
-
-            // FILTERS & SEARCH TOOLBAR
-            _buildFilterToolbar(context, provider, entries, parties, isMobile),
-            const SizedBox(height: 12),
 
             // ACTIVE FILTER BANNER + VIEW SWITCHER
             _buildActiveFilterBanner(context, provider, entries.length, isMobile),

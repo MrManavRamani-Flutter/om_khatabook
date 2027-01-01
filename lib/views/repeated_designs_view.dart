@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/repeated_design.dart';
 import '../providers/challan_provider.dart';
+import '../services/storage_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_design_tokens.dart';
 import '../utils/app_shortcuts.dart';
@@ -25,6 +26,129 @@ class _RepeatedDesignsViewState extends State<RepeatedDesignsView> {
   String _partyFilter = 'ALL';
   int? _selectedIdx;
   final Set<String> _checkedIds = {};
+  static const String _gridPersistenceKey = 'repeated_designs_grid_v1';
+  static const List<String> _allGridColumns = [
+    'SEL',
+    'PARTY NAME',
+    'DESIGN NO.',
+    'SIZE',
+    'DESCRIPTION',
+    'FIXED RATE',
+    'ACTIONS',
+  ];
+  final Set<String> _hiddenColumns = {};
+  int _gridRevision = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    try {
+      final savedHidden = context
+          .read<StorageService>()
+          .loadGridHiddenColumns(_gridPersistenceKey);
+      if (savedHidden != null) {
+        _hiddenColumns.addAll(savedHidden);
+      }
+    } catch (_) {}
+  }
+
+  int get _activeFilterCount =>
+      (_query.trim().isNotEmpty ? 1 : 0) + (_partyFilter != 'ALL' ? 1 : 0);
+
+  void _openFiltersDrawer(List<String> partyNames) {
+    showAppRightFilterDrawer(
+      context,
+      title: 'Design Filters & Columns',
+      onReset: () {
+        setState(() {
+          _searchCtrl.clear();
+          _query = '';
+          _partyFilter = 'ALL';
+        });
+      },
+      builder: (ctx, setDrawerState) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppSearchField(
+              controller: _searchCtrl,
+              hintText: 'Search party, design no, size, desc...',
+              currentQuery: _query,
+              onChanged: (v) {
+                setState(() => _query = v);
+                setDrawerState(() {});
+              },
+              onClear: () {
+                _searchCtrl.clear();
+                setState(() => _query = '');
+                setDrawerState(() {});
+              },
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue:
+                  partyNames.contains(_partyFilter) ? _partyFilter : 'ALL',
+              isDense: true,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Filter by Party',
+                isDense: true,
+              ),
+              items: [
+                const DropdownMenuItem(
+                  value: 'ALL',
+                  child: Text('All Parties'),
+                ),
+                ...partyNames.map(
+                  (p) => DropdownMenuItem(
+                    value: p,
+                    child: Text(p, overflow: TextOverflow.ellipsis),
+                  ),
+                ),
+              ],
+              onChanged: (v) {
+                setState(() => _partyFilter = v ?? 'ALL');
+                setDrawerState(() {});
+              },
+            ),
+            const Divider(height: 24),
+            AppGridColumnsSection(
+              allColumns: _allGridColumns,
+              hiddenColumns: _hiddenColumns,
+              onToggleColumn: (label) {
+                setState(() {
+                  if (_hiddenColumns.contains(label)) {
+                    _hiddenColumns.remove(label);
+                  } else {
+                    _hiddenColumns.add(label);
+                  }
+                });
+                try {
+                  context.read<StorageService>().saveGridHiddenColumns(
+                        _gridPersistenceKey,
+                        _hiddenColumns.toList(),
+                      );
+                } catch (_) {}
+                setDrawerState(() {});
+              },
+              onResetColumns: () async {
+                setState(() {
+                  _hiddenColumns.clear();
+                  _gridRevision++;
+                });
+                try {
+                  await context
+                      .read<StorageService>()
+                      .resetGridPreferences(_gridPersistenceKey);
+                } catch (_) {}
+                setDrawerState(() {});
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
 
   @override
   void dispose() {
@@ -132,6 +256,10 @@ class _RepeatedDesignsViewState extends State<RepeatedDesignsView> {
                 subtitle:
                     'Fixed Party -> Design -> Size -> Description -> Rate templates for auto-suggestion in Challan Entry',
                 actions: [
+                  AppRightFilterButton(
+                    activeCount: _activeFilterCount,
+                    onPressed: () => _openFiltersDrawer(partyNames),
+                  ),
                   AppPrimaryButton(
                     label: 'Add Repeated Design',
                     icon: Icons.add,
@@ -167,58 +295,6 @@ class _RepeatedDesignsViewState extends State<RepeatedDesignsView> {
                 ],
               ),
               const SizedBox(height: 10),
-              AppCard(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: 280,
-                      child: AppSearchField(
-                        controller: _searchCtrl,
-                        hintText: 'Search party, design no, size, desc...',
-                        currentQuery: _query,
-                        onChanged: (v) => setState(() => _query = v),
-                        onClear: () {
-                          _searchCtrl.clear();
-                          setState(() => _query = '');
-                        },
-                      ),
-                    ),
-                    SizedBox(
-                      width: 240,
-                      child: DropdownButtonFormField<String>(
-                        initialValue: partyNames.contains(_partyFilter)
-                            ? _partyFilter
-                            : 'ALL',
-                        isDense: true,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Filter by Party',
-                          isDense: true,
-                        ),
-                        items: [
-                          const DropdownMenuItem(
-                            value: 'ALL',
-                            child: Text('All Parties'),
-                          ),
-                          ...partyNames.map(
-                            (p) => DropdownMenuItem(
-                              value: p,
-                              child: Text(p, overflow: TextOverflow.ellipsis),
-                            ),
-                          ),
-                        ],
-                        onChanged: (v) =>
-                            setState(() => _partyFilter = v ?? 'ALL'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
               if (_checkedIds.isNotEmpty) ...[
                 AppCard(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -250,19 +326,22 @@ class _RepeatedDesignsViewState extends State<RepeatedDesignsView> {
                 const SizedBox(height: 10),
               ],
               Expanded(
-                child: SingleChildScrollView(
-                  child: AppExcelDataGrid<RepeatedDesign>(
-                    items: filtered,
-                    selectedIndex: _selectedIdx,
-                    onSelectIndex: (i) => setState(() => _selectedIdx = i),
-                    onActivate: (d) =>
-                        _checkedIds.length > 1 ? null : _openDialog(d),
-                    onEdit: (d) =>
-                        _checkedIds.length > 1 ? null : _openDialog(d),
-                    onDelete: _deleteSingle,
-                    minWidth: 960,
-                    emptyMessage:
-                        'No Repeated Designs saved yet. Click "Add Repeated Design" to create party-wise fixed templates.',
+                child: AppExcelDataGrid<RepeatedDesign>(
+                  key: ValueKey('rd_grid_$_gridRevision'),
+                  persistenceKey: _gridPersistenceKey,
+                  fitToWidth: true,
+                  externalHiddenColumns: _hiddenColumns,
+                  items: filtered,
+                  selectedIndex: _selectedIdx,
+                  onSelectIndex: (i) => setState(() => _selectedIdx = i),
+                  onActivate: (d) =>
+                      _checkedIds.length > 1 ? null : _openDialog(d),
+                  onEdit: (d) =>
+                      _checkedIds.length > 1 ? null : _openDialog(d),
+                  onDelete: _deleteSingle,
+                  minWidth: 960,
+                  emptyMessage:
+                      'No Repeated Designs saved yet. Click "Add Repeated Design" to create party-wise fixed templates.',
                     columns: [
                       AppExcelColumn<RepeatedDesign>(
                         label: 'SEL',
@@ -376,7 +455,6 @@ class _RepeatedDesignsViewState extends State<RepeatedDesignsView> {
                     ],
                   ),
                 ),
-              ),
             ],
           ),
         ),

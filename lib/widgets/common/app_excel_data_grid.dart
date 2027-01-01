@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../services/storage_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_design_tokens.dart';
 import '../selectable_table_row.dart';
@@ -21,7 +23,9 @@ class AppExcelColumn<T> {
 }
 
 /// Standardized, keyboard-navigable Excel-style data grid for all modules.
-class AppExcelDataGrid<T> extends StatelessWidget {
+/// Supports draggable column widths, fit-to-screen (no horizontal scroll),
+/// column visibility filtering, and persistent layout in [StorageService].
+class AppExcelDataGrid<T> extends StatefulWidget {
   final List<T> items;
   final List<AppExcelColumn<T>> columns;
   final int? selectedIndex;
@@ -33,6 +37,9 @@ class AppExcelDataGrid<T> extends StatelessWidget {
   final String emptyMessage;
   final double minWidth;
   final bool shrinkWrap;
+  final bool fitToWidth;
+  final String? persistenceKey;
+  final Set<String>? externalHiddenColumns;
 
   const AppExcelDataGrid({
     super.key,
@@ -47,18 +54,129 @@ class AppExcelDataGrid<T> extends StatelessWidget {
     this.emptyMessage = 'No records found.',
     this.minWidth = 860,
     this.shrinkWrap = false,
+    this.fitToWidth = true,
+    this.persistenceKey,
+    this.externalHiddenColumns,
   });
+
+  @override
+  State<AppExcelDataGrid<T>> createState() => _AppExcelDataGridState<T>();
+}
+
+class _AppExcelDataGridState<T> extends State<AppExcelDataGrid<T>> {
+  Map<String, double> _customWidths = {};
+  Set<String> _hiddenColumns = {};
+  bool _loadedPrefs = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_loadedPrefs) {
+      _loadedPrefs = true;
+      _loadPrefs();
+    }
+  }
+
+  StorageService? _tryReadStorage() {
+    try {
+      return context.read<StorageService>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _loadPrefs() {
+    final key = widget.persistenceKey;
+    if (key == null) return;
+    final storage = _tryReadStorage();
+    if (storage == null) return;
+    final savedWidths = storage.loadGridColumnWidths(key);
+    final savedHidden = storage.loadGridHiddenColumns(key);
+    if (savedWidths.isNotEmpty) {
+      _customWidths = savedWidths;
+    }
+    if (savedHidden != null) {
+      _hiddenColumns = savedHidden.toSet();
+    }
+  }
+
+  void _saveWidths() {
+    final key = widget.persistenceKey;
+    if (key == null) return;
+    _tryReadStorage()?.saveGridColumnWidths(key, _customWidths);
+  }
+
+  List<double> _computeColumnWidths(
+    List<AppExcelColumn<T>> visibleCols,
+    double availableContentWidth,
+  ) {
+    final raw = <double>[];
+    for (final col in visibleCols) {
+      final saved = _customWidths[col.label];
+      if (saved != null && saved >= 36) {
+        raw.add(saved);
+      } else if (col.fixedWidth != null) {
+        raw.add(col.fixedWidth!);
+      } else {
+        raw.add((col.flex * 56.0).clamp(90.0, 260.0));
+      }
+    }
+
+    if (!widget.fitToWidth) return raw;
+
+    final totalRaw = raw.fold(0.0, (a, b) => a + b);
+    if (totalRaw <= 0) return raw;
+
+    // Fit cleanly inside availableContentWidth so horizontal scroll is never needed.
+    final scale = availableContentWidth / totalRaw;
+    return raw.map((w) => (w * scale).clamp(36.0, availableContentWidth)).toList();
+  }
+
+  void _onDragColumn(
+    int colIndex,
+    double delta,
+    List<AppExcelColumn<T>> visibleCols,
+    List<double> currentWidths,
+  ) {
+    if (colIndex < 0 || colIndex >= visibleCols.length) return;
+    setState(() {
+      // Seed customWidths with current computed widths if not yet seeded
+      for (int i = 0; i < visibleCols.length; i++) {
+        _customWidths.putIfAbsent(visibleCols[i].label, () => currentWidths[i]);
+      }
+      final label = visibleCols[colIndex].label;
+      final cur = _customWidths[label] ?? currentWidths[colIndex];
+      final nextWidth = (cur + delta).clamp(40.0, 600.0);
+      final actualDelta = nextWidth - cur;
+      _customWidths[label] = nextWidth;
+
+      // In fitToWidth mode, compensate on the neighboring column so total width stays fixed
+      if (widget.fitToWidth && colIndex + 1 < visibleCols.length) {
+        final nextLabel = visibleCols[colIndex + 1].label;
+        final nextColCur =
+            _customWidths[nextLabel] ?? currentWidths[colIndex + 1];
+        _customWidths[nextLabel] =
+            (nextColCur - actualDelta).clamp(40.0, 600.0);
+      }
+    });
+    _saveWidths();
+  }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final hidden = widget.externalHiddenColumns ?? _hiddenColumns;
+    final visibleCols = widget.columns
+        .where((c) => !hidden.contains(c.label))
+        .toList(growable: false);
+    final activeCols = visibleCols.isEmpty ? widget.columns : visibleCols;
 
-    if (items.isEmpty) {
+    if (widget.items.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            emptyMessage,
+            widget.emptyMessage,
             style: TextStyle(
               fontSize: AppDesignTokens.fontBase,
               color: AppColors.mutedBodyText(context),
@@ -70,8 +188,56 @@ class AppExcelDataGrid<T> extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final gridWidth =
-            constraints.maxWidth >= minWidth ? constraints.maxWidth : minWidth;
+        final maxW = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : widget.minWidth;
+        final gridWidth = widget.fitToWidth
+            ? maxW
+            : (maxW >= widget.minWidth ? maxW : widget.minWidth);
+        final contentWidth = (gridWidth - 22.0).clamp(200.0, gridWidth);
+        final colWidths = _computeColumnWidths(activeCols, contentWidth);
+
+        Widget buildRowContent(BuildContext ctx, T item, int index) {
+          final isSelected = widget.selectedIndex == index;
+          return InkWell(
+            onTap: () => widget.onSelectIndex?.call(index),
+            onDoubleTap:
+                widget.onActivate != null ? () => widget.onActivate!(item) : null,
+            child: Container(
+              constraints: const BoxConstraints(
+                minHeight: AppDesignTokens.excelRowHeight,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? AppColors.primary.withValues(alpha: 0.12)
+                    : (index.isEven
+                        ? Colors.transparent
+                        : (isDark
+                            ? AppColors.white.withValues(alpha: 0.02)
+                            : AppColors.tableRowOddLight)),
+                border: Border(
+                  bottom: BorderSide(
+                    color: AppColors.dividerLine(context, alpha: 0.12),
+                  ),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  for (int i = 0; i < activeCols.length; i++)
+                    SizedBox(
+                      width: colWidths[i],
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: activeCols[i].cellBuilder(ctx, item, index),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        }
 
         final grid = SizedBox(
           width: gridWidth,
@@ -86,9 +252,9 @@ class AppExcelDataGrid<T> extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Header
+                // Draggable Header
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   decoration: BoxDecoration(
                     color: AppColors.tableHeaderBg(isDark),
                     borderRadius: const BorderRadius.vertical(
@@ -102,164 +268,98 @@ class AppExcelDataGrid<T> extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      for (final col in columns)
-                        if (col.fixedWidth != null)
-                          SizedBox(
-                            width: col.fixedWidth,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 4),
-                              child: Text(
-                                col.label.toUpperCase(),
-                                textAlign: col.align,
-                                style: AppDesignTokens.tableHeaderStyle.copyWith(
-                                  color: AppColors.mutedBodyText(context),
+                      for (int i = 0; i < activeCols.length; i++)
+                        SizedBox(
+                          width: colWidths[i],
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                  ),
+                                  child: Text(
+                                    activeCols[i].label.toUpperCase(),
+                                    textAlign: activeCols[i].align,
+                                    style: AppDesignTokens.tableHeaderStyle
+                                        .copyWith(
+                                      color: AppColors.mutedBodyText(context),
+                                    ),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                               ),
-                            ),
-                          )
-                        else
-                          Expanded(
-                            flex: col.flex,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 4),
-                              child: Text(
-                                col.label.toUpperCase(),
-                                textAlign: col.align,
-                                style: AppDesignTokens.tableHeaderStyle.copyWith(
-                                  color: AppColors.mutedBodyText(context),
+                              if (i < activeCols.length - 1)
+                                MouseRegion(
+                                  cursor: SystemMouseCursors.resizeColumn,
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onHorizontalDragUpdate: (details) =>
+                                        _onDragColumn(
+                                      i,
+                                      details.delta.dx,
+                                      activeCols,
+                                      colWidths,
+                                    ),
+                                    child: Container(
+                                      width: 8,
+                                      height: 20,
+                                      alignment: Alignment.center,
+                                      child: Container(
+                                        width: 1.5,
+                                        height: 14,
+                                        color: AppColors.dividerLine(
+                                          context,
+                                          alpha: 0.35,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
+                            ],
                           ),
+                        ),
                     ],
                   ),
                 ),
 
                 // Rows
-                if (shrinkWrap)
+                if (widget.shrinkWrap)
                   ListView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    itemCount: items.length,
-                    itemExtent: AppDesignTokens.excelRowHeight,
-                    itemBuilder: (ctx, index) {
-                      final item = items[index];
-                      final isSelected = selectedIndex == index;
-                      return InkWell(
-                        onTap: () => onSelectIndex?.call(index),
-                        onDoubleTap: onActivate != null ? () => onActivate!(item) : null,
-                        child: Container(
-                          height: AppDesignTokens.excelRowHeight,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppColors.primary.withValues(alpha: 0.12)
-                                : (index.isEven
-                                    ? Colors.transparent
-                                    : (isDark
-                                        ? AppColors.white.withValues(alpha: 0.02)
-                                        : AppColors.tableRowOddLight)),
-                            border: Border(
-                              bottom: BorderSide(
-                                color: AppColors.dividerLine(context, alpha: 0.12),
-                              ),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              for (final col in columns)
-                                if (col.fixedWidth != null)
-                                  SizedBox(
-                                    width: col.fixedWidth,
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                                      child: col.cellBuilder(ctx, item, index),
-                                    ),
-                                  )
-                                else
-                                  Expanded(
-                                    flex: col.flex,
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                                      child: col.cellBuilder(ctx, item, index),
-                                    ),
-                                  ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
+                    itemCount: widget.items.length,
+                    itemBuilder: (ctx, index) =>
+                        buildRowContent(ctx, widget.items[index], index),
                   )
                 else
                   Expanded(
                     child: KeyboardTableNavigator(
-                      itemCount: items.length,
-                      selectedIndex: selectedIndex,
-                      onSelectIndex: (idx) => onSelectIndex?.call(idx),
-                      onActivateIndex: onActivate != null ? (idx) => onActivate!(items[idx]) : null,
-                      onEditIndex: onEdit != null ? (idx) => onEdit!(items[idx]) : null,
-                      onDeleteIndex: onDelete != null ? (idx) => onDelete!(items[idx]) : null,
+                      itemCount: widget.items.length,
+                      selectedIndex: widget.selectedIndex,
+                      onSelectIndex: (idx) => widget.onSelectIndex?.call(idx),
+                      onActivateIndex: widget.onActivate != null
+                          ? (idx) => widget.onActivate!(widget.items[idx])
+                          : null,
+                      onEditIndex: widget.onEdit != null
+                          ? (idx) => widget.onEdit!(widget.items[idx])
+                          : null,
+                      onDeleteIndex: widget.onDelete != null
+                          ? (idx) => widget.onDelete!(widget.items[idx])
+                          : null,
                       child: ListView.builder(
-                        itemCount: items.length,
-                        itemExtent: AppDesignTokens.excelRowHeight,
-                        itemBuilder: (ctx, index) {
-                          final item = items[index];
-                          final isSelected = selectedIndex == index;
-                          return InkWell(
-                            onTap: () => onSelectIndex?.call(index),
-                            onDoubleTap: onActivate != null ? () => onActivate!(item) : null,
-                            child: Container(
-                              height: AppDesignTokens.excelRowHeight,
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? AppColors.primary.withValues(alpha: 0.12)
-                                    : (index.isEven
-                                        ? Colors.transparent
-                                        : (isDark
-                                            ? AppColors.white.withValues(alpha: 0.02)
-                                            : AppColors.tableRowOddLight)),
-                                border: Border(
-                                  bottom: BorderSide(
-                                    color: AppColors.dividerLine(context, alpha: 0.12),
-                                  ),
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  for (final col in columns)
-                                    if (col.fixedWidth != null)
-                                      SizedBox(
-                                        width: col.fixedWidth,
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                                          child: col.cellBuilder(ctx, item, index),
-                                        ),
-                                      )
-                                    else
-                                      Expanded(
-                                        flex: col.flex,
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                                          child: col.cellBuilder(ctx, item, index),
-                                        ),
-                                      ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
+                        itemCount: widget.items.length,
+                        itemBuilder: (ctx, index) =>
+                            buildRowContent(ctx, widget.items[index], index),
                       ),
                     ),
                   ),
 
-                if (footer != null)
+                if (widget.footer != null)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
                       color: AppColors.primary.withValues(alpha: 0.06),
                       borderRadius: const BorderRadius.vertical(
@@ -271,20 +371,18 @@ class AppExcelDataGrid<T> extends StatelessWidget {
                         ),
                       ),
                     ),
-                    child: footer,
+                    child: widget.footer,
                   ),
               ],
             ),
           ),
         );
 
-        if (constraints.maxWidth < minWidth) {
-          return SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: grid,
-          );
-        }
-        return grid;
+        if (widget.fitToWidth || maxW >= widget.minWidth) return grid;
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: grid,
+        );
       },
     );
   }

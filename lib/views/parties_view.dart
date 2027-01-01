@@ -179,6 +179,57 @@ class _PartiesViewState extends State<PartiesView> {
               title: AppStrings.partiesDirectoryTitle,
               subtitle: AppStrings.partiesDirectorySubtitle,
               actions: [
+                AppRightFilterButton(
+                  activeCount: (_searchQuery.trim().isNotEmpty ? 1 : 0) +
+                      (_statusFilter != 'all' ? 1 : 0) +
+                      (_sortBy != 'name' ? 1 : 0),
+                  label: 'Filters',
+                  onPressed: () {
+                    showAppRightFilterDrawer(
+                      context,
+                      title: 'Party Filters',
+                      onReset: () {
+                        setState(() {
+                          _searchController.clear();
+                          _searchQuery = '';
+                          _statusFilter = 'all';
+                          _sortBy = 'name';
+                          _selectedRowIndex = null;
+                        });
+                      },
+                      builder: (ctx, setDrawerState) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            AppSearchField(
+                              controller: _searchController,
+                              hintText:
+                                  'Search party by name, phone, city, or GSTIN...',
+                              currentQuery: _searchQuery,
+                              onChanged: (val) {
+                                setState(() {
+                                  _searchQuery = val;
+                                  _selectedRowIndex = null;
+                                });
+                                setDrawerState(() {});
+                              },
+                              onClear: () {
+                                _searchController.clear();
+                                setState(() {
+                                  _searchQuery = '';
+                                  _selectedRowIndex = null;
+                                });
+                                setDrawerState(() {});
+                              },
+                            ),
+                            const SizedBox(height: 14),
+                            _buildMobileFilterBar(ctx),
+                          ],
+                        );
+                      },
+                    );
+                  },
+                ),
                 AppSecondaryButton(
                   label: AppStrings.sharePdf,
                   icon: Icons.picture_as_pdf,
@@ -191,41 +242,6 @@ class _PartiesViewState extends State<PartiesView> {
                     onPressed: () => _openAddParty(context),
                   ),
               ],
-            ),
-            const SizedBox(height: 20),
-
-            Card(
-              child: Padding(
-                padding: EdgeInsets.all(isMobile ? 12 : 16),
-                child: isMobile
-                    ? _buildMobileFilterBar(context)
-                    : AppSearchField(
-                        controller: _searchController,
-                        hintText: 'Search party by name, phone, city, or GSTIN...',
-                        currentQuery: _searchQuery,
-                        tableItemCount: filtered.length,
-                        selectedTableIndex: _selectedRowIndex,
-                        onSelectTableIndex: (idx) => setState(() => _selectedRowIndex = idx),
-                        onChanged: (val) => setState(() {
-                          _searchQuery = val;
-                          _selectedRowIndex = null;
-                        }),
-                        onClear: () {
-                          _searchController.clear();
-                          setState(() {
-                            _searchQuery = '';
-                            _selectedRowIndex = null;
-                          });
-                        },
-                        onSubmitted: (_) {
-                          if (_selectedRowIndex != null &&
-                              _selectedRowIndex! >= 0 &&
-                              _selectedRowIndex! < filtered.length) {
-                            _openPartyLedger(context, filtered[_selectedRowIndex!]);
-                          }
-                        },
-                      ),
-              ),
             ),
             const SizedBox(height: 14),
 

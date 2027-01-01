@@ -74,6 +74,8 @@ class _CashBookColumnCardState extends State<CashBookColumnCard> {
           SizedBox(
             height: gridHeight,
             child: AppExcelDataGrid<CashBookEntry>(
+              persistenceKey: 'cashbook_${widget.title.toLowerCase().replaceAll(' ', '_')}_v1',
+              fitToWidth: true,
               items: widget.entries,
               minWidth: 460,
               selectedIndex: _selectedIndex,

@@ -509,6 +509,8 @@ class _BanksViewState extends State<BanksView> {
               const SizedBox(height: 12),
               Expanded(
                 child: AppExcelDataGrid<FirmAccount>(
+                  persistenceKey: 'firms_grid_v1',
+                  fitToWidth: true,
                   items: provider.firms,
                   minWidth: 700,
                   emptyMessage: 'No firms added yet.',
@@ -742,6 +744,8 @@ class _BanksViewState extends State<BanksView> {
 
             Expanded(
               child: AppExcelDataGrid<BankAccount>(
+                persistenceKey: 'banks_grid_v1',
+                fitToWidth: true,
                 items: accounts,
                 minWidth: 920,
                 selectedIndex: _selectedIndex,

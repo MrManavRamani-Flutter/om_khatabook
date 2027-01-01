@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/payment_receive_entry.dart';
 import '../providers/challan_provider.dart';
 import '../services/export_service.dart';
+import '../services/storage_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_design_tokens.dart';
 import '../utils/app_shortcuts.dart';
@@ -34,11 +35,268 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
   int _activeTab = 0; // 0 = Register, 1 = Ledger & PDF, 2 = Banks & Firms
   int? _selectedIndex;
   final Set<String> _checkedIds = {};
+  static const String _gridPersistenceKey = 'payment_receive_register_v1';
+  static const List<String> _allGridColumns = [
+    'SEL',
+    'MODE',
+    'RECEIVED DATE',
+    'CHQ NO.',
+    'RECEIVED BANK',
+    'CHQ AMT',
+    'PARTY NAME',
+    'GST / CHALLANS',
+    'BILL AMT',
+    'DIS. AMT',
+    'AFTER DIS',
+    'DEPOSIT DATE',
+    'DEP. CHQ',
+    'DEPOSIT BANK',
+    'GST +5%',
+    'WITH GST',
+    'TDS -1%',
+    'FINAL AMT',
+    'FIRM',
+    'ACTIONS',
+  ];
+  final Set<String> _hiddenColumns = {};
+  int _gridRevision = 0;
 
   @override
   void initState() {
     super.initState();
     AppShortcuts.registerSearchFocus(_searchFocusNode);
+    try {
+      final savedHidden = context
+          .read<StorageService>()
+          .loadGridHiddenColumns(_gridPersistenceKey);
+      if (savedHidden != null) {
+        _hiddenColumns.addAll(savedHidden);
+      }
+    } catch (_) {}
+  }
+
+  int get _activeFilterCount {
+    int c = 0;
+    if (_searchQuery.trim().isNotEmpty) c++;
+    if (_modeFilter != 'all') c++;
+    if (_statusFilter != 'all') c++;
+    if (_firmFilter != 'ALL') c++;
+    if (_bankFilter != 'ALL') c++;
+    return c;
+  }
+
+  void _openFiltersDrawer(ChallanProvider provider) {
+    showAppRightFilterDrawer(
+      context,
+      title: 'Payment Filters & Columns',
+      onReset: () {
+        setState(() {
+          _searchController.clear();
+          _searchQuery = '';
+          _modeFilter = 'all';
+          _statusFilter = 'all';
+          _firmFilter = 'ALL';
+          _bankFilter = 'ALL';
+        });
+      },
+      builder: (ctx, setDrawerState) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppSearchField(
+              controller: _searchController,
+              focusNode: _searchFocusNode,
+              currentQuery: _searchQuery,
+              hintText: 'Search party, bill no, chq no, bank, firm...',
+              onChanged: (v) {
+                setState(() => _searchQuery = v);
+                setDrawerState(() {});
+              },
+              onClear: () {
+                _searchController.clear();
+                setState(() => _searchQuery = '');
+                setDrawerState(() {});
+              },
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Payment Mode',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                AppFilterChip(
+                  label: 'All',
+                  selected: _modeFilter == 'all',
+                  onSelected: (_) {
+                    setState(() => _modeFilter = 'all');
+                    setDrawerState(() {});
+                  },
+                ),
+                AppFilterChip(
+                  label: 'Cash',
+                  selected: _modeFilter == 'cash',
+                  onSelected: (_) {
+                    setState(() => _modeFilter = 'cash');
+                    setDrawerState(() {});
+                  },
+                ),
+                AppFilterChip(
+                  label: 'Cheque',
+                  selected: _modeFilter == 'cheque',
+                  onSelected: (_) {
+                    setState(() => _modeFilter = 'cheque');
+                    setDrawerState(() {});
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Payment Status',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                AppFilterChip(
+                  label: 'All Status',
+                  selected: _statusFilter == 'all',
+                  onSelected: (_) {
+                    setState(() => _statusFilter = 'all');
+                    setDrawerState(() {});
+                  },
+                ),
+                AppFilterChip(
+                  label: 'Paid',
+                  selected: _statusFilter == 'paid',
+                  onSelected: (_) {
+                    setState(() => _statusFilter = 'paid');
+                    setDrawerState(() {});
+                  },
+                ),
+                AppFilterChip(
+                  label: 'Unpaid',
+                  selected: _statusFilter == 'unpaid',
+                  onSelected: (_) {
+                    setState(() => _statusFilter = 'unpaid');
+                    setDrawerState(() {});
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            DropdownButtonFormField<String>(
+              initialValue: (_firmFilter == 'ALL' ||
+                      provider.firms.any((f) => f.name == _firmFilter))
+                  ? _firmFilter
+                  : 'ALL',
+              isDense: true,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: 'Firm (${provider.firms.length})',
+                isDense: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              items: [
+                const DropdownMenuItem(value: 'ALL', child: Text('All Firms')),
+                ...provider.firms.map(
+                  (f) => DropdownMenuItem(
+                    value: f.name,
+                    child: Text(f.name, overflow: TextOverflow.ellipsis),
+                  ),
+                ),
+              ],
+              onChanged: (v) {
+                setState(() => _firmFilter = v ?? 'ALL');
+                setDrawerState(() {});
+              },
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: (_bankFilter == 'ALL' ||
+                      provider.bankAccounts
+                          .any((b) => b.bankName == _bankFilter))
+                  ? _bankFilter
+                  : 'ALL',
+              isDense: true,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: 'Deposit Bank',
+                isDense: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              items: [
+                const DropdownMenuItem(value: 'ALL', child: Text('All Banks')),
+                ...provider.bankAccounts.map(
+                  (b) => DropdownMenuItem(
+                    value: b.bankName,
+                    child: Text(
+                      b.displayLabel,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ],
+              onChanged: (v) {
+                setState(() => _bankFilter = v ?? 'ALL');
+                setDrawerState(() {});
+              },
+            ),
+            const Divider(height: 24),
+            AppGridColumnsSection(
+              allColumns: _allGridColumns,
+              hiddenColumns: _hiddenColumns,
+              onToggleColumn: (label) {
+                setState(() {
+                  if (_hiddenColumns.contains(label)) {
+                    _hiddenColumns.remove(label);
+                  } else {
+                    _hiddenColumns.add(label);
+                  }
+                });
+                try {
+                  context.read<StorageService>().saveGridHiddenColumns(
+                        _gridPersistenceKey,
+                        _hiddenColumns.toList(),
+                      );
+                } catch (_) {}
+                setDrawerState(() {});
+              },
+              onResetColumns: () async {
+                setState(() {
+                  _hiddenColumns.clear();
+                  _gridRevision++;
+                });
+                try {
+                  await context
+                      .read<StorageService>()
+                      .resetGridPreferences(_gridPersistenceKey);
+                } catch (_) {}
+                setDrawerState(() {});
+              },
+            ),
+          ],
+        );
+      },
+    );
   }
 
   @override
@@ -261,6 +519,10 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                     onSelectionChanged: (s) => setState(() => _activeTab = s.first),
                   ),
                   if (_activeTab == 0) ...[
+                    AppRightFilterButton(
+                      activeCount: _activeFilterCount,
+                      onPressed: () => _openFiltersDrawer(provider),
+                    ),
                     AppSecondaryButton(
                       label: 'Excel',
                       icon: Icons.table_view_outlined,
@@ -347,135 +609,6 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
               ),
               const SizedBox(height: 10),
 
-              // Filter & Search bar
-              AppCard(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: 290,
-                      child: AppSearchField(
-                        controller: _searchController,
-                        focusNode: _searchFocusNode,
-                        currentQuery: _searchQuery,
-                        hintText:
-                            'Search party, bill no, chq no, bank, firm...',
-                        onChanged: (v) => setState(() => _searchQuery = v),
-                        onClear: () {
-                          _searchController.clear();
-                          setState(() => _searchQuery = '');
-                        },
-                      ),
-                    ),
-                    AppFilterChip(
-                      label: 'All (${allEntries.length})',
-                      selected: _modeFilter == 'all',
-                      onSelected: (_) => setState(() => _modeFilter = 'all'),
-                    ),
-                    AppFilterChip(
-                      label: 'Cash',
-                      selected: _modeFilter == 'cash',
-                      onSelected: (_) => setState(() => _modeFilter = 'cash'),
-                    ),
-                    AppFilterChip(
-                      label: 'Cheque',
-                      selected: _modeFilter == 'cheque',
-                      onSelected: (_) => setState(() => _modeFilter = 'cheque'),
-                    ),
-                    const SizedBox(width: 6),
-                    AppFilterChip(
-                      label: 'All Status',
-                      selected: _statusFilter == 'all',
-                      onSelected: (_) => setState(() => _statusFilter = 'all'),
-                    ),
-                    AppFilterChip(
-                      label: 'Paid',
-                      selected: _statusFilter == 'paid',
-                      onSelected: (_) => setState(() => _statusFilter = 'paid'),
-                    ),
-                    AppFilterChip(
-                      label: 'Unpaid',
-                      selected: _statusFilter == 'unpaid',
-                      onSelected: (_) => setState(() => _statusFilter = 'unpaid'),
-                    ),
-                    const SizedBox(width: 8),
-                    SizedBox(
-                      width: 170,
-                      child: DropdownButtonFormField<String>(
-                        initialValue: (_firmFilter == 'ALL' ||
-                                provider.firms.any((f) => f.name == _firmFilter))
-                            ? _firmFilter
-                            : 'ALL',
-                        isDense: true,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: 'Firm (${provider.firms.length})',
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 8,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        items: [
-                          const DropdownMenuItem(value: 'ALL', child: Text('All Firms')),
-                          ...provider.firms.map(
-                            (f) => DropdownMenuItem(
-                              value: f.name,
-                              child: Text(f.name, overflow: TextOverflow.ellipsis),
-                            ),
-                          ),
-                        ],
-                        onChanged: (v) => setState(() => _firmFilter = v ?? 'ALL'),
-                      ),
-                    ),
-                    SizedBox(
-                      width: 210,
-                      child: DropdownButtonFormField<String>(
-                        initialValue: (_bankFilter == 'ALL' ||
-                                provider.bankAccounts
-                                    .any((b) => b.bankName == _bankFilter))
-                            ? _bankFilter
-                            : 'ALL',
-                        isDense: true,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: 'Deposit Bank',
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 8,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        items: [
-                          const DropdownMenuItem(value: 'ALL', child: Text('All Banks')),
-                          ...provider.bankAccounts.map(
-                            (b) => DropdownMenuItem(
-                              value: b.bankName,
-                              child: Text(
-                                b.displayLabel,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ),
-                        ],
-                        onChanged: (v) => setState(() => _bankFilter = v ?? 'ALL'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-
               if (_checkedIds.isNotEmpty) ...[
                 AppCard(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -525,6 +658,10 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
               // Single-row Excel Data Grid
               Expanded(
                 child: AppExcelDataGrid<PaymentReceiveEntry>(
+                  key: ValueKey('pr_grid_$_gridRevision'),
+                  persistenceKey: _gridPersistenceKey,
+                  fitToWidth: true,
+                  externalHiddenColumns: _hiddenColumns,
                   items: filtered,
                   selectedIndex: _selectedIndex,
                   onSelectIndex: (idx) =>
@@ -628,7 +765,7 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                         flex: 3,
                         cellBuilder: (c, e, _) => Text(
                           e.partyName,
-                          overflow: TextOverflow.ellipsis,
+                          softWrap: true,
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -637,7 +774,7 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                       ),
                       AppExcelColumn<PaymentReceiveEntry>(
                         label: 'GST / CHALLANS',
-                        fixedWidth: 105,
+                        fixedWidth: 130,
                         cellBuilder: (c, e, _) {
                           final gst = e.gstBillNo.isEmpty ? '-' : e.gstBillNo;
                           final chStr = e.linkedChallanNos.isNotEmpty
@@ -649,13 +786,13 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                             children: [
                               Text(
                                 gst,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 11.5),
+                                softWrap: true,
+                                style: const TextStyle(fontSize: 11),
                               ),
                               if (chStr.isNotEmpty)
                                 Text(
                                   chStr,
-                                  overflow: TextOverflow.ellipsis,
+                                  softWrap: true,
                                   style: TextStyle(
                                     fontSize: 10,
                                     color: AppColors.primary,
@@ -680,7 +817,7 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                       ),
                       AppExcelColumn<PaymentReceiveEntry>(
                         label: 'DIS. AMT',
-                        fixedWidth: 86,
+                        fixedWidth: 100,
                         align: TextAlign.right,
                         cellBuilder: (c, e, _) {
                           final pctStr = e.discountPct % 1 == 0
@@ -689,7 +826,7 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                           return Text(
                             '${Formatters.currency(e.discountAmount, showDecimals: true)} ($pctStr%)',
                             textAlign: TextAlign.right,
-                            overflow: TextOverflow.ellipsis,
+                            softWrap: true,
                             style: const TextStyle(
                               fontSize: 11,
                               color: AppColors.amberAccent,
@@ -854,109 +991,74 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                         },
                       ),
                     ],
-                    footer: Row(
+                    footer: Wrap(
+                      spacing: 18,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        const Expanded(
-                          child: Text(
-                            'TOTAL',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.bold,
-                            ),
+                        Text(
+                          'TOTAL (${filtered.length})',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                        SizedBox(
-                          width: 92,
-                          child: Text(
-                            Formatters.currency(totalBillAmt),
-                            textAlign: TextAlign.right,
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.bold,
-                            ),
+                        Text(
+                          'Bill: ${Formatters.currency(totalBillAmt)}',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        SizedBox(
-                          width: 78,
-                          child: Text(
-                            Formatters.currency(totalDisFivePct, showDecimals: true),
-                            textAlign: TextAlign.right,
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.amberAccent,
-                            ),
+                        Text(
+                          'Dis: ${Formatters.currency(totalDisFivePct, showDecimals: true)}',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.amberAccent,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        SizedBox(
-                          width: 88,
-                          child: Text(
-                            Formatters.currency(totalDisNet, showDecimals: true),
-                            textAlign: TextAlign.right,
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.bold,
-                            ),
+                        Text(
+                          'After Dis: ${Formatters.currency(totalDisNet, showDecimals: true)}',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                        const SizedBox(width: 274),
-                        SizedBox(
-                          width: 80,
-                          child: Text(
-                            Formatters.currency(totalGstFivePct, showDecimals: true),
-                            textAlign: TextAlign.right,
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.infoBlue,
-                            ),
+                        Text(
+                          'GST +5%: ${Formatters.currency(totalGstFivePct, showDecimals: true)}',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.infoBlue,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        SizedBox(
-                          width: 92,
-                          child: Text(
-                            Formatters.currency(totalGstAmt, showDecimals: true),
-                            textAlign: TextAlign.right,
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                            ),
+                        Text(
+                          'With GST: ${Formatters.currency(totalGstAmt, showDecimals: true)}',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        SizedBox(
-                          width: 78,
-                          child: Text(
-                            totalTdsAmt > 0
-                                ? '-${Formatters.currency(totalTdsAmt, showDecimals: true)}'
-                                : '-',
-                            textAlign: TextAlign.right,
+                        if (totalTdsAmt > 0)
+                          Text(
+                            'TDS: -${Formatters.currency(totalTdsAmt, showDecimals: true)}',
                             style: const TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.bold,
                               color: AppColors.amberAccent,
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        SizedBox(
-                          width: 98,
-                          child: Text(
-                            Formatters.currency(totalFinalNetAmt, showDecimals: true),
-                            textAlign: TextAlign.right,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Theme.of(context).brightness == Brightness.dark
-                                  ? Colors.white
-                                  : Colors.black87,
-                            ),
+                        Text(
+                          'Final: ${Formatters.currency(totalFinalNetAmt, showDecimals: true)}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context).brightness == Brightness.dark
+                                ? Colors.white
+                                : Colors.black87,
                           ),
                         ),
-                        const SizedBox(width: 132),
                       ],
                     ),
                   ),

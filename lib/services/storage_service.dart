@@ -1210,4 +1210,39 @@ class StorageService {
   Future<void> savePaymentPdfSelectedFields(List<String> names) async {
     await _prefs.setStringList(_keyPaymentPdfSelectedFields, names);
   }
+
+  Map<String, double> loadGridColumnWidths(String gridId) {
+    final raw = _prefs.getString('om_grid_widths_$gridId');
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      return decoded.map(
+        (k, v) => MapEntry(k, (v as num).toDouble()),
+      );
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> saveGridColumnWidths(
+    String gridId,
+    Map<String, double> widths,
+  ) async {
+    await _prefs.setString('om_grid_widths_$gridId', jsonEncode(widths));
+  }
+
+  List<String>? loadGridHiddenColumns(String gridId) =>
+      _prefs.getStringList('om_grid_hidden_$gridId');
+
+  Future<void> saveGridHiddenColumns(
+    String gridId,
+    List<String> hiddenLabels,
+  ) async {
+    await _prefs.setStringList('om_grid_hidden_$gridId', hiddenLabels);
+  }
+
+  Future<void> resetGridPreferences(String gridId) async {
+    await _prefs.remove('om_grid_widths_$gridId');
+    await _prefs.remove('om_grid_hidden_$gridId');
+  }
 }
