@@ -275,6 +275,7 @@ Future<String> _generatePaymentReceiveExcelImpl({
     TextCellValue('Received Bank'),
     TextCellValue('Received Chq Amt'),
     TextCellValue('Party Name'),
+    TextCellValue('Challan #s'),
     TextCellValue('GST Bill No.'),
     TextCellValue('Bill Amt'),
     TextCellValue('Dis %'),
@@ -309,6 +310,7 @@ Future<String> _generatePaymentReceiveExcelImpl({
       TextCellValue(e.aavelBankName),
       DoubleCellValue(e.aavelChqAmount),
       TextCellValue(e.partyName),
+      TextCellValue(e.linkedChallanNos.isNotEmpty ? e.linkedChallanNos.join(', ') : ''),
       TextCellValue(e.gstBillNo),
       DoubleCellValue(e.billAmount),
       DoubleCellValue(e.discountPct),
@@ -331,6 +333,7 @@ Future<String> _generatePaymentReceiveExcelImpl({
     TextCellValue(''),
     TextCellValue(''),
     DoubleCellValue(totalChqAmt),
+    TextCellValue(''),
     TextCellValue(''),
     TextCellValue(''),
     DoubleCellValue(totalBill),
@@ -417,7 +420,11 @@ Future<Uint8List> _generatePaymentReceivePdfDataImpl({
           _cbCell(chqBank.isEmpty ? '-' : chqBank),
           _cbCell(e.aavelChqAmount > 0 ? Formatters.currencyPdf(e.aavelChqAmount) : '-', alignRight: true),
           _cbCell(e.partyName),
-          _cbCell(e.gstBillNo.isEmpty ? '-' : e.gstBillNo),
+          _cbCell(
+            e.linkedChallanNos.isNotEmpty
+                ? '${e.gstBillNo.isEmpty ? '-' : e.gstBillNo}\nCh: #${e.linkedChallanNos.join(', #')}'
+                : (e.gstBillNo.isEmpty ? '-' : e.gstBillNo),
+          ),
           _cbCell(Formatters.currencyPdf(e.billAmount), alignRight: true),
           _cbCell(Formatters.currencyPdf(e.discountAmount, showDecimals: true), alignRight: true),
           _cbCell(Formatters.currencyPdf(disNet, showDecimals: true), alignRight: true),
@@ -500,6 +507,7 @@ enum PaymentReceiveField {
   receivedBank('Rec. Bank', false),
   receivedChqAmt('Rec. Chq Amt', true),
   partyName('Party Name', false),
+  linkedChallans('Challan #s', false),
   gstBillNo('GST Bill No.', false),
   billAmt('Bill Amt', true),
   disPct('Dis %', true),
@@ -561,6 +569,10 @@ Future<Uint8List> _generateCustomPaymentReceivePdfDataImpl({
         return e.aavelChqAmount > 0 ? Formatters.currencyPdf(e.aavelChqAmount) : '-';
       case PaymentReceiveField.partyName:
         return e.partyName;
+      case PaymentReceiveField.linkedChallans:
+        return e.linkedChallanNos.isEmpty
+            ? '-'
+            : '#${e.linkedChallanNos.join(', #')}';
       case PaymentReceiveField.gstBillNo:
         return e.gstBillNo.isEmpty ? '-' : e.gstBillNo;
       case PaymentReceiveField.billAmt:

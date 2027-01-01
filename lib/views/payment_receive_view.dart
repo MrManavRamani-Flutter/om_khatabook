@@ -287,13 +287,17 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                         ),
                       ),
                       SizedBox(
-                        width: 220,
+                        width: 240,
                         child: AppKpiCard(
-                          label: 'TOTAL GST AMT',
-                          value: Formatters.currency(totalGstAmt),
-                          subtitle: 'Dis. Amt + GST 5%',
+                          label: 'TOTAL FINAL AMT',
+                          value: Formatters.currency(totalFinalNetAmt),
+                          subtitle: totalTdsAmt > 0
+                              ? 'With GST: ${Formatters.currency(totalGstAmt)} • TDS: -${Formatters.currency(totalTdsAmt)}'
+                              : 'After Dis + GST 5%',
                           icon: Icons.payments_outlined,
-                          color: AppColors.successText,
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? Colors.white
+                              : AppColors.successText,
                         ),
                       ),
                     ],
