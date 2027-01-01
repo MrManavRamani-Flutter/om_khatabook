@@ -222,8 +222,86 @@ class _PartiesViewState extends State<PartiesView> {
                                 setDrawerState(() {});
                               },
                             ),
-                            const SizedBox(height: 14),
-                            _buildMobileFilterBar(ctx),
+                            const SizedBox(height: 16),
+                            const Text(
+                              'Balance Status',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.grey,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                AppFilterChip(
+                                  label: 'All Parties',
+                                  selected: _statusFilter == 'all',
+                                  onSelected: (_) {
+                                    setState(() => _statusFilter = 'all');
+                                    setDrawerState(() {});
+                                  },
+                                ),
+                                AppFilterChip(
+                                  label: 'With Due Balance',
+                                  selected: _statusFilter == 'due',
+                                  onSelected: (_) {
+                                    setState(() => _statusFilter = 'due');
+                                    setDrawerState(() {});
+                                  },
+                                ),
+                                AppFilterChip(
+                                  label: 'Settled',
+                                  selected: _statusFilter == 'settled',
+                                  onSelected: (_) {
+                                    setState(() => _statusFilter = 'settled');
+                                    setDrawerState(() {});
+                                  },
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            const Text(
+                              'Sort By',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.grey,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                AppFilterChip(
+                                  label: 'Name (A → Z)',
+                                  selected: _sortBy == 'name',
+                                  onSelected: (_) {
+                                    setState(() => _sortBy = 'name');
+                                    setDrawerState(() {});
+                                  },
+                                ),
+                                AppFilterChip(
+                                  label: 'Highest Billed',
+                                  selected: _sortBy == 'billed_desc',
+                                  onSelected: (_) {
+                                    setState(() => _sortBy = 'billed_desc');
+                                    setDrawerState(() {});
+                                  },
+                                ),
+                                AppFilterChip(
+                                  label: 'Highest Due',
+                                  selected: _sortBy == 'due_desc',
+                                  onSelected: (_) {
+                                    setState(() => _sortBy = 'due_desc');
+                                    setDrawerState(() {});
+                                  },
+                                ),
+                              ],
+                            ),
                           ],
                         );
                       },
@@ -342,58 +420,6 @@ class _PartiesViewState extends State<PartiesView> {
     );
   }
 
-  Widget _buildMobileFilterBar(BuildContext context) {
-    int activeFilters = 0;
-    if (_statusFilter != 'all') activeFilters++;
-    if (_sortBy != 'name') activeFilters++;
-    return Row(
-      children: [
-        Expanded(
-          child: AppSearchField(
-            controller: _searchController,
-            hintText: 'Search party, phone, GST...',
-            currentQuery: _searchQuery,
-            onChanged: (val) => setState(() => _searchQuery = val),
-            onClear: () {
-              _searchController.clear();
-              setState(() => _searchQuery = '');
-            },
-          ),
-        ),
-        const SizedBox(width: 8),
-        FilledButton.tonalIcon(
-          onPressed: () => _showMobilePartyFilterSheet(context),
-          icon: const Icon(Icons.tune_rounded, size: 17),
-          label: Text(
-            activeFilters > 0 ? 'Filters ($activeFilters)' : 'Filters',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-          ),
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-            backgroundColor: activeFilters > 0 ? AppColors.primary.withValues(alpha: 0.16) : null,
-            foregroundColor: activeFilters > 0 ? AppColors.primary : null,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-        ),
-        if (activeFilters > 0 || _searchQuery.isNotEmpty) ...[
-          const SizedBox(width: 6),
-          IconButton.filledTonal(
-            tooltip: AppStrings.resetFilters,
-            icon: const Icon(Icons.filter_alt_off, size: 18),
-            onPressed: () {
-              _searchController.clear();
-              setState(() {
-                _searchQuery = '';
-                _statusFilter = 'all';
-                _sortBy = 'name';
-              });
-            },
-          ),
-        ],
-      ],
-    );
-  }
-
   Widget _buildPartiesContent(
     BuildContext context,
     ChallanProvider provider,
@@ -458,144 +484,6 @@ class _PartiesViewState extends State<PartiesView> {
           }),
         ),
       ],
-    );
-  }
-
-  void _showMobilePartyFilterSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      useSafeArea: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetCtx) {
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: AppColors.grey.withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.tune_rounded, color: AppColors.primary, size: 20),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Filter & Sort Parties',
-                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                      ),
-                      TextButton.icon(
-                        onPressed: () {
-                          setState(() {
-                            _statusFilter = 'all';
-                            _sortBy = 'name';
-                          });
-                          setSheetState(() {});
-                        },
-                        icon: const Icon(Icons.refresh, size: 16),
-                        label: const Text('Reset'),
-                      ),
-                    ],
-                  ),
-                  const Divider(),
-                  const SizedBox(height: 8),
-                  const Text('Balance Status', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.grey)),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      AppFilterChip(
-                        label: 'All Parties',
-                        selected: _statusFilter == 'all',
-                        onSelected: (_) {
-                          setState(() => _statusFilter = 'all');
-                          setSheetState(() {});
-                        },
-                      ),
-                      AppFilterChip(
-                        label: 'With Due Balance',
-                        selected: _statusFilter == 'due',
-                        onSelected: (_) {
-                          setState(() => _statusFilter = 'due');
-                          setSheetState(() {});
-                        },
-                      ),
-                      AppFilterChip(
-                        label: 'Settled',
-                        selected: _statusFilter == 'settled',
-                        onSelected: (_) {
-                          setState(() => _statusFilter = 'settled');
-                          setSheetState(() {});
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  const Text('Sort By', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.grey)),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      AppFilterChip(
-                        label: 'Name (A → Z)',
-                        selected: _sortBy == 'name',
-                        onSelected: (_) {
-                          setState(() => _sortBy = 'name');
-                          setSheetState(() {});
-                        },
-                      ),
-                      AppFilterChip(
-                        label: 'Highest Billed',
-                        selected: _sortBy == 'billed_desc',
-                        onSelected: (_) {
-                          setState(() => _sortBy = 'billed_desc');
-                          setSheetState(() {});
-                        },
-                      ),
-                      AppFilterChip(
-                        label: 'Highest Due',
-                        selected: _sortBy == 'due_desc',
-                        onSelected: (_) {
-                          setState(() => _sortBy = 'due_desc');
-                          setSheetState(() {});
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  SizedBox(
-                    width: double.infinity,
-                    child: AppPrimaryButton(
-                      label: 'Apply Filters',
-                      onPressed: () => Navigator.of(sheetCtx).pop(),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
     );
   }
 }
