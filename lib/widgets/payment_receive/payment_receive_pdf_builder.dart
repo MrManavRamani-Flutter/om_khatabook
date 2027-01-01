@@ -37,6 +37,8 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
   DateTime? _customEnd;
   bool _showHeaderTotals = true;
   bool _initializedCompany = false;
+  double _sidebarWidth = 320.0;
+  double _previewZoom = 1.0;
 
   final List<PaymentReceiveField> _fieldOrder =
       List<PaymentReceiveField>.of(PaymentReceiveField.values);
@@ -323,12 +325,16 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
       'pr_builder_${filtered.length}_$_modeFilter-$_statusFilter-$_firmFilter-$_partyFilter-$_bankFilter-$_periodFilter-${_customStart?.millisecondsSinceEpoch}-${_customEnd?.millisecondsSinceEpoch}-$_query-${orderedFields.map((e) => e.index).join(',')}-$_showHeaderTotals-${_companyCtrl.text}-${_titleCtrl.text}-${_subtitleCtrl.text}-${_footerCtrl.text}',
     );
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(
-          width: 320,
-          child: AppCard(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxSidebar = (constraints.maxWidth * 0.55).clamp(260.0, 540.0);
+        final safeSidebarW = _sidebarWidth.clamp(240.0, maxSidebar);
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: safeSidebarW,
+              child: AppCard(
             padding: const EdgeInsets.all(14),
             child: SingleChildScrollView(
               child: Column(
@@ -742,38 +748,156 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
             ),
           ),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: AppCard(
-            padding: const EdgeInsets.all(0),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: PdfPreview(
-                key: previewKey,
-                initialPageFormat: PdfPageFormat.a4.landscape,
-                canChangeOrientation: false,
-                canChangePageFormat: false,
-                canDebug: false,
-                allowPrinting: true,
-                allowSharing: true,
-                pdfFileName:
-                    'OM_Mavtar_Payment_Ledger_${DateTime.now().millisecondsSinceEpoch}.pdf',
-                build: (_) => ExportService.generateCustomPaymentReceivePdfData(
-                  entries: filtered,
-                  fields: orderedFields,
-                  challans: provider.challans,
-                  companyName: _companyCtrl.text,
-                  reportTitle: _titleCtrl.text,
-                  customSubtitle: _subtitleCtrl.text,
-                  footerNote: _footerCtrl.text,
-                  showHeaderTotals: _showHeaderTotals,
-                  filterLabel: filterLabel,
+        MouseRegion(
+          cursor: SystemMouseCursors.resizeColumn,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragUpdate: (details) {
+              setState(() {
+                _sidebarWidth = (_sidebarWidth + details.delta.dx)
+                    .clamp(240.0, maxSidebar);
+              });
+            },
+            child: Container(
+              width: 12,
+              alignment: Alignment.center,
+              child: Container(
+                width: 3,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: AppColors.dividerLine(context, alpha: 0.45),
+                  borderRadius: BorderRadius.circular(3),
                 ),
               ),
             ),
           ),
         ),
+        Expanded(
+          child: AppCard(
+            padding: const EdgeInsets.all(0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.06),
+                    border: Border(
+                      bottom: BorderSide(
+                        color: AppColors.dividerLine(context, alpha: 0.18),
+                      ),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.preview_outlined,
+                        size: 16,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      const Text(
+                        'PDF Preview',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const Spacer(),
+                      IconButton(
+                        tooltip: 'Smaller Preview',
+                        icon: const Icon(Icons.zoom_out_rounded, size: 18),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _previewZoom > 0.55
+                            ? () => setState(
+                                () => _previewZoom =
+                                    (_previewZoom - 0.1).clamp(0.5, 1.3),
+                              )
+                            : null,
+                      ),
+                      Text(
+                        '${(_previewZoom * 100).round()}%',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Larger Preview',
+                        icon: const Icon(Icons.zoom_in_rounded, size: 18),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _previewZoom < 1.25
+                            ? () => setState(
+                                () => _previewZoom =
+                                    (_previewZoom + 0.1).clamp(0.5, 1.3),
+                              )
+                            : null,
+                      ),
+                      const SizedBox(width: 6),
+                      TextButton.icon(
+                        onPressed: (_previewZoom != 1.0 ||
+                                _sidebarWidth != 320.0)
+                            ? () => setState(() {
+                                  _previewZoom = 1.0;
+                                  _sidebarWidth = 320.0;
+                                })
+                            : null,
+                        icon: const Icon(Icons.restart_alt_rounded, size: 15),
+                        label: const Text(
+                          'Reset Size',
+                          style: TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (previewCtx, previewConstraints) {
+                      final maxPageW = (previewConstraints.maxWidth - 28) *
+                          _previewZoom;
+                      return ClipRRect(
+                        borderRadius: const BorderRadius.vertical(
+                          bottom: Radius.circular(12),
+                        ),
+                        child: PdfPreview(
+                          key: previewKey,
+                          initialPageFormat: PdfPageFormat.a4.landscape,
+                          maxPageWidth: maxPageW.clamp(320.0, 1400.0),
+                          canChangeOrientation: false,
+                          canChangePageFormat: false,
+                          canDebug: false,
+                          allowPrinting: true,
+                          allowSharing: true,
+                          pdfFileName:
+                              'OM_Mavtar_Payment_Ledger_${DateTime.now().millisecondsSinceEpoch}.pdf',
+                          build: (_) =>
+                              ExportService.generateCustomPaymentReceivePdfData(
+                            entries: filtered,
+                            fields: orderedFields,
+                            challans: provider.challans,
+                            companyName: _companyCtrl.text,
+                            reportTitle: _titleCtrl.text,
+                            customSubtitle: _subtitleCtrl.text,
+                            footerNote: _footerCtrl.text,
+                            showHeaderTotals: _showHeaderTotals,
+                            filterLabel: filterLabel,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ],
+    );
+      },
     );
   }
 }
