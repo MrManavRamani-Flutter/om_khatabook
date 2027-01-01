@@ -2192,7 +2192,10 @@ void main() {
       await storageReloaded.init();
       expect(storageReloaded.autoBackupEnabled, isFalse);
 
-      // 2. PaymentReceive TDS -1% & Final Net Amount JSON roundtrip + Custom PDF
+      // 2. PaymentReceive TDS -1%, linkedChallanIds/Nos, & dd/MM/yy date parsing
+      expect(parseDateDmy('30/09/26'), DateTime(2026, 9, 30));
+      expect(parseDateDmy('30/09/2026'), DateTime(2026, 9, 30));
+
       final prEntry = PaymentReceiveEntry(
         id: 'pr_tds_1',
         paymentMode: 'cheque',
@@ -2211,6 +2214,8 @@ void main() {
         tdsAmount: 95,
         finalNetAmount: 9880,
         firmName: 'OM',
+        linkedChallanIds: const ['ch_1', 'ch_2', 'ch_3'],
+        linkedChallanNos: const ['201', '202', '203'],
         createdAt: DateTime(2026, 12, 26),
       );
       final roundtripPr = PaymentReceiveEntry.fromJson(prEntry.toJson());
@@ -2218,6 +2223,8 @@ void main() {
       expect(roundtripPr.tdsApplied, isTrue);
       expect(roundtripPr.tdsAmount, 95);
       expect(roundtripPr.effectiveFinalAmount, 9880);
+      expect(roundtripPr.linkedChallanIds, ['ch_1', 'ch_2', 'ch_3']);
+      expect(roundtripPr.linkedChallanNos, ['201', '202', '203']);
 
       final customPdfBytes = await ExportService.generateCustomPaymentReceivePdfData(
         entries: [roundtripPr],

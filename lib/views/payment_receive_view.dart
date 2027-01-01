@@ -141,7 +141,8 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
             e.gaiChqNo.toLowerCase().contains(q) ||
             e.gaiBankName.toLowerCase().contains(q) ||
             e.firmName.toLowerCase().contains(q) ||
-            e.notes.toLowerCase().contains(q);
+            e.notes.toLowerCase().contains(q) ||
+            e.linkedChallanNos.any((n) => n.toLowerCase().contains(q));
         if (!matches) return false;
       }
       return true;
@@ -509,13 +510,34 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                         ),
                       ),
                       AppExcelColumn<PaymentReceiveEntry>(
-                        label: 'GST BILL',
-                        fixedWidth: 78,
-                        cellBuilder: (c, e, _) => Text(
-                          e.gstBillNo.isEmpty ? '-' : e.gstBillNo,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11.5),
-                        ),
+                        label: 'GST / CHALLANS',
+                        fixedWidth: 105,
+                        cellBuilder: (c, e, _) {
+                          final gst = e.gstBillNo.isEmpty ? '-' : e.gstBillNo;
+                          final chStr = e.linkedChallanNos.isNotEmpty
+                              ? 'Ch. #${e.linkedChallanNos.join(', #')}'
+                              : '';
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                gst,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11.5),
+                              ),
+                              if (chStr.isNotEmpty)
+                                Text(
+                                  chStr,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
                       ),
                       AppExcelColumn<PaymentReceiveEntry>(
                         label: 'BILL AMT',

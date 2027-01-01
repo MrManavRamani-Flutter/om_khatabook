@@ -20,6 +20,8 @@ class PaymentReceiveEntry {
   final double finalNetAmount;
   final String firmName;
   final String notes;
+  final List<String> linkedChallanIds;
+  final List<String> linkedChallanNos;
   final DateTime createdAt;
 
   const PaymentReceiveEntry({
@@ -44,6 +46,8 @@ class PaymentReceiveEntry {
     this.finalNetAmount = 0.0,
     this.firmName = '',
     this.notes = '',
+    this.linkedChallanIds = const [],
+    this.linkedChallanNos = const [],
     required this.createdAt,
   });
 
@@ -76,6 +80,8 @@ class PaymentReceiveEntry {
     double? finalNetAmount,
     String? firmName,
     String? notes,
+    List<String>? linkedChallanIds,
+    List<String>? linkedChallanNos,
     DateTime? createdAt,
   }) {
     return PaymentReceiveEntry(
@@ -100,6 +106,8 @@ class PaymentReceiveEntry {
       finalNetAmount: finalNetAmount ?? this.finalNetAmount,
       firmName: firmName ?? this.firmName,
       notes: notes ?? this.notes,
+      linkedChallanIds: linkedChallanIds ?? this.linkedChallanIds,
+      linkedChallanNos: linkedChallanNos ?? this.linkedChallanNos,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -126,6 +134,8 @@ class PaymentReceiveEntry {
         'finalNetAmount': effectiveFinalAmount,
         'firmName': firmName,
         'notes': notes,
+        'linkedChallanIds': linkedChallanIds,
+        'linkedChallanNos': linkedChallanNos,
         'createdAt': createdAt.toIso8601String(),
       };
 
@@ -155,6 +165,14 @@ class PaymentReceiveEntry {
       finalNetAmount: (json['finalNetAmount'] as num?)?.toDouble() ?? 0.0,
       firmName: json['firmName']?.toString() ?? '',
       notes: json['notes']?.toString() ?? '',
+      linkedChallanIds: (json['linkedChallanIds'] as List? ?? const [])
+          .map((e) => e.toString())
+          .where((e) => e.isNotEmpty)
+          .toList(),
+      linkedChallanNos: (json['linkedChallanNos'] as List? ?? const [])
+          .map((e) => e.toString())
+          .where((e) => e.isNotEmpty)
+          .toList(),
       createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
           DateTime.now(),
     );

@@ -9,16 +9,21 @@ String formatDateDmy(DateTime date) {
   return '$d/$m/$y';
 }
 
-/// Strictly parses `DD/MM/YYYY` into a [DateTime], returning `null` if incomplete or invalid.
+/// Parses `DD/MM/YYYY` or `DD/MM/YY` (auto-expanding `YY` -> `20YY`) into a [DateTime].
+/// Returns `null` if incomplete or invalid.
 DateTime? parseDateDmy(String input) {
   final trimmed = input.trim();
-  final match = RegExp(r'^(\d{2})/(\d{2})/(\d{4})$').firstMatch(trimmed);
+  final match =
+      RegExp(r'^(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})$').firstMatch(trimmed);
   if (match == null) return null;
 
   final day = int.tryParse(match.group(1)!);
   final month = int.tryParse(match.group(2)!);
-  final year = int.tryParse(match.group(3)!);
+  var year = int.tryParse(match.group(3)!);
   if (day == null || month == null || year == null) return null;
+  if (match.group(3)!.length == 2) {
+    year += 2000;
+  }
   if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1) {
     return null;
   }
@@ -109,6 +114,7 @@ class AppDateInputField extends StatefulWidget {
 
 class _AppDateInputFieldState extends State<AppDateInputField> {
   late final TextEditingController _controller;
+  late final FocusNode _focusNode;
   bool _internalUpdate = false;
 
   @override
@@ -117,6 +123,27 @@ class _AppDateInputFieldState extends State<AppDateInputField> {
     _controller = TextEditingController(
       text: widget.selectedDate != null ? formatDateDmy(widget.selectedDate!) : '',
     );
+    _focusNode = FocusNode()..addListener(_onFocusChange);
+  }
+
+  void _onFocusChange() {
+    if (!_focusNode.hasFocus) {
+      _normalizeShortYearIfValid();
+    }
+  }
+
+  void _normalizeShortYearIfValid() {
+    final parsed = parseDateDmy(_controller.text);
+    if (parsed == null) return;
+    final formatted = formatDateDmy(parsed);
+    if (_controller.text != formatted) {
+      _internalUpdate = true;
+      _controller.value = TextEditingValue(
+        text: formatted,
+        selection: TextSelection.collapsed(offset: formatted.length),
+      );
+      widget.onDateChanged(parsed);
+    }
   }
 
   @override
@@ -137,6 +164,8 @@ class _AppDateInputFieldState extends State<AppDateInputField> {
 
   @override
   void dispose() {
+    _focusNode.removeListener(_onFocusChange);
+    _focusNode.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -164,9 +193,13 @@ class _AppDateInputFieldState extends State<AppDateInputField> {
   Widget build(BuildContext context) {
     return TextFormField(
       controller: _controller,
+      focusNode: _focusNode,
       keyboardType: TextInputType.datetime,
       textInputAction: widget.textInputAction,
-      onFieldSubmitted: widget.onFieldSubmitted,
+      onFieldSubmitted: (v) {
+        _normalizeShortYearIfValid();
+        widget.onFieldSubmitted?.call(v);
+      },
       inputFormatters: const [DateSlashTextInputFormatter()],
       style: TextStyle(
         fontWeight: FontWeight.bold,

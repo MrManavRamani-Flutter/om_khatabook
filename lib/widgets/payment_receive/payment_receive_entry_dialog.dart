@@ -32,7 +32,10 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
   DateTime? _gaiDate;
   late String _firmName;
   late bool _tdsApplied;
+  bool _showChallanLinker = false;
+  final Set<String> _selectedChallanIds = {};
 
+  late final TextEditingController _challanSearchCtrl;
   late final TextEditingController _aavelChqNoController;
   late final TextEditingController _aavelBankController;
   late final TextEditingController _aavelChqAmtController;
@@ -67,7 +70,12 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     _gaiDate = e?.gaiDate;
     _firmName = (e?.firmName.trim().isNotEmpty ?? false) ? e!.firmName.trim() : '';
     _tdsApplied = e?.tdsApplied ?? false;
+    if (e != null) {
+      _selectedChallanIds.addAll(e.linkedChallanIds);
+      _showChallanLinker = e.linkedChallanIds.isNotEmpty;
+    }
 
+    _challanSearchCtrl = TextEditingController();
     _aavelChqNoController = TextEditingController(text: e?.aavelChqNo ?? '');
     _aavelBankController = TextEditingController(text: e?.aavelBankName ?? '');
     _aavelChqAmtController = TextEditingController(
@@ -123,6 +131,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     _partyFocusNode.dispose();
     _gstBillFocusNode.dispose();
     _gaiBankFocusNode.dispose();
+    _challanSearchCtrl.dispose();
     _aavelChqNoController.dispose();
     _aavelBankController.dispose();
     _aavelChqAmtController.dispose();
@@ -300,6 +309,85 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     }
   }
 
+  List<ChallanEntry> _partyAllChallans(
+    ChallanProvider provider, {
+    String query = '',
+  }) {
+    final partyQ = _partyController.text.trim().toLowerCase();
+    if (partyQ.isEmpty) return const [];
+    final q = query.trim().toLowerCase();
+
+    final exact = provider.challans
+        .where((c) => c.partyName.trim().toLowerCase() == partyQ)
+        .toList();
+    final base = exact.isNotEmpty
+        ? exact
+        : provider.challans
+            .where((c) => c.partyName.trim().toLowerCase().contains(partyQ))
+            .toList();
+
+    final filtered = q.isEmpty
+        ? base
+        : base.where((c) {
+            return c.challanNo.toLowerCase().contains(q) ||
+                c.gstBillNo.toLowerCase().contains(q) ||
+                c.designNo.toLowerCase().contains(q) ||
+                c.notes.toLowerCase().contains(q) ||
+                Formatters.shortDate(c.date).toLowerCase().contains(q) ||
+                c.finalAmount.toString().contains(q);
+          }).toList();
+
+    filtered.sort((a, b) => b.date.compareTo(a.date));
+    return filtered;
+  }
+
+  void _toggleLinkedChallan(
+    ChallanEntry ch,
+    List<ChallanEntry> allPartyChallans,
+    List<FirmAccount> firms,
+  ) {
+    setState(() {
+      if (_selectedChallanIds.contains(ch.id)) {
+        _selectedChallanIds.remove(ch.id);
+      } else {
+        _selectedChallanIds.add(ch.id);
+      }
+      final selected = allPartyChallans
+          .where((c) => _selectedChallanIds.contains(c.id))
+          .toList();
+      if (selected.isNotEmpty) {
+        final totalAmt = selected.fold<double>(0.0, (s, c) => s + c.finalAmount);
+        _billAmtController.text = _fmtNum(totalAmt);
+        _recalculateFromBill();
+
+        final gstList = selected
+            .map((c) => c.gstBillNo.trim())
+            .where((g) => g.isNotEmpty)
+            .toSet()
+            .toList();
+        if (gstList.isNotEmpty) {
+          _gstBillNoController.text = gstList.join(', ');
+          for (final f in firms) {
+            if (gstList.first.toUpperCase().startsWith(f.name.toUpperCase())) {
+              _selectFirm(f);
+              break;
+            }
+          }
+        }
+      }
+    });
+  }
+
+  bool _isOnlyFirmPrefixOrEmpty(String gstRaw, List<FirmAccount> firms) {
+    final g = gstRaw.trim().toUpperCase();
+    if (g.isEmpty) return true;
+    for (final f in firms) {
+      final fn = f.name.trim().toUpperCase();
+      if (g == fn || g == '$fn-') return true;
+    }
+    return false;
+  }
+
   void _selectFirm(FirmAccount firm) {
     setState(() {
       _firmName = firm.name;
@@ -346,6 +434,17 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
     final isEdit = widget.entryToEdit != null;
     final isCash = _paymentMode == 'cash';
 
+    final allPartyChallans = _partyAllChallans(provider);
+    final linkedChallans = allPartyChallans
+        .where((c) => _selectedChallanIds.contains(c.id))
+        .toList();
+    var finalGstBillNo = _gstBillNoController.text.trim();
+    if (finalGstBillNo.isNotEmpty &&
+        effectiveFirm.isNotEmpty &&
+        RegExp(r'^\d+$').hasMatch(finalGstBillNo)) {
+      finalGstBillNo = '$effectiveFirm-$finalGstBillNo';
+    }
+
     final entry = PaymentReceiveEntry(
       id: widget.entryToEdit?.id ??
           DateTime.now().microsecondsSinceEpoch.toString(),
@@ -355,7 +454,7 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
       aavelBankName: isCash ? '' : _aavelBankController.text.trim(),
       aavelChqAmount: isCash ? 0.0 : _parseNum(_aavelChqAmtController.text),
       partyName: _partyController.text.trim(),
-      gstBillNo: _gstBillNoController.text.trim(),
+      gstBillNo: finalGstBillNo,
       billAmount: billAmt,
       discountPct: disPct,
       discountAmount: dis5,
@@ -369,6 +468,8 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
       finalNetAmount: finalNet,
       firmName: effectiveFirm,
       notes: _notesController.text.trim(),
+      linkedChallanIds: linkedChallans.map((c) => c.id).toList(),
+      linkedChallanNos: linkedChallans.map((c) => c.challanNo).toList(),
       createdAt: widget.entryToEdit?.createdAt ?? DateTime.now(),
     );
 
@@ -376,6 +477,15 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
       await provider.updatePaymentReceiveEntry(entry);
     } else {
       await provider.addPaymentReceiveEntry(entry);
+    }
+
+    // Two-way GST Bill No. sync: if linked Challans had empty or Firm-only GST Bill No., update them!
+    if (finalGstBillNo.isNotEmpty && linkedChallans.isNotEmpty) {
+      for (final ch in linkedChallans) {
+        if (_isOnlyFirmPrefixOrEmpty(ch.gstBillNo, firms)) {
+          await provider.updateChallan(ch.copyWith(gstBillNo: finalGstBillNo));
+        }
+      }
     }
 
     if (!mounted) return;
@@ -401,7 +511,10 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
       _tdsAmtController.clear();
       _finalNetAmtController.clear();
       _notesController.clear();
+      _challanSearchCtrl.clear();
       setState(() {
+        _selectedChallanIds.clear();
+        _showChallanLinker = false;
         _tdsApplied = false;
         _gaiDate = null;
         _duplicateMatches = const [];
@@ -979,6 +1092,148 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                               ),
                             ],
                           ),
+                          // MULTI-CHALLAN FINDER & LINKER (FOR 1 CHEQUE = 1, 2, 3+ CHALLANS)
+                          Builder(
+                            builder: (_) {
+                              final allPartyCh = _partyAllChallans(provider);
+                              if (_partyController.text.trim().isEmpty) {
+                                return const SizedBox.shrink();
+                              }
+                              final filteredCh = _partyAllChallans(
+                                provider,
+                                query: _challanSearchCtrl.text,
+                              );
+                              final linked = allPartyCh
+                                  .where((c) => _selectedChallanIds.contains(c.id))
+                                  .toList();
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const SizedBox(height: 10),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      ActionChip(
+                                        avatar: Icon(
+                                          _showChallanLinker
+                                              ? Icons.expand_less
+                                              : Icons.link_rounded,
+                                          size: 16,
+                                          color: AppColors.primary,
+                                        ),
+                                        label: Text(
+                                          linked.isEmpty
+                                              ? 'Find / Link Party Challans (${allPartyCh.length})'
+                                              : '${linked.length} Challan(s) Linked • ${Formatters.currency(linked.fold(0.0, (s, c) => s + c.finalAmount))}',
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: AppColors.primary,
+                                          ),
+                                        ),
+                                        onPressed: () => setState(
+                                          () => _showChallanLinker = !_showChallanLinker,
+                                        ),
+                                      ),
+                                      for (final c in linked)
+                                        InputChip(
+                                          label: Text(
+                                            '#${c.challanNo} (${Formatters.currency(c.finalAmount)})',
+                                            style: const TextStyle(fontSize: 11),
+                                          ),
+                                          onDeleted: () => _toggleLinkedChallan(
+                                            c,
+                                            allPartyCh,
+                                            firms,
+                                          ),
+                                          visualDensity: VisualDensity.compact,
+                                        ),
+                                    ],
+                                  ),
+                                  if (_showChallanLinker) ...[
+                                    const SizedBox(height: 8),
+                                    Container(
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: AppColors.primary.withValues(alpha: 0.25),
+                                        ),
+                                        color: AppColors.primary.withValues(alpha: 0.04),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                                        children: [
+                                          TextField(
+                                            controller: _challanSearchCtrl,
+                                            style: const TextStyle(fontSize: 12),
+                                            decoration: const InputDecoration(
+                                              isDense: true,
+                                              prefixIcon: Icon(Icons.search, size: 16),
+                                              hintText:
+                                                  'Search Party Challans by Ch. #, GST Bill, Date, or Amount...',
+                                            ),
+                                            onChanged: (_) => setState(() {}),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          if (filteredCh.isEmpty)
+                                            const Padding(
+                                              padding: EdgeInsets.all(8),
+                                              child: Text(
+                                                'No matching challans found for this party.',
+                                                style: TextStyle(fontSize: 12, color: AppColors.grey),
+                                              ),
+                                            )
+                                          else
+                                            ConstrainedBox(
+                                              constraints: const BoxConstraints(maxHeight: 170),
+                                              child: SingleChildScrollView(
+                                                child: Column(
+                                                  children: filteredCh.take(30).map((c) {
+                                                    final isSel = _selectedChallanIds.contains(c.id);
+                                                    final gstLabel = c.gstBillNo.trim().isEmpty
+                                                        ? 'GST: Not Set'
+                                                        : 'GST: ${c.gstBillNo}';
+                                                    return CheckboxListTile(
+                                                      dense: true,
+                                                      controlAffinity: ListTileControlAffinity.leading,
+                                                      contentPadding: EdgeInsets.zero,
+                                                      value: isSel,
+                                                      onChanged: (_) => _toggleLinkedChallan(
+                                                        c,
+                                                        allPartyCh,
+                                                        firms,
+                                                      ),
+                                                      title: Text(
+                                                        'Ch. #${c.challanNo}  •  ${Formatters.shortDate(c.date)}  •  $gstLabel',
+                                                        style: const TextStyle(
+                                                          fontSize: 12,
+                                                          fontWeight: FontWeight.w600,
+                                                        ),
+                                                      ),
+                                                      secondary: Text(
+                                                        Formatters.currency(c.finalAmount),
+                                                        style: TextStyle(
+                                                          fontSize: 12,
+                                                          fontWeight: FontWeight.bold,
+                                                          color: AppColors.primary,
+                                                        ),
+                                                      ),
+                                                    );
+                                                  }).toList(),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              );
+                            },
+                          ),
                         ],
                       ),
                     ),
@@ -1125,6 +1380,148 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                               ),
                             ],
                           ),
+                          // MULTI-CHALLAN FINDER & LINKER (FOR 1 CHEQUE = 1, 2, 3+ CHALLANS)
+                          Builder(
+                            builder: (_) {
+                              final allPartyCh = _partyAllChallans(provider);
+                              if (_partyController.text.trim().isEmpty) {
+                                return const SizedBox.shrink();
+                              }
+                              final filteredCh = _partyAllChallans(
+                                provider,
+                                query: _challanSearchCtrl.text,
+                              );
+                              final linked = allPartyCh
+                                  .where((c) => _selectedChallanIds.contains(c.id))
+                                  .toList();
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const SizedBox(height: 10),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      ActionChip(
+                                        avatar: Icon(
+                                          _showChallanLinker
+                                              ? Icons.expand_less
+                                              : Icons.link_rounded,
+                                          size: 16,
+                                          color: AppColors.primary,
+                                        ),
+                                        label: Text(
+                                          linked.isEmpty
+                                              ? 'Find / Link Party Challans (${allPartyCh.length})'
+                                              : '${linked.length} Challan(s) Linked • ${Formatters.currency(linked.fold(0.0, (s, c) => s + c.finalAmount))}',
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: AppColors.primary,
+                                          ),
+                                        ),
+                                        onPressed: () => setState(
+                                          () => _showChallanLinker = !_showChallanLinker,
+                                        ),
+                                      ),
+                                      for (final c in linked)
+                                        InputChip(
+                                          label: Text(
+                                            '#${c.challanNo} (${Formatters.currency(c.finalAmount)})',
+                                            style: const TextStyle(fontSize: 11),
+                                          ),
+                                          onDeleted: () => _toggleLinkedChallan(
+                                            c,
+                                            allPartyCh,
+                                            firms,
+                                          ),
+                                          visualDensity: VisualDensity.compact,
+                                        ),
+                                    ],
+                                  ),
+                                  if (_showChallanLinker) ...[
+                                    const SizedBox(height: 8),
+                                    Container(
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: AppColors.primary.withValues(alpha: 0.25),
+                                        ),
+                                        color: AppColors.primary.withValues(alpha: 0.04),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                                        children: [
+                                          TextField(
+                                            controller: _challanSearchCtrl,
+                                            style: const TextStyle(fontSize: 12),
+                                            decoration: const InputDecoration(
+                                              isDense: true,
+                                              prefixIcon: Icon(Icons.search, size: 16),
+                                              hintText:
+                                                  'Search Party Challans by Ch. #, GST Bill, Date, or Amount...',
+                                            ),
+                                            onChanged: (_) => setState(() {}),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          if (filteredCh.isEmpty)
+                                            const Padding(
+                                              padding: EdgeInsets.all(8),
+                                              child: Text(
+                                                'No matching challans found for this party.',
+                                                style: TextStyle(fontSize: 12, color: AppColors.grey),
+                                              ),
+                                            )
+                                          else
+                                            ConstrainedBox(
+                                              constraints: const BoxConstraints(maxHeight: 170),
+                                              child: SingleChildScrollView(
+                                                child: Column(
+                                                  children: filteredCh.take(30).map((c) {
+                                                    final isSel = _selectedChallanIds.contains(c.id);
+                                                    final gstLabel = c.gstBillNo.trim().isEmpty
+                                                        ? 'GST: Not Set'
+                                                        : 'GST: ${c.gstBillNo}';
+                                                    return CheckboxListTile(
+                                                      dense: true,
+                                                      controlAffinity: ListTileControlAffinity.leading,
+                                                      contentPadding: EdgeInsets.zero,
+                                                      value: isSel,
+                                                      onChanged: (_) => _toggleLinkedChallan(
+                                                        c,
+                                                        allPartyCh,
+                                                        firms,
+                                                      ),
+                                                      title: Text(
+                                                        'Ch. #${c.challanNo}  •  ${Formatters.shortDate(c.date)}  •  $gstLabel',
+                                                        style: const TextStyle(
+                                                          fontSize: 12,
+                                                          fontWeight: FontWeight.w600,
+                                                        ),
+                                                      ),
+                                                      secondary: Text(
+                                                        Formatters.currency(c.finalAmount),
+                                                        style: TextStyle(
+                                                          fontSize: 12,
+                                                          fontWeight: FontWeight.bold,
+                                                          color: AppColors.primary,
+                                                        ),
+                                                      ),
+                                                    );
+                                                  }).toList(),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              );
+                            },
+                          ),
                         ],
                       ),
                     ),
@@ -1195,6 +1592,148 @@ class _PaymentReceiveEntryDialogState extends State<PaymentReceiveEntryDialog> {
                                 ),
                               ),
                             ],
+                          ),
+                          // MULTI-CHALLAN FINDER & LINKER (FOR 1 CHEQUE = 1, 2, 3+ CHALLANS)
+                          Builder(
+                            builder: (_) {
+                              final allPartyCh = _partyAllChallans(provider);
+                              if (_partyController.text.trim().isEmpty) {
+                                return const SizedBox.shrink();
+                              }
+                              final filteredCh = _partyAllChallans(
+                                provider,
+                                query: _challanSearchCtrl.text,
+                              );
+                              final linked = allPartyCh
+                                  .where((c) => _selectedChallanIds.contains(c.id))
+                                  .toList();
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const SizedBox(height: 10),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      ActionChip(
+                                        avatar: Icon(
+                                          _showChallanLinker
+                                              ? Icons.expand_less
+                                              : Icons.link_rounded,
+                                          size: 16,
+                                          color: AppColors.primary,
+                                        ),
+                                        label: Text(
+                                          linked.isEmpty
+                                              ? 'Find / Link Party Challans (${allPartyCh.length})'
+                                              : '${linked.length} Challan(s) Linked • ${Formatters.currency(linked.fold(0.0, (s, c) => s + c.finalAmount))}',
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: AppColors.primary,
+                                          ),
+                                        ),
+                                        onPressed: () => setState(
+                                          () => _showChallanLinker = !_showChallanLinker,
+                                        ),
+                                      ),
+                                      for (final c in linked)
+                                        InputChip(
+                                          label: Text(
+                                            '#${c.challanNo} (${Formatters.currency(c.finalAmount)})',
+                                            style: const TextStyle(fontSize: 11),
+                                          ),
+                                          onDeleted: () => _toggleLinkedChallan(
+                                            c,
+                                            allPartyCh,
+                                            firms,
+                                          ),
+                                          visualDensity: VisualDensity.compact,
+                                        ),
+                                    ],
+                                  ),
+                                  if (_showChallanLinker) ...[
+                                    const SizedBox(height: 8),
+                                    Container(
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: AppColors.primary.withValues(alpha: 0.25),
+                                        ),
+                                        color: AppColors.primary.withValues(alpha: 0.04),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                                        children: [
+                                          TextField(
+                                            controller: _challanSearchCtrl,
+                                            style: const TextStyle(fontSize: 12),
+                                            decoration: const InputDecoration(
+                                              isDense: true,
+                                              prefixIcon: Icon(Icons.search, size: 16),
+                                              hintText:
+                                                  'Search Party Challans by Ch. #, GST Bill, Date, or Amount...',
+                                            ),
+                                            onChanged: (_) => setState(() {}),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          if (filteredCh.isEmpty)
+                                            const Padding(
+                                              padding: EdgeInsets.all(8),
+                                              child: Text(
+                                                'No matching challans found for this party.',
+                                                style: TextStyle(fontSize: 12, color: AppColors.grey),
+                                              ),
+                                            )
+                                          else
+                                            ConstrainedBox(
+                                              constraints: const BoxConstraints(maxHeight: 170),
+                                              child: SingleChildScrollView(
+                                                child: Column(
+                                                  children: filteredCh.take(30).map((c) {
+                                                    final isSel = _selectedChallanIds.contains(c.id);
+                                                    final gstLabel = c.gstBillNo.trim().isEmpty
+                                                        ? 'GST: Not Set'
+                                                        : 'GST: ${c.gstBillNo}';
+                                                    return CheckboxListTile(
+                                                      dense: true,
+                                                      controlAffinity: ListTileControlAffinity.leading,
+                                                      contentPadding: EdgeInsets.zero,
+                                                      value: isSel,
+                                                      onChanged: (_) => _toggleLinkedChallan(
+                                                        c,
+                                                        allPartyCh,
+                                                        firms,
+                                                      ),
+                                                      title: Text(
+                                                        'Ch. #${c.challanNo}  •  ${Formatters.shortDate(c.date)}  •  $gstLabel',
+                                                        style: const TextStyle(
+                                                          fontSize: 12,
+                                                          fontWeight: FontWeight.w600,
+                                                        ),
+                                                      ),
+                                                      secondary: Text(
+                                                        Formatters.currency(c.finalAmount),
+                                                        style: TextStyle(
+                                                          fontSize: 12,
+                                                          fontWeight: FontWeight.bold,
+                                                          color: AppColors.primary,
+                                                        ),
+                                                      ),
+                                                    );
+                                                  }).toList(),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              );
+                            },
                           ),
                         ],
                       ),
