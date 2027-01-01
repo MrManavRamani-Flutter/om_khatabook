@@ -20,7 +20,9 @@ part 'challan_provider_crud_part.dart';
 
 part 'challan_provider_models_part.dart';
 part 'challan_provider_analytics_part.dart';
+part 'challan_provider_merge_part.dart';
 part 'challan_provider_backup_part.dart';
+part 'challan_provider_seed_part.dart';
 
 class ChallanProvider extends ChangeNotifier {
   final StorageService _storage;
@@ -345,6 +347,8 @@ class ChallanProvider extends ChangeNotifier {
   String get bankAccountNo => _bankAccountNo;
   String get bankIfsc => _bankIfsc;
   String get bankBranch => _bankBranch;
+
+  void _notify() => notifyListeners();
 
   void setCompanyBranding({
     required String name,
@@ -911,79 +915,6 @@ class ChallanProvider extends ChangeNotifier {
     'MRT Creation',
   ];
 
-  Future<void> _seedRealParties() async {
-    final now = DateTime.now();
-    _parties = [];
-    for (int i = 0; i < initialPartyNames.length; i++) {
-      _parties.add(
-        Party(
-          id: _uuid.v4(),
-          name: initialPartyNames[i],
-          phone: '',
-          address: '',
-          gstNumber: '',
-          createdAt: now.subtract(Duration(minutes: (initialPartyNames.length - i) * 5)),
-        ),
-      );
-    }
-    await _storage.saveParties(_parties);
-
-    // Ledger starts completely clean with 0 dummy records
-    _challans = [];
-    await _storage.saveChallans(_challans);
-
-    _viewMode = LedgerViewMode.table;
-    await _storage.setLedgerViewMode(LedgerViewMode.table.name);
-  }
-
-  Future<void> _cleanAndSeedRealParties() async {
-    // 1. Remove old dummy parties
-    const dummyNames = {
-      'ramesh patel & sons',
-      'shreeji traders',
-      'krishna textile mills',
-    };
-    _parties.removeWhere((p) => dummyNames.contains(p.name.trim().toLowerCase()));
-
-    // 2. Remove old dummy challans
-    const dummyChallans = {
-      'ch-2026-101',
-      'ch-2026-098',
-      'ch-2026-092',
-      'ch-2026-085',
-    };
-    _challans.removeWhere((c) => dummyChallans.contains(c.challanNo.trim().toLowerCase()));
-
-    // 3. Ensure all 16 notebook parties exist in _parties
-    final existingNames = _parties.map((p) => p.name.trim().toLowerCase()).toSet();
-    final now = DateTime.now();
-    final toAdd = <Party>[];
-    for (int i = 0; i < initialPartyNames.length; i++) {
-      final name = initialPartyNames[i];
-      if (!existingNames.contains(name.toLowerCase())) {
-        toAdd.add(
-          Party(
-            id: _uuid.v4(),
-            name: name,
-            phone: '',
-            address: '',
-            gstNumber: '',
-            createdAt: now.subtract(Duration(minutes: (initialPartyNames.length - i) * 5)),
-          ),
-        );
-      }
-    }
-    _parties.addAll(toAdd);
-
-    // 4. Save clean data
-    await _storage.saveParties(_parties);
-    await _storage.saveChallans(_challans);
-
-    // 5. Default view mode to table
-    _viewMode = LedgerViewMode.table;
-    await _storage.setLedgerViewMode(LedgerViewMode.table.name);
-  }
-
   static bool isSameChallanContent(ChallanEntry a, ChallanEntry b) {
     final sameDate = a.date.year == b.date.year &&
         a.date.month == b.date.month &&
@@ -1056,52 +987,6 @@ class ChallanProvider extends ChangeNotifier {
         noA == noB;
   }
 
-  List<ChallanEntry> findChallanDateAmountMatches(
-    DateTime date,
-    double amount, {
-    String? excludeId,
-  }) {
-    if (amount <= 0) return const [];
-    return _challans.where((c) {
-      if (c.isDeleted) return false;
-      if (excludeId != null && c.id == excludeId) return false;
-      return c.date.year == date.year &&
-          c.date.month == date.month &&
-          c.date.day == date.day &&
-          (c.finalAmount - amount).abs() < 0.01;
-    }).toList();
-  }
-
-  List<CashBookEntry> findCashBookDateAmountMatches(
-    DateTime date,
-    double amount, {
-    String? excludeId,
-  }) {
-    if (amount <= 0) return const [];
-    return _cashBookEntries.where((e) {
-      if (excludeId != null && e.id == excludeId) return false;
-      return e.date.year == date.year &&
-          e.date.month == date.month &&
-          e.date.day == date.day &&
-          (e.amount - amount).abs() < 0.01;
-    }).toList();
-  }
-
-  List<IncomeExpenseEntry> findIncomeExpenseDateAmountMatches(
-    DateTime date,
-    double amount, {
-    String? excludeId,
-  }) {
-    if (amount <= 0) return const [];
-    return _incomeExpenseEntries.where((e) {
-      if (excludeId != null && e.id == excludeId) return false;
-      return e.date.year == date.year &&
-          e.date.month == date.month &&
-          e.date.day == date.day &&
-          (e.amount - amount).abs() < 0.01;
-    }).toList();
-  }
-
   static bool isSamePaymentReceiveContent(
     PaymentReceiveEntry a,
     PaymentReceiveEntry b,
@@ -1114,22 +999,6 @@ class ChallanProvider extends ChangeNotifier {
         _normText(a.gstBillNo) == _normText(b.gstBillNo) &&
         _normText(a.aavelChqNo) == _normText(b.aavelChqNo) &&
         (a.billAmount - b.billAmount).abs() < 0.01;
-  }
-
-  List<PaymentReceiveEntry> findPaymentReceiveDateAmountMatches(
-    DateTime date,
-    double amount, {
-    String? excludeId,
-  }) {
-    if (amount <= 0) return const [];
-    return _paymentReceiveEntries.where((e) {
-      if (excludeId != null && e.id == excludeId) return false;
-      return e.aavelDate.year == date.year &&
-          e.aavelDate.month == date.month &&
-          e.aavelDate.day == date.day &&
-          ((e.billAmount - amount).abs() < 0.01 ||
-              (e.gstTotalAmount - amount).abs() < 0.01);
-    }).toList();
   }
 
   static bool isAutoSyncedChallanCashEntry(CashBookEntry e) {
@@ -1189,164 +1058,4 @@ class ChallanProvider extends ChangeNotifier {
   }
 
   /// Cleans up and upgrades existing local database records on startup or demand:
-  /// deduplicates Parties (remapping Challan partyIds), Challans, P&L entries,
-  /// Bank Accounts, and Cash Book entries without touching clean records.
-  Future<
-      ({
-        int partiesRemoved,
-        int challansRemoved,
-        int incomeExpenseRemoved,
-        int banksRemoved,
-        int cashBookRemoved,
-      })> cleanupAndUpgradeDatabase() async {
-    int partiesRemoved = 0;
-    int challansRemoved = 0;
-    int incomeExpenseRemoved = 0;
-    int banksRemoved = 0;
-    int cashBookRemoved = 0;
-
-    // 1. Deduplicate Parties by ID & normalized name
-    final dedupParties = <Party>[];
-    final partyIdRemap = <String, String>{};
-    bool partiesChanged = false;
-    for (final p in _parties) {
-      final normName = p.name.trim().toUpperCase();
-      final idx = dedupParties.indexWhere(
-        (x) => x.id == p.id || x.name.trim().toUpperCase() == normName,
-      );
-      if (idx == -1) {
-        dedupParties.add(p);
-        partyIdRemap[p.id] = p.id;
-      } else {
-        final kept = dedupParties[idx];
-        partyIdRemap[p.id] = kept.id;
-        if ((kept.phone.isEmpty && p.phone.isNotEmpty) ||
-            (kept.address.isEmpty && p.address.isNotEmpty) ||
-            (kept.gstNumber.isEmpty && p.gstNumber.isNotEmpty)) {
-          dedupParties[idx] = kept.copyWith(
-            phone: kept.phone.isEmpty ? p.phone : kept.phone,
-            address: kept.address.isEmpty ? p.address : kept.address,
-            gstNumber: kept.gstNumber.isEmpty ? p.gstNumber : kept.gstNumber,
-          );
-        }
-        partiesRemoved++;
-        partiesChanged = true;
-      }
-    }
-    if (partiesChanged) {
-      _parties = dedupParties;
-      await _storage.saveParties(_parties);
-    }
-
-    // 2. Deduplicate Challans & remap partyIds
-    final dedupChallans = <ChallanEntry>[];
-    bool challansChanged = false;
-    for (final rawC in _challans) {
-      final mappedPid = partyIdRemap[rawC.partyId] ?? rawC.partyId;
-      final c =
-          mappedPid != rawC.partyId ? rawC.copyWith(partyId: mappedPid) : rawC;
-      if (mappedPid != rawC.partyId) challansChanged = true;
-
-      final idx = dedupChallans.indexWhere(
-        (x) =>
-            x.id == c.id ||
-            isSameChallanContent(x, c) ||
-            isSameChallanIdentity(x, c),
-      );
-      if (idx == -1) {
-        dedupChallans.add(c);
-      } else {
-        dedupChallans[idx] = _preferBetterChallan(dedupChallans[idx], c);
-        challansRemoved++;
-        challansChanged = true;
-      }
-    }
-    if (challansChanged) {
-      dedupChallans.sort((a, b) => b.date.compareTo(a.date));
-      _challans = dedupChallans;
-      await _storage.saveChallans(_challans);
-    }
-
-    // 3. Deduplicate Income / Expense entries
-    final dedupIe = <IncomeExpenseEntry>[];
-    bool ieChanged = false;
-    for (final e in _incomeExpenseEntries) {
-      final dup = dedupIe.any(
-        (x) => x.id == e.id || isSameIncomeExpenseContent(x, e),
-      );
-      if (!dup) {
-        dedupIe.add(e);
-      } else {
-        incomeExpenseRemoved++;
-        ieChanged = true;
-      }
-    }
-    if (ieChanged) {
-      _incomeExpenseEntries = dedupIe;
-      await _storage.saveIncomeExpenseEntries(_incomeExpenseEntries);
-    }
-
-    // 4. Deduplicate Bank Accounts
-    final dedupBanks = <BankAccount>[];
-    bool banksChanged = false;
-    for (final b in _bankAccounts) {
-      final dup = dedupBanks.any(
-        (x) =>
-            x.id == b.id ||
-            (x.bankName.trim().toLowerCase() ==
-                    b.bankName.trim().toLowerCase() &&
-                x.accountNumber.trim().toUpperCase() ==
-                    b.accountNumber.trim().toUpperCase()),
-      );
-      if (!dup) {
-        dedupBanks.add(b);
-      } else {
-        banksRemoved++;
-        banksChanged = true;
-      }
-    }
-    if (banksChanged) {
-      _bankAccounts = dedupBanks;
-      await _storage.saveBankAccounts(_bankAccounts);
-    }
-
-    // 5. Deduplicate Cash Book entries & clean auto-synced challans
-    final dedupCb = <CashBookEntry>[];
-    bool cbChanged = false;
-    for (final e in _cashBookEntries) {
-      if (!_autoSyncCashToCashbook && isAutoSyncedChallanCashEntry(e)) {
-        cashBookRemoved++;
-        cbChanged = true;
-        continue;
-      }
-      final dupIdx = dedupCb.indexWhere(
-        (x) => x.id == e.id || isSameCashBookContent(x, e),
-      );
-      if (dupIdx == -1) {
-        dedupCb.add(e);
-      } else {
-        // Prefer real entry over demo_cb_* entry
-        if (dedupCb[dupIdx].id.startsWith('demo_cb_') &&
-            !e.id.startsWith('demo_cb_')) {
-          dedupCb[dupIdx] = e;
-        }
-        cashBookRemoved++;
-        cbChanged = true;
-      }
-    }
-    if (cbChanged) {
-      dedupCb.sort((a, b) => b.date.compareTo(a.date));
-      _cashBookEntries = dedupCb;
-      await _storage.saveCashBookEntries(_cashBookEntries);
-    }
-
-    return (
-      partiesRemoved: partiesRemoved,
-      challansRemoved: challansRemoved,
-      incomeExpenseRemoved: incomeExpenseRemoved,
-      banksRemoved: banksRemoved,
-      cashBookRemoved: cashBookRemoved,
-    );
-  }
-
 }
