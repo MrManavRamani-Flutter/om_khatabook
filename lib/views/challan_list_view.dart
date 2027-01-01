@@ -217,15 +217,107 @@ class _ChallanListViewState extends State<ChallanListView> {
                     showAppRightFilterDrawer(
                       context,
                       title: 'Challan Filters',
-                      onReset: () => provider.resetFilters(),
+                      onReset: () {
+                        _searchController.clear();
+                        provider.resetFilters();
+                      },
                       builder: (ctx, setDrawerState) {
                         final p = ctx.watch<ChallanProvider>();
-                        return _buildFilterToolbar(
-                          ctx,
-                          p,
-                          p.filteredChallans,
-                          p.parties,
-                          true,
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            AppSearchField(
+                              controller: _searchController,
+                              hintText: 'Search Challan, Party, GST, Cheque...',
+                              currentQuery: p.searchQuery,
+                              onChanged: (val) {
+                                p.setSearchQuery(val);
+                                setDrawerState(() {});
+                              },
+                              onClear: () {
+                                _searchController.clear();
+                                p.setSearchQuery('');
+                                setDrawerState(() {});
+                              },
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: DropdownButtonFormField<String?>(
+                                    initialValue: p.selectedSinglePartyId,
+                                    isExpanded: true,
+                                    decoration: InputDecoration(
+                                      labelText: p.selectedPartyIds.length > 1
+                                          ? '${p.selectedPartyIds.length} Parties Selected'
+                                          : 'Party Filter',
+                                      isDense: true,
+                                      prefixIcon: const Icon(Icons.business, size: 18),
+                                    ),
+                                    items: [
+                                      const DropdownMenuItem(
+                                        value: null,
+                                        child: Text('All Parties'),
+                                      ),
+                                      ...p.parties.map(
+                                        (party) => DropdownMenuItem(
+                                          value: party.id,
+                                          child: Text(
+                                            party.name,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                    onChanged: (val) {
+                                      p.setSelectedPartyId(val);
+                                      setDrawerState(() {});
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                OutlinedButton.icon(
+                                  onPressed: () => _showMultiPartyDialog(ctx, p),
+                                  icon: const Icon(Icons.checklist, size: 16),
+                                  label: Text(
+                                    p.selectedPartyIds.length > 1
+                                        ? '${p.selectedPartyIds.length}'
+                                        : 'Multi',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            DropdownButtonFormField<PaymentOption?>(
+                              initialValue: p.paymentOptionFilter,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Payment Option',
+                                isDense: true,
+                              ),
+                              items: const [
+                                DropdownMenuItem(
+                                  value: null,
+                                  child: Text('All Modes'),
+                                ),
+                                DropdownMenuItem(
+                                  value: PaymentOption.cash,
+                                  child: Text('Cash Only'),
+                                ),
+                                DropdownMenuItem(
+                                  value: PaymentOption.cheque,
+                                  child: Text('Cheque Only'),
+                                ),
+                              ],
+                              onChanged: (val) {
+                                p.setPaymentOptionFilter(val);
+                                setDrawerState(() {});
+                              },
+                            ),
+                            const Divider(height: 22),
+                            _buildFilterChipsWrap(ctx, p),
+                          ],
                         );
                       },
                     );
@@ -375,188 +467,6 @@ class _ChallanListViewState extends State<ChallanListView> {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildFilterToolbar(
-    BuildContext context,
-    ChallanProvider provider,
-    List<ChallanEntry> entries,
-    List parties,
-    bool isMobile,
-  ) {
-    return Card(
-      child: Padding(
-        padding: EdgeInsets.all(isMobile ? 12 : 16),
-        child: Column(
-          children: [
-            if (isMobile)
-              _buildMobileSearchRow(context, provider)
-            else ...[
-              Row(
-                children: [
-                  Expanded(
-                    flex: 4,
-                    child: AppSearchField(
-                      controller: _searchController,
-                      hintText: 'Search by Challan No, Party, GST Bill, or Cheque...',
-                      currentQuery: provider.searchQuery,
-                      tableItemCount: entries.length,
-                      selectedTableIndex: _selectedRowIndex,
-                      onSelectTableIndex: (idx) => setState(() => _selectedRowIndex = idx),
-                      onChanged: (val) {
-                        if (_selectedRowIndex != null) {
-                          setState(() => _selectedRowIndex = null);
-                        }
-                        provider.setSearchQuery(val);
-                      },
-                      onClear: () {
-                        _searchController.clear();
-                        setState(() => _selectedRowIndex = null);
-                        provider.setSearchQuery('');
-                      },
-                      onSubmitted: (_) {
-                        final list = provider.filteredChallans;
-                        if (_selectedRowIndex != null &&
-                            _selectedRowIndex! >= 0 &&
-                            _selectedRowIndex! < list.length) {
-                          ChallanDialogsHelper.openViewDialog(context, list[_selectedRowIndex!]);
-                        }
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 3,
-                    child: DropdownButtonFormField<String?>(
-                      initialValue: provider.selectedSinglePartyId,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        labelText: provider.selectedPartyIds.length > 1
-                            ? '${provider.selectedPartyIds.length} Parties Selected'
-                            : 'Party Filter',
-                        isDense: true,
-                        prefixIcon: const Icon(Icons.business, size: 18),
-                      ),
-                      items: [
-                        const DropdownMenuItem(value: null, child: Text('All Parties')),
-                        ...parties.map((p) => DropdownMenuItem(
-                              value: p.id,
-                              child: Text(p.name, overflow: TextOverflow.ellipsis),
-                            )),
-                      ],
-                      onChanged: provider.setSelectedPartyId,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    onPressed: () => _showMultiPartyDialog(context, provider),
-                    icon: const Icon(Icons.checklist, size: 16),
-                    label: Text(
-                      provider.selectedPartyIds.length > 1
-                          ? '${provider.selectedPartyIds.length} Selected'
-                          : 'Multi-Party',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 15),
-                      side: BorderSide(
-                        color: provider.selectedPartyIds.length > 1
-                            ? AppColors.primary
-                            : AppColors.dividerLine(context, alpha: 0.3),
-                      ),
-                      backgroundColor: provider.selectedPartyIds.length > 1
-                          ? AppColors.primary.withValues(alpha: 0.1)
-                          : null,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 3,
-                    child: DropdownButtonFormField<PaymentOption?>(
-                      initialValue: provider.paymentOptionFilter,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Payment Option',
-                        isDense: true,
-                      ),
-                      items: const [
-                        DropdownMenuItem(value: null, child: Text('All Modes')),
-                        DropdownMenuItem(value: PaymentOption.cash, child: Text('Cash Only')),
-                        DropdownMenuItem(value: PaymentOption.cheque, child: Text('Cheque Only')),
-                      ],
-                      onChanged: provider.setPaymentOptionFilter,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  IconButton.filledTonal(
-                    tooltip: AppStrings.resetAllFilters,
-                    icon: const Icon(Icons.filter_alt_off, size: 18),
-                    onPressed: () {
-                      _searchController.clear();
-                      provider.resetFilters();
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              _buildFilterChipsWrap(context, provider),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMobileSearchRow(BuildContext context, ChallanProvider provider) {
-    int activeFilterCount = 0;
-    if (provider.selectedPartyIds.isNotEmpty) activeFilterCount++;
-    if (provider.paymentOptionFilter != null) activeFilterCount++;
-    if (provider.statusFilter != null && provider.statusFilter != 'all') activeFilterCount++;
-    if (provider.dateFilter != 'all') activeFilterCount++;
-
-    return Row(
-      children: [
-        Expanded(
-          child: AppSearchField(
-            controller: _searchController,
-            hintText: 'Search Challan, Party, GST...',
-            currentQuery: provider.searchQuery,
-            onChanged: provider.setSearchQuery,
-            onClear: () {
-              _searchController.clear();
-              provider.setSearchQuery('');
-            },
-          ),
-        ),
-        const SizedBox(width: 8),
-        FilledButton.tonalIcon(
-          onPressed: () => _showMobileFilterSheet(context, provider),
-          icon: const Icon(Icons.tune_rounded, size: 17),
-          label: Text(
-            activeFilterCount > 0 ? 'Filters ($activeFilterCount)' : 'Filters',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-          ),
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-            backgroundColor:
-                activeFilterCount > 0 ? AppColors.primary.withValues(alpha: 0.16) : null,
-            foregroundColor: activeFilterCount > 0 ? AppColors.primary : null,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-        ),
-        if (activeFilterCount > 0 || provider.searchQuery.isNotEmpty) ...[
-          const SizedBox(width: 6),
-          IconButton.filledTonal(
-            tooltip: AppStrings.resetFilters,
-            icon: const Icon(Icons.filter_alt_off, size: 18),
-            onPressed: () {
-              _searchController.clear();
-              provider.resetFilters();
-            },
-          ),
-        ],
-      ],
     );
   }
 
@@ -869,143 +779,6 @@ class _ChallanListViewState extends State<ChallanListView> {
       ),
       backgroundColor: active ? AppColors.primary.withValues(alpha: 0.15) : null,
       onPressed: onPressed,
-    );
-  }
-
-  void _showMobileFilterSheet(BuildContext context, ChallanProvider initialProvider) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetCtx) {
-        return DraggableScrollableSheet(
-          initialChildSize: 0.78,
-          minChildSize: 0.5,
-          maxChildSize: 0.92,
-          expand: false,
-          builder: (_, scrollController) {
-            return Consumer<ChallanProvider>(
-              builder: (ctx, provider, _) {
-                final parties = provider.parties;
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 40,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: AppColors.grey.withValues(alpha: 0.4),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(Icons.tune_rounded, color: AppColors.primary, size: 20),
-                              const SizedBox(width: 8),
-                              const Text(
-                                'Filter & Sort Challans',
-                                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-                              ),
-                            ],
-                          ),
-                          TextButton.icon(
-                            onPressed: provider.resetFilters,
-                            icon: const Icon(Icons.refresh, size: 16),
-                            label: const Text('Reset All'),
-                          ),
-                        ],
-                      ),
-                      const Divider(),
-                      Expanded(
-                        child: ListView(
-                          controller: scrollController,
-                          children: [
-                            const SizedBox(height: 8),
-                            const Text(
-                              'Party Filter',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.grey),
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: DropdownButtonFormField<String?>(
-                                    initialValue: provider.selectedSinglePartyId,
-                                    isExpanded: true,
-                                    decoration: InputDecoration(
-                                      labelText: provider.selectedPartyIds.length > 1
-                                          ? '${provider.selectedPartyIds.length} Parties Selected'
-                                          : 'Select Party',
-                                      isDense: true,
-                                      prefixIcon: const Icon(Icons.business, size: 18),
-                                    ),
-                                    items: [
-                                      const DropdownMenuItem(value: null, child: Text('All Parties')),
-                                      ...parties.map((p) => DropdownMenuItem(
-                                            value: p.id,
-                                            child: Text(p.name, overflow: TextOverflow.ellipsis),
-                                          )),
-                                    ],
-                                    onChanged: provider.setSelectedPartyId,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                OutlinedButton.icon(
-                                  onPressed: () => _showMultiPartyDialog(context, provider),
-                                  icon: const Icon(Icons.checklist, size: 16),
-                                  label: Text(
-                                    provider.selectedPartyIds.length > 1
-                                        ? '${provider.selectedPartyIds.length}'
-                                        : 'Multi',
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            const Text(
-                              'Payment Mode',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.grey),
-                            ),
-                            const SizedBox(height: 8),
-                            DropdownButtonFormField<PaymentOption?>(
-                              initialValue: provider.paymentOptionFilter,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Payment Option',
-                                isDense: true,
-                              ),
-                              items: const [
-                                DropdownMenuItem(value: null, child: Text('All Modes')),
-                                DropdownMenuItem(value: PaymentOption.cash, child: Text('Cash Only')),
-                                DropdownMenuItem(value: PaymentOption.cheque, child: Text('Cheque Only')),
-                              ],
-                              onChanged: provider.setPaymentOptionFilter,
-                            ),
-                            const SizedBox(height: 16),
-                            _buildFilterChipsWrap(ctx, provider),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            );
-          },
-        );
-      },
     );
   }
 }
