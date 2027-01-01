@@ -28,6 +28,7 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
 
   String _searchQuery = '';
   String _modeFilter = 'all'; // 'all', 'cash', 'cheque'
+  String _statusFilter = 'all'; // 'all', 'paid', 'unpaid'
   String _firmFilter = 'ALL'; // 'ALL' or firm name
   String _bankFilter = 'ALL'; // 'ALL' or deposit bank name
   int _activeTab = 0; // 0 = Register, 1 = Ledger & PDF, 2 = Banks & Firms
@@ -171,6 +172,19 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
             e.notes.toLowerCase().contains(q) ||
             e.linkedChallanNos.any((n) => n.toLowerCase().contains(q));
         if (!matches) return false;
+      }
+      if (_statusFilter != 'all') {
+        final linked = provider.challans
+            .where((c) => e.linkedChallanIds.contains(c.id))
+            .toList();
+        final isPaid = linked.isNotEmpty
+            ? linked.every((c) => c.isFullyPaid)
+            : (e.isCash ||
+                e.gaiDate != null ||
+                e.gaiBankName.trim().isNotEmpty ||
+                e.gaiChqNo.trim().isNotEmpty);
+        if (_statusFilter == 'paid' && !isPaid) return false;
+        if (_statusFilter == 'unpaid' && isPaid) return false;
       }
       return true;
     }).toList()
@@ -371,6 +385,22 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                       label: 'Cheque',
                       selected: _modeFilter == 'cheque',
                       onSelected: (_) => setState(() => _modeFilter = 'cheque'),
+                    ),
+                    const SizedBox(width: 6),
+                    AppFilterChip(
+                      label: 'All Status',
+                      selected: _statusFilter == 'all',
+                      onSelected: (_) => setState(() => _statusFilter = 'all'),
+                    ),
+                    AppFilterChip(
+                      label: 'Paid',
+                      selected: _statusFilter == 'paid',
+                      onSelected: (_) => setState(() => _statusFilter = 'paid'),
+                    ),
+                    AppFilterChip(
+                      label: 'Unpaid',
+                      selected: _statusFilter == 'unpaid',
+                      onSelected: (_) => setState(() => _statusFilter = 'unpaid'),
                     ),
                     const SizedBox(width: 8),
                     SizedBox(

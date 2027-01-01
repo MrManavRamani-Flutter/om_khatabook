@@ -311,9 +311,16 @@ class ChallanEntry {
                 ? (isCashPaid ? finalAmount : 0.0)
                 : (chequeDetails?.status == ChequeStatus.cleared ? finalAmount : 0.0));
 
+  /// Effective paid amount (handles legacy cleared cheques or cash-paid entries where paidAmount was 0)
+  double get effectivePaidAmount => paidAmount > 0
+      ? paidAmount
+      : (paymentOption == PaymentOption.cash
+          ? (isCashPaid ? finalAmount : 0.0)
+          : (chequeDetails?.status == ChequeStatus.cleared ? finalAmount : 0.0));
+
   /// Calculated remaining balance due for this challan
   double get remainingAmount =>
-      (finalAmount - paidAmount).clamp(0.0, double.infinity);
+      (finalAmount - effectivePaidAmount).clamp(0.0, double.infinity);
 
   /// True if customer made a partial payment (more than 0, but less than final amount)
   bool get isPartiallyPaid =>

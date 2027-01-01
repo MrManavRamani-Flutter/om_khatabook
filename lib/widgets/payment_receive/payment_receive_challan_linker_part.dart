@@ -29,10 +29,11 @@ extension _PaymentReceiveChallanLinkerExt on _PaymentReceiveEntryDialogState {
 
       if (_markLinkedChallansPaid) {
         if (isCash) {
-          if (updated.paidAmount < updated.finalAmount) {
+          if (updated.paidAmount < updated.finalAmount || !updated.isCashPaid) {
             updated = updated.copyWith(
               paymentOption: PaymentOption.cash,
               paidAmount: updated.finalAmount,
+              isCashPaid: true,
             );
             changed = true;
           }
@@ -42,6 +43,9 @@ extension _PaymentReceiveChallanLinkerExt on _PaymentReceiveEntryDialogState {
           final existingChq = updated.chequeDetails;
           updated = updated.copyWith(
             paymentOption: PaymentOption.cheque,
+            paidAmount:
+                targetStatus == ChequeStatus.cleared ? updated.finalAmount : 0.0,
+            isCashPaid: false,
             chequeDetails: ChequeDetails(
               chequeNo: chqNo.isNotEmpty ? chqNo : (existingChq?.chequeNo ?? ''),
               chequeDate: _gaiDate ?? _aavelDate,

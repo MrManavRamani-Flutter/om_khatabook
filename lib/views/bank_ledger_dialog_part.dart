@@ -232,6 +232,7 @@ class _BankLedgerDialogState extends State<BankLedgerDialog> {
                             AppExcelDataGrid<PaymentReceiveEntry>(
                               items: filteredPayRec,
                               minWidth: 780,
+                              shrinkWrap: true,
                               columns: [
                                 AppExcelColumn<PaymentReceiveEntry>(
                                   label: 'RECEIVED DATE',

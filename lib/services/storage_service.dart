@@ -1192,4 +1192,22 @@ class StorageService {
   Future<void> saveRepeatedDesigns(List<RepeatedDesign> items) async {
     await _db.replaceAllRepeatedDesigns(items);
   }
+
+  static const String _keyPaymentPdfFieldOrder = 'om_payment_pdf_field_order_v1';
+  static const String _keyPaymentPdfSelectedFields =
+      'om_payment_pdf_selected_fields_v1';
+
+  List<String>? loadPaymentPdfFieldOrder() =>
+      _prefs.getStringList(_keyPaymentPdfFieldOrder);
+
+  Future<void> savePaymentPdfFieldOrder(List<String> names) async {
+    await _prefs.setStringList(_keyPaymentPdfFieldOrder, names);
+  }
+
+  List<String>? loadPaymentPdfSelectedFields() =>
+      _prefs.getStringList(_keyPaymentPdfSelectedFields);
+
+  Future<void> savePaymentPdfSelectedFields(List<String> names) async {
+    await _prefs.setStringList(_keyPaymentPdfSelectedFields, names);
+  }
 }

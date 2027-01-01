@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../models/payment_receive_entry.dart';
 import '../../providers/challan_provider.dart';
 import '../../services/export_service.dart';
+import '../../services/storage_service.dart';
 import '../../theme/app_colors.dart';
 import '../common/app_ui.dart';
 
@@ -27,6 +28,7 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
 
   String _query = '';
   String _modeFilter = 'all';
+  String _statusFilter = 'all'; // 'all', 'paid', 'unpaid'
   String _firmFilter = 'ALL';
   String _partyFilter = 'ALL';
   String _bankFilter = 'ALL';
@@ -59,6 +61,53 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
     PaymentReceiveField.finalNetAmt,
     PaymentReceiveField.firmName,
   };
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedFieldPreferences();
+  }
+
+  void _loadSavedFieldPreferences() {
+    final storage = context.read<StorageService>();
+    final savedOrder = storage.loadPaymentPdfFieldOrder();
+    if (savedOrder != null && savedOrder.isNotEmpty) {
+      final byName = {for (final f in PaymentReceiveField.values) f.name: f};
+      final restored = <PaymentReceiveField>[];
+      for (final name in savedOrder) {
+        final f = byName[name];
+        if (f != null && !restored.contains(f)) restored.add(f);
+      }
+      for (final f in PaymentReceiveField.values) {
+        if (!restored.contains(f)) restored.add(f);
+      }
+      _fieldOrder
+        ..clear()
+        ..addAll(restored);
+    }
+    final savedSelected = storage.loadPaymentPdfSelectedFields();
+    if (savedSelected != null && savedSelected.isNotEmpty) {
+      final byName = {for (final f in PaymentReceiveField.values) f.name: f};
+      final restoredSel = <PaymentReceiveField>{};
+      for (final name in savedSelected) {
+        final f = byName[name];
+        if (f != null) restoredSel.add(f);
+      }
+      if (restoredSel.isNotEmpty) {
+        _selectedFields
+          ..clear()
+          ..addAll(restoredSel);
+      }
+    }
+  }
+
+  void _persistFieldPreferences() {
+    final storage = context.read<StorageService>();
+    storage.savePaymentPdfFieldOrder(_fieldOrder.map((f) => f.name).toList());
+    storage.savePaymentPdfSelectedFields(
+      _selectedFields.map((f) => f.name).toList(),
+    );
+  }
 
   @override
   void dispose() {
@@ -164,9 +213,13 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
         ]);
       }
     });
+    _persistFieldPreferences();
   }
 
-  List<PaymentReceiveEntry> _filterEntries(List<PaymentReceiveEntry> all) {
+  List<PaymentReceiveEntry> _filterEntries(
+    List<PaymentReceiveEntry> all,
+    ChallanProvider provider,
+  ) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final yesterday = today.subtract(const Duration(days: 1));
@@ -219,6 +272,19 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
             e.notes.toLowerCase().contains(q);
         if (!matches) return false;
       }
+      if (_statusFilter != 'all') {
+        final linked = provider.challans
+            .where((c) => e.linkedChallanIds.contains(c.id))
+            .toList();
+        final isPaid = linked.isNotEmpty
+            ? linked.every((c) => c.isFullyPaid)
+            : (e.isCash ||
+                e.gaiDate != null ||
+                e.gaiBankName.trim().isNotEmpty ||
+                e.gaiChqNo.trim().isNotEmpty);
+        if (_statusFilter == 'paid' && !isPaid) return false;
+        if (_statusFilter == 'unpaid' && isPaid) return false;
+      }
       return true;
     }).toList()
       ..sort((a, b) => b.aavelDate.compareTo(a.aavelDate));
@@ -244,7 +310,7 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
     }
 
     final allEntries = provider.paymentReceiveEntries;
-    final filtered = _filterEntries(allEntries);
+    final filtered = _filterEntries(allEntries, provider);
     final orderedFields = _fieldOrder
         .where(_selectedFields.contains)
         .toList();
@@ -257,7 +323,7 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
 
     final filterLabel = _buildFilterLabel();
     final previewKey = ValueKey(
-      'pr_builder_${filtered.length}_$_modeFilter-$_firmFilter-$_partyFilter-$_bankFilter-$_periodFilter-${_customStart?.millisecondsSinceEpoch}-${_customEnd?.millisecondsSinceEpoch}-$_query-${orderedFields.map((e) => e.index).join(',')}-$_showHeaderTotals-${_companyCtrl.text}-${_titleCtrl.text}-${_subtitleCtrl.text}-${_footerCtrl.text}',
+      'pr_builder_${filtered.length}_$_modeFilter-$_statusFilter-$_firmFilter-$_partyFilter-$_bankFilter-$_periodFilter-${_customStart?.millisecondsSinceEpoch}-${_customEnd?.millisecondsSinceEpoch}-$_query-${orderedFields.map((e) => e.index).join(',')}-$_showHeaderTotals-${_companyCtrl.text}-${_titleCtrl.text}-${_subtitleCtrl.text}-${_footerCtrl.text}',
     );
 
     return Row(
@@ -368,6 +434,24 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    initialValue: _statusFilter,
+                    isDense: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Payment Status',
+                      isDense: true,
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                          value: 'all', child: Text('All (Paid & Unpaid)')),
+                      DropdownMenuItem(value: 'paid', child: Text('Paid Only')),
+                      DropdownMenuItem(
+                          value: 'unpaid', child: Text('Unpaid / Pending')),
+                    ],
+                    onChanged: (v) =>
+                        setState(() => _statusFilter = v ?? 'all'),
                   ),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
@@ -510,11 +594,14 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
                         child: const Text('GST', style: TextStyle(fontSize: 11)),
                       ),
                       TextButton(
-                        onPressed: () => setState(() {
-                          _fieldOrder
-                            ..clear()
-                            ..addAll(PaymentReceiveField.values);
-                        }),
+                        onPressed: () {
+                          setState(() {
+                            _fieldOrder
+                              ..clear()
+                              ..addAll(PaymentReceiveField.values);
+                          });
+                          _persistFieldPreferences();
+                        },
                         child: const Text('Reset Order',
                             style: TextStyle(fontSize: 11)),
                       ),
@@ -546,6 +633,7 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
                           final item = _fieldOrder.removeAt(oldIndex);
                           _fieldOrder.insert(newIndex, item);
                         });
+                        _persistFieldPreferences();
                       },
                       itemBuilder: (context, index) {
                         final f = _fieldOrder[index];
@@ -586,6 +674,7 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
                                       _selectedFields.remove(f);
                                     }
                                   });
+                                  _persistFieldPreferences();
                                 },
                               ),
                               Expanded(
@@ -614,11 +703,14 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
                                 ),
                                 tooltip: 'Move up',
                                 onPressed: index > 0
-                                    ? () => setState(() {
+                                    ? () {
+                                        setState(() {
                                           final item =
                                               _fieldOrder.removeAt(index);
                                           _fieldOrder.insert(index - 1, item);
-                                        })
+                                        });
+                                        _persistFieldPreferences();
+                                      }
                                     : null,
                               ),
                               IconButton(
@@ -632,11 +724,14 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
                                 ),
                                 tooltip: 'Move down',
                                 onPressed: index < _fieldOrder.length - 1
-                                    ? () => setState(() {
+                                    ? () {
+                                        setState(() {
                                           final item =
                                               _fieldOrder.removeAt(index);
                                           _fieldOrder.insert(index + 1, item);
-                                        })
+                                        });
+                                        _persistFieldPreferences();
+                                      }
                                     : null,
                               ),
                             ],
