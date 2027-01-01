@@ -23,6 +23,8 @@ part 'challan_provider_models_part.dart';
 part 'challan_provider_analytics_part.dart';
 part 'challan_provider_merge_part.dart';
 part 'challan_provider_backup_part.dart';
+part 'challan_provider_backup_import_part.dart';
+part 'challan_provider_pnl_part.dart';
 part 'challan_provider_seed_part.dart';
 part 'challan_provider_repeated_designs_part.dart';
 
@@ -768,148 +770,7 @@ class ChallanProvider extends ChangeNotifier {
   }
 
   /// All unique months formatted as 'yyyy-MM' present across challans & expense entries
-  List<String> get availableProfitLossMonths {
-    final Set<String> months = {};
-    final now = DateTime.now();
-    months.add('${now.year}-${now.month.toString().padLeft(2, '0')}');
 
-    for (var c in challans) {
-      months.add('${c.date.year}-${c.date.month.toString().padLeft(2, '0')}');
-    }
-    for (var e in incomeExpenseEntries) {
-      months.add('${e.date.year}-${e.date.month.toString().padLeft(2, '0')}');
-    }
-
-    final list = months.toList();
-    list.sort((a, b) => b.compareTo(a)); // Newest first
-    return list;
-  }
-
-  ProfitLossCalculation computeProfitLoss({
-    Set<String>? selectedMonthKeys,
-    String searchQuery = '',
-  }) {
-    final cleanQuery = searchQuery.trim().toLowerCase();
-
-    // 1. Filter Expenses
-    final expList = <IncomeExpenseEntry>[];
-    for (var e in allExpenses) {
-      if (selectedMonthKeys != null && selectedMonthKeys.isNotEmpty) {
-        final key = '${e.date.year}-${e.date.month.toString().padLeft(2, '0')}';
-        if (!selectedMonthKeys.contains(key)) continue;
-      }
-      if (cleanQuery.isNotEmpty) {
-        final matchesPart = e.particular.toLowerCase().contains(cleanQuery);
-        final matchesCat = e.category.toLowerCase().contains(cleanQuery);
-        if (!matchesPart && !matchesCat) continue;
-      }
-      expList.add(e);
-    }
-    expList.sort((a, b) => b.date.compareTo(a.date));
-
-    // 2. Filter Incomes (Challan collections from parties + custom incomes)
-    final partyMap = <String, ({String displayName, double amount})>{};
-    final partySummaryAcc = <String, ({String name, int count, double finalAmt, double recAmt, double pendAmt})>{};
-    double challanPendingSum = 0.0;
-    double challanReceivedSum = 0.0;
-    for (var c in challans) {
-      if (selectedMonthKeys != null && selectedMonthKeys.isNotEmpty) {
-        final key = '${c.date.year}-${c.date.month.toString().padLeft(2, '0')}';
-        if (!selectedMonthKeys.contains(key)) continue;
-      }
-      final pName = c.partyName.trim();
-      final normKey = pName.toLowerCase();
-      final isRealized = c.paymentOption == PaymentOption.cash ||
-          c.chequeDetails?.status == ChequeStatus.cleared;
-      final realizedAmt = isRealized ? c.paidAmount : 0.0;
-      if (realizedAmt > 0) {
-        challanReceivedSum += realizedAmt;
-        final prev = partyMap[normKey];
-        partyMap[normKey] = (
-          displayName: prev?.displayName ?? pName,
-          amount: (prev?.amount ?? 0.0) + realizedAmt,
-        );
-      }
-      if (c.remainingAmount > 0) {
-        challanPendingSum += c.remainingAmount;
-      }
-
-      if (cleanQuery.isEmpty || normKey.contains(cleanQuery)) {
-        final prevS = partySummaryAcc[normKey];
-        partySummaryAcc[normKey] = (
-          name: prevS?.name ?? pName,
-          count: (prevS?.count ?? 0) + 1,
-          finalAmt: (prevS?.finalAmt ?? 0.0) + c.finalAmount,
-          recAmt: (prevS?.recAmt ?? 0.0) + realizedAmt,
-          pendAmt: (prevS?.pendAmt ?? 0.0) + c.remainingAmount,
-        );
-      }
-    }
-
-    final partySummaryList = partySummaryAcc.values
-        .map(
-          (v) => PartyChallanSummary(
-            partyName: v.name,
-            challanCount: v.count,
-            finalAmount: v.finalAmt,
-            receivedAmount: v.recAmt,
-            pendingAmount: v.pendAmt,
-          ),
-        )
-        .toList()
-      ..sort((a, b) => b.finalAmount.compareTo(a.finalAmount));
-
-    final incList = <IncomeExpenseEntry>[];
-    partyMap.forEach((_, entry) {
-      final partyName = entry.displayName;
-      final amt = entry.amount;
-      if (cleanQuery.isNotEmpty && !partyName.toLowerCase().contains(cleanQuery)) {
-        return;
-      }
-      incList.add(IncomeExpenseEntry(
-        id: 'party_inc_$partyName',
-        type: EntryType.income,
-        date: DateTime.now(),
-        particular: partyName,
-        amount: amt,
-        category: 'Party Challan Collection',
-        paymentMode: 'Ledger Collection',
-        createdAt: DateTime.now(),
-      ));
-    });
-
-    for (var e in allCustomIncomes) {
-      if (selectedMonthKeys != null && selectedMonthKeys.isNotEmpty) {
-        final key = '${e.date.year}-${e.date.month.toString().padLeft(2, '0')}';
-        if (!selectedMonthKeys.contains(key)) continue;
-      }
-      if (cleanQuery.isNotEmpty) {
-        final matchesPart = e.particular.toLowerCase().contains(cleanQuery);
-        final matchesCat = e.category.toLowerCase().contains(cleanQuery);
-        if (!matchesPart && !matchesCat) continue;
-      }
-      incList.add(e);
-    }
-    incList.sort((a, b) => b.amount.compareTo(a.amount));
-
-    final totalExp = expList.fold(0.0, (sum, e) => sum + e.amount);
-    final totalInc = incList.fold(0.0, (sum, e) => sum + e.amount);
-    final net = totalInc - totalExp;
-
-    return ProfitLossCalculation(
-      expenses: expList,
-      incomes: incList,
-      totalExpenses: totalExp,
-      totalIncome: totalInc,
-      netAmount: net.abs(),
-      isProfit: net >= 0,
-      totalChallanReceived: challanReceivedSum,
-      totalChallanPending: challanPendingSum,
-      partyWiseSummary: partySummaryList,
-    );
-  }
-
-  // --- REAL REGISTERED PARTIES (FROM NOTEBOOK REGISTER) ---
   static const List<String> initialPartyNames = [
     'Manav Fab',
     'Swastik Creation',
@@ -928,7 +789,6 @@ class ChallanProvider extends ChangeNotifier {
     'Varnika',
     'MRT Creation',
   ];
-
   static bool isSameChallanContent(ChallanEntry a, ChallanEntry b) {
     final sameDate = a.date.year == b.date.year &&
         a.date.month == b.date.month &&
@@ -976,14 +836,12 @@ class ChallanProvider extends ChangeNotifier {
 
     return true;
   }
-
   static bool isSamePartyContent(Party a, Party b) {
     return a.name.trim().toUpperCase() == b.name.trim().toUpperCase() &&
         a.phone.trim() == b.phone.trim() &&
         a.address.trim().toUpperCase() == b.address.trim().toUpperCase() &&
         a.gstNumber.trim().toUpperCase() == b.gstNumber.trim().toUpperCase();
   }
-
   static bool isSameChallanIdentity(ChallanEntry a, ChallanEntry b) {
     final noA = a.challanNo.trim().toUpperCase();
     final noB = b.challanNo.trim().toUpperCase();
@@ -1000,7 +858,6 @@ class ChallanProvider extends ChangeNotifier {
         a.partyName.trim().toUpperCase() == b.partyName.trim().toUpperCase() &&
         noA == noB;
   }
-
   static bool isSamePaymentReceiveContent(
     PaymentReceiveEntry a,
     PaymentReceiveEntry b,
@@ -1014,16 +871,13 @@ class ChallanProvider extends ChangeNotifier {
         _normText(a.aavelChqNo) == _normText(b.aavelChqNo) &&
         (a.billAmount - b.billAmount).abs() < 0.01;
   }
-
   static bool isAutoSyncedChallanCashEntry(CashBookEntry e) {
     return e.id.startsWith('challan_cash_') ||
         e.id.startsWith('cb_challan_') ||
         e.notes.trim().toLowerCase() == 'auto-synced from cash challan';
   }
-
   static String _normText(String s) =>
       s.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
-
   static bool isSameCashBookContent(CashBookEntry a, CashBookEntry b) {
     final sameCore = a.type == b.type &&
         a.date.year == b.date.year &&
@@ -1039,7 +893,6 @@ class ChallanProvider extends ChangeNotifier {
     }
     return false;
   }
-
   static bool isSameIncomeExpenseContent(
     IncomeExpenseEntry a,
     IncomeExpenseEntry b,
@@ -1051,7 +904,6 @@ class ChallanProvider extends ChangeNotifier {
         _normText(a.particular) == _normText(b.particular) &&
         (a.amount - b.amount).abs() < 0.01;
   }
-
   static ChallanEntry _preferBetterChallan(ChallanEntry a, ChallanEntry b) {
     int score(ChallanEntry c) {
       var s = 0;
@@ -1070,6 +922,4 @@ class ChallanProvider extends ChangeNotifier {
     if (sa > sb) return a;
     return b.createdAt.isAfter(a.createdAt) ? b : a;
   }
-
-  /// Cleans up and upgrades existing local database records on startup or demand:
 }

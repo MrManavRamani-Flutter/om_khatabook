@@ -381,6 +381,112 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
                   ? AppStrings.profitLossSubtitle
                   : AppStrings.categoriesSubtitle,
               actions: [
+                if (_activeTab == 0) ...[
+                  SizedBox(
+                    width: isMobile ? 180 : 230,
+                    child: AppSearchField(
+                      controller: _searchController,
+                      hintText: 'Search Particulars, Category, Party...',
+                      currentQuery: _searchController.text,
+                      onChanged: (_) => setState(() {}),
+                      onClear: () {
+                        _searchController.clear();
+                        setState(() {});
+                      },
+                    ),
+                  ),
+                  AppRightFilterButton(
+                    activeCount: (_activePreset != 'all' &&
+                                _selectedMonthKeys.isNotEmpty
+                            ? 1
+                            : 0) +
+                        (_selectedParticularFilter != null ? 1 : 0),
+                    label: 'Filters',
+                    onPressed: () {
+                      showAppRightFilterDrawer(
+                        context,
+                        title: 'P&L Filters',
+                        onReset: () {
+                          _setPreset('all', provider);
+                          setState(() => _selectedParticularFilter = null);
+                        },
+                        builder: (ctx, setDrawerState) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const Text(
+                                'Period / Months',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.grey,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  AppFilterChip(
+                                    label: 'All Months',
+                                    selected: _activePreset == 'all' ||
+                                        _selectedMonthKeys.isEmpty,
+                                    onSelected: (_) {
+                                      _setPreset('all', provider);
+                                      setDrawerState(() {});
+                                    },
+                                  ),
+                                  AppFilterChip(
+                                    label: 'Current Month',
+                                    selected: _activePreset == 'current',
+                                    onSelected: (_) {
+                                      _setPreset('current', provider);
+                                      setDrawerState(() {});
+                                    },
+                                  ),
+                                  AppFilterChip(
+                                    label: 'Last 2 Months',
+                                    selected: _activePreset == 'last_2',
+                                    onSelected: (_) {
+                                      _setPreset('last_2', provider);
+                                      setDrawerState(() {});
+                                    },
+                                  ),
+                                  AppFilterChip(
+                                    label: 'Last 3 Months (Quarter)',
+                                    selected: _activePreset == 'last_3',
+                                    onSelected: (_) {
+                                      _setPreset('last_3', provider);
+                                      setDrawerState(() {});
+                                    },
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              OutlinedButton.icon(
+                                icon: const Icon(Icons.date_range, size: 16),
+                                label: const Text('Select Months...'),
+                                onPressed: () =>
+                                    _showMultiMonthPickerDialog(ctx, provider),
+                              ),
+                              const SizedBox(height: 8),
+                              OutlinedButton.icon(
+                                icon: const Icon(Icons.filter_alt_outlined,
+                                    size: 16),
+                                label: Text(
+                                  _selectedParticularFilter ??
+                                      'Filter by Item...',
+                                ),
+                                onPressed: () =>
+                                    _showItemFilterDialog(ctx, provider),
+                              ),
+                            ],
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ],
                 SegmentedButton<int>(
                   segments: [
                     const ButtonSegment(
@@ -522,87 +628,7 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (!isMobile) ...[
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  AppFilterChip(
-                    label: 'All Months',
-                    selected: _activePreset == 'all' || _selectedMonthKeys.isEmpty,
-                    onSelected: (_) => _setPreset('all', provider),
-                  ),
-                  AppFilterChip(
-                    label: 'Current Month',
-                    selected: _activePreset == 'current',
-                    onSelected: (_) => _setPreset('current', provider),
-                  ),
-                  AppFilterChip(
-                    label: 'Last 2 Months',
-                    selected: _activePreset == 'last_2',
-                    onSelected: (_) => _setPreset('last_2', provider),
-                  ),
-                  AppFilterChip(
-                    label: 'Last 3 Months (Quarter)',
-                    selected: _activePreset == 'last_3',
-                    onSelected: (_) => _setPreset('last_3', provider),
-                  ),
-                  ActionChip(
-                    avatar: const Icon(Icons.date_range, size: 16),
-                    label: const Text('Select Months...'),
-                    backgroundColor: _activePreset == 'custom' ? AppColors.primary.withValues(alpha: 0.15) : null,
-                    onPressed: () => _showMultiMonthPickerDialog(context, provider),
-                  ),
-                  ActionChip(
-                    avatar: Icon(
-                      Icons.filter_alt_outlined,
-                      size: 16,
-                      color: _selectedParticularFilter != null ? AppColors.primary : null,
-                    ),
-                    label: Text(
-                      _selectedParticularFilter ?? 'All Items',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: _selectedParticularFilter != null ? FontWeight.bold : FontWeight.normal,
-                        color: _selectedParticularFilter != null ? AppColors.primary : null,
-                      ),
-                    ),
-                    backgroundColor: _selectedParticularFilter != null
-                        ? AppColors.primary.withValues(alpha: 0.15)
-                        : null,
-                    onPressed: () => _showItemFilterDialog(context, provider),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              const Divider(height: 1),
-              const SizedBox(height: 12),
-            ],
             if (isMobile) ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: AppSearchField(
-                      controller: _searchController,
-                      hintText: 'Search Particulars, Category...',
-                      currentQuery: _searchController.text,
-                      onChanged: (_) => setState(() {}),
-                      onClear: () {
-                        _searchController.clear();
-                        setState(() {});
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton.tonalIcon(
-                    onPressed: () => _showMobileMonthFilterSheet(context, provider),
-                    icon: const Icon(Icons.tune_rounded, size: 17),
-                    label: const Text('Filters', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
@@ -632,35 +658,22 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
                 ],
               ),
             ] else ...[
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  Expanded(
-                    child: AppSearchField(
-                      controller: _searchController,
-                      hintText: 'Search Particulars, Category, or Party...',
-                      currentQuery: _searchController.text,
-                      onChanged: (_) => setState(() {}),
-                      onClear: () {
-                        _searchController.clear();
-                        setState(() {});
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 10),
                   AppPrimaryButton(
                     label: AppStrings.addExpense,
                     icon: Icons.add,
                     backgroundColor: AppColors.warningAccent,
                     onPressed: () => ProfitLossEntryDialog.show(context, type: EntryType.expense),
                   ),
-                  const SizedBox(width: 8),
                   AppPrimaryButton(
                     label: AppStrings.addIncome,
                     icon: Icons.add,
                     backgroundColor: AppColors.cashInGreen,
                     onPressed: () => ProfitLossEntryDialog.show(context, type: EntryType.income),
                   ),
-                  const SizedBox(width: 8),
                   AppPrimaryButton(
                     label: AppStrings.sharePdf,
                     icon: Icons.picture_as_pdf,
@@ -767,134 +780,4 @@ class _NetProfitLossViewState extends State<NetProfitLossView> {
     );
   }
 
-  void _showMobileMonthFilterSheet(BuildContext context, ChallanProvider provider) {
-    final sortedNames = _collectItemNames(provider);
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetCtx) {
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) => Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.grey.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.tune_rounded, color: AppColors.primary, size: 20),
-                        const SizedBox(width: 8),
-                        const Text('Filter P & L Records', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                    TextButton.icon(
-                      onPressed: () {
-                        _setPreset('all', provider);
-                        setState(() => _selectedParticularFilter = null);
-                        setSheetState(() {});
-                      },
-                      icon: const Icon(Icons.refresh, size: 16),
-                      label: const Text('Reset'),
-                    ),
-                  ],
-                ),
-                const Divider(),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String?>(
-                  initialValue: sortedNames.contains(_selectedParticularFilter) ? _selectedParticularFilter : null,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Item Filter',
-                    isDense: true,
-                    prefixIcon: Icon(Icons.category_outlined, size: 18),
-                  ),
-                  items: [
-                    const DropdownMenuItem(value: null, child: Text('All Items (Show Everything)')),
-                    ...sortedNames.map((name) => DropdownMenuItem(value: name, child: Text(name, overflow: TextOverflow.ellipsis))),
-                  ],
-                  onChanged: (val) {
-                    setState(() => _selectedParticularFilter = val);
-                    setSheetState(() {});
-                  },
-                ),
-                const SizedBox(height: 16),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    AppFilterChip(
-                      label: 'All Months',
-                      selected: _activePreset == 'all' || _selectedMonthKeys.isEmpty,
-                      onSelected: (_) {
-                        _setPreset('all', provider);
-                        setSheetState(() {});
-                      },
-                    ),
-                    AppFilterChip(
-                      label: 'Current Month',
-                      selected: _activePreset == 'current',
-                      onSelected: (_) {
-                        _setPreset('current', provider);
-                        setSheetState(() {});
-                      },
-                    ),
-                    AppFilterChip(
-                      label: 'Last 2 Months',
-                      selected: _activePreset == 'last_2',
-                      onSelected: (_) {
-                        _setPreset('last_2', provider);
-                        setSheetState(() {});
-                      },
-                    ),
-                    AppFilterChip(
-                      label: 'Last 3 Months',
-                      selected: _activePreset == 'last_3',
-                      onSelected: (_) {
-                        _setPreset('last_3', provider);
-                        setSheetState(() {});
-                      },
-                    ),
-                    ActionChip(
-                      avatar: Icon(Icons.calendar_month, size: 16, color: AppColors.primary),
-                      label: const Text('Select Custom Months...'),
-                      onPressed: () {
-                        Navigator.of(sheetCtx).pop();
-                        _showMultiMonthPickerDialog(context, provider);
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  child: AppPrimaryButton(
-                    label: 'Apply Filters',
-                    onPressed: () => Navigator.of(sheetCtx).pop(),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
 }

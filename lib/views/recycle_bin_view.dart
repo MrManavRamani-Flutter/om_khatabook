@@ -261,6 +261,8 @@ class _RecycleBinViewState extends State<RecycleBinView> {
             Padding(
               padding: EdgeInsets.all(isMobile ? 10 : 16),
               child: AppExcelDataGrid<ChallanEntry>(
+                persistenceKey: 'recycle_bin_challans_v1',
+                fitToWidth: true,
                 items: deletedChallans,
                 minWidth: 720,
                 selectedIndex: _selectedChallanIdx,
@@ -398,6 +400,8 @@ class _RecycleBinViewState extends State<RecycleBinView> {
             Padding(
               padding: EdgeInsets.all(isMobile ? 10 : 16),
               child: AppExcelDataGrid<Party>(
+                persistenceKey: 'recycle_bin_parties_v1',
+                fitToWidth: true,
                 items: deletedParties,
                 minWidth: 680,
                 selectedIndex: _selectedPartyIdx,
@@ -518,6 +522,8 @@ class _RecycleBinViewState extends State<RecycleBinView> {
             Padding(
               padding: EdgeInsets.all(isMobile ? 10 : 16),
               child: AppExcelDataGrid<PaymentReceiveEntry>(
+                persistenceKey: 'recycle_bin_payments_v1',
+                fitToWidth: true,
                 items: deletedPayments,
                 minWidth: 720,
                 selectedIndex: _selectedPaymentIdx,
@@ -631,6 +637,8 @@ class _RecycleBinViewState extends State<RecycleBinView> {
             Padding(
               padding: EdgeInsets.all(isMobile ? 10 : 16),
               child: AppExcelDataGrid<RepeatedDesign>(
+                persistenceKey: 'recycle_bin_designs_v1',
+                fitToWidth: true,
                 items: deletedDesigns,
                 minWidth: 720,
                 selectedIndex: _selectedDesignIdx,

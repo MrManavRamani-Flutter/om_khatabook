@@ -69,6 +69,8 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
 
   void _loadSavedFieldPreferences() {
     final storage = context.read<StorageService>();
+    _previewZoom = storage.loadPaymentPdfPreviewZoom();
+    _sidebarWidth = storage.loadPaymentPdfSidebarWidth();
     final savedOrder = storage.loadPaymentPdfFieldOrder();
     if (savedOrder != null && savedOrder.isNotEmpty) {
       final byName = {for (final f in PaymentReceiveField.values) f.name: f};
@@ -758,6 +760,11 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
                     .clamp(240.0, maxSidebar);
               });
             },
+            onHorizontalDragEnd: (_) {
+              context
+                  .read<StorageService>()
+                  .savePaymentPdfSidebarWidth(_sidebarWidth);
+            },
             child: Container(
               width: 12,
               alignment: Alignment.center,
@@ -812,10 +819,15 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
                         icon: const Icon(Icons.zoom_out_rounded, size: 18),
                         visualDensity: VisualDensity.compact,
                         onPressed: _previewZoom > 0.55
-                            ? () => setState(
-                                () => _previewZoom =
-                                    (_previewZoom - 0.1).clamp(0.5, 1.3),
-                              )
+                            ? () {
+                                setState(
+                                  () => _previewZoom =
+                                      (_previewZoom - 0.1).clamp(0.5, 1.3),
+                                );
+                                context
+                                    .read<StorageService>()
+                                    .savePaymentPdfPreviewZoom(_previewZoom);
+                              }
                             : null,
                       ),
                       Text(
@@ -830,20 +842,30 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
                         icon: const Icon(Icons.zoom_in_rounded, size: 18),
                         visualDensity: VisualDensity.compact,
                         onPressed: _previewZoom < 1.25
-                            ? () => setState(
-                                () => _previewZoom =
-                                    (_previewZoom + 0.1).clamp(0.5, 1.3),
-                              )
+                            ? () {
+                                setState(
+                                  () => _previewZoom =
+                                      (_previewZoom + 0.1).clamp(0.5, 1.3),
+                                );
+                                context
+                                    .read<StorageService>()
+                                    .savePaymentPdfPreviewZoom(_previewZoom);
+                              }
                             : null,
                       ),
                       const SizedBox(width: 6),
                       TextButton.icon(
                         onPressed: (_previewZoom != 1.0 ||
                                 _sidebarWidth != 320.0)
-                            ? () => setState(() {
+                            ? () {
+                                setState(() {
                                   _previewZoom = 1.0;
                                   _sidebarWidth = 320.0;
-                                })
+                                });
+                                final storage = context.read<StorageService>();
+                                storage.savePaymentPdfPreviewZoom(1.0);
+                                storage.savePaymentPdfSidebarWidth(320.0);
+                              }
                             : null,
                         icon: const Icon(Icons.restart_alt_rounded, size: 15),
                         label: const Text(

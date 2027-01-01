@@ -5,6 +5,7 @@ import '../constants/app_strings.dart';
 import '../models/challan_entry.dart';
 import '../providers/auth_provider.dart';
 import '../providers/challan_provider.dart';
+import '../services/storage_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_snack_bar.dart';
 import '../widgets/challan/challan_ui.dart';
@@ -27,6 +28,34 @@ class _ChallanListViewState extends State<ChallanListView> {
   bool _chequeAlertExpanded = false;
   final Set<String> _checkedChallanIds = {};
   final TextEditingController _searchController = TextEditingController();
+  static const String _gridPersistenceKey = 'challans_table_v1';
+  final Set<String> _hiddenColumns = {};
+  final List<String> _columnOrder =
+      List<String>.of(ChallanExcelTable.defaultColumnOrder);
+
+  @override
+  void initState() {
+    super.initState();
+    try {
+      final storage = context.read<StorageService>();
+      final savedHidden = storage.loadGridHiddenColumns(_gridPersistenceKey);
+      if (savedHidden != null) {
+        _hiddenColumns.addAll(savedHidden);
+      }
+      final savedOrder = storage.loadGridColumnOrder(_gridPersistenceKey);
+      if (savedOrder != null && savedOrder.isNotEmpty) {
+        final merged = <String>[
+          for (final l in savedOrder)
+            if (ChallanExcelTable.defaultColumnOrder.contains(l)) l,
+          for (final l in ChallanExcelTable.defaultColumnOrder)
+            if (!savedOrder.contains(l)) l,
+        ];
+        _columnOrder
+          ..clear()
+          ..addAll(merged);
+      }
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
@@ -319,6 +348,61 @@ class _ChallanListViewState extends State<ChallanListView> {
                             ),
                             const Divider(height: 22),
                             _buildFilterChipsWrap(ctx, p),
+                            const Divider(height: 22),
+                            AppGridColumnsSection(
+                              allColumns: _columnOrder,
+                              hiddenColumns: _hiddenColumns,
+                              onToggleColumn: (label) {
+                                setState(() {
+                                  if (_hiddenColumns.contains(label)) {
+                                    _hiddenColumns.remove(label);
+                                  } else {
+                                    _hiddenColumns.add(label);
+                                  }
+                                });
+                                try {
+                                  context
+                                      .read<StorageService>()
+                                      .saveGridHiddenColumns(
+                                        _gridPersistenceKey,
+                                        _hiddenColumns.toList(),
+                                      );
+                                } catch (_) {}
+                                setDrawerState(() {});
+                              },
+                              onReorderColumn: (oldIndex, newIndex) {
+                                setState(() {
+                                  if (newIndex > oldIndex) newIndex--;
+                                  final item = _columnOrder.removeAt(oldIndex);
+                                  _columnOrder.insert(newIndex, item);
+                                });
+                                try {
+                                  context
+                                      .read<StorageService>()
+                                      .saveGridColumnOrder(
+                                        _gridPersistenceKey,
+                                        _columnOrder,
+                                      );
+                                } catch (_) {}
+                                setDrawerState(() {});
+                              },
+                              onResetColumns: () async {
+                                setState(() {
+                                  _hiddenColumns.clear();
+                                  _columnOrder
+                                    ..clear()
+                                    ..addAll(
+                                      ChallanExcelTable.defaultColumnOrder,
+                                    );
+                                });
+                                try {
+                                  await context
+                                      .read<StorageService>()
+                                      .resetGridPreferences(_gridPersistenceKey);
+                                } catch (_) {}
+                                setDrawerState(() {});
+                              },
+                            ),
                           ],
                         );
                       },
@@ -630,6 +714,8 @@ class _ChallanListViewState extends State<ChallanListView> {
       sortAscending: provider.sortAscending,
       showPartyColumn: true,
       checkedIds: _checkedChallanIds,
+      hiddenColumns: _hiddenColumns,
+      columnOrder: _columnOrder,
       onToggleCheck: (item) => setState(() {
         if (_checkedChallanIds.contains(item.id)) {
           _checkedChallanIds.remove(item.id);

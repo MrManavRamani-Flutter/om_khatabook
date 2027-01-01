@@ -362,6 +362,8 @@ class _LedgerCategoriesViewState extends State<LedgerCategoriesView> {
         : AppColors.cashInGreen;
 
     return AppExcelDataGrid<LedgerCategoryItem>(
+      persistenceKey: 'ledger_categories_v1',
+      fitToWidth: true,
       items: items,
       minWidth: 640,
       selectedIndex: _selectedIndex,

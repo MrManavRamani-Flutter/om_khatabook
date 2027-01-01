@@ -27,6 +27,24 @@ class ChallanExcelTable extends StatelessWidget {
   final Set<String> checkedIds;
   final ValueChanged<ChallanEntry>? onToggleCheck;
   final ValueChanged<bool>? onToggleSelectAll;
+  final Set<String> hiddenColumns;
+  final List<String> columnOrder;
+
+  static const List<String> defaultColumnOrder = [
+    AppStrings.colHash,
+    AppStrings.colDate,
+    AppStrings.colChallanNo,
+    AppStrings.colPartyName,
+    AppStrings.colNotes,
+    AppStrings.colChallanAmt,
+    'GST BILL NO.',
+    AppStrings.colDesign,
+    AppStrings.colFinalAmt,
+    AppStrings.colPaidRecvd,
+    AppStrings.colBalanceDue,
+    AppStrings.colStatus,
+    AppStrings.colMore,
+  ];
 
   const ChallanExcelTable({
     super.key,
@@ -45,6 +63,8 @@ class ChallanExcelTable extends StatelessWidget {
     this.checkedIds = const {},
     this.onToggleCheck,
     this.onToggleSelectAll,
+    this.hiddenColumns = const {},
+    this.columnOrder = const [],
   });
 
   @override
@@ -69,6 +89,139 @@ class ChallanExcelTable extends StatelessWidget {
         entries.isNotEmpty &&
         entries.every((e) => checkedIds.contains(e.id));
 
+    final baseCols = showPartyColumn
+        ? defaultColumnOrder
+        : defaultColumnOrder
+            .where((c) => c != AppStrings.colPartyName)
+            .toList(growable: false);
+    final effectiveOrder = <String>[
+      for (final c in columnOrder)
+        if (baseCols.contains(c)) c,
+      for (final c in baseCols)
+        if (!columnOrder.contains(c)) c,
+    ];
+    final visibleCols = effectiveOrder
+        .where((c) => !hiddenColumns.contains(c))
+        .toList(growable: false);
+    final activeCols = visibleCols.isEmpty ? effectiveOrder : visibleCols;
+
+    Widget buildHeaderCol(String col) {
+      switch (col) {
+        case AppStrings.colHash:
+          return const SizedBox(
+            width: 26,
+            child: AppTableHeaderCell(AppStrings.colHash),
+          );
+        case AppStrings.colDate:
+          return SizedBox(
+            width: 72,
+            child: AppSortableHeaderCell(
+              label: AppStrings.colDate,
+              isActive: sortField == ChallanSortField.date,
+              isAscending: sortAscending,
+              onTap: () => onToggleSort(ChallanSortField.date),
+            ),
+          );
+        case AppStrings.colChallanNo:
+          return SizedBox(
+            width: 84,
+            child: AppSortableHeaderCell(
+              label: AppStrings.colChallanNo,
+              isActive: sortField == ChallanSortField.challanNo,
+              isAscending: sortAscending,
+              onTap: () => onToggleSort(ChallanSortField.challanNo),
+            ),
+          );
+        case AppStrings.colPartyName:
+          return const Expanded(
+            flex: 3,
+            child: AppTableHeaderCell(AppStrings.colPartyName),
+          );
+        case AppStrings.colNotes:
+          return showPartyColumn
+              ? const Expanded(
+                  flex: 1,
+                  child: AppTableHeaderCell(
+                    AppStrings.colNotes,
+                    padding: EdgeInsets.only(left: 6),
+                  ),
+                )
+              : const Expanded(
+                  flex: 2,
+                  child: AppTableHeaderCell(AppStrings.colNotesRemarks),
+                );
+        case AppStrings.colChallanAmt:
+          return const Expanded(
+            flex: 2,
+            child: AppTableHeaderCell(
+              AppStrings.colChallanAmt,
+              alignment: Alignment.centerRight,
+              padding: EdgeInsets.symmetric(horizontal: 4),
+            ),
+          );
+        case 'GST BILL NO.':
+          return const Expanded(
+            flex: 2,
+            child: AppTableHeaderCell(
+              'GST BILL NO.',
+              padding: EdgeInsets.only(left: 8),
+            ),
+          );
+        case AppStrings.colDesign:
+          return const Expanded(
+            flex: 1,
+            child: AppTableHeaderCell(
+              AppStrings.colDesign,
+              padding: EdgeInsets.only(left: 4),
+            ),
+          );
+        case AppStrings.colFinalAmt:
+          return const Expanded(
+            flex: 2,
+            child: AppTableHeaderCell(
+              AppStrings.colFinalAmt,
+              alignment: Alignment.centerRight,
+              padding: EdgeInsets.symmetric(horizontal: 4),
+            ),
+          );
+        case AppStrings.colPaidRecvd:
+          return const Expanded(
+            flex: 2,
+            child: AppTableHeaderCell(
+              AppStrings.colPaidRecvd,
+              alignment: Alignment.centerRight,
+              padding: EdgeInsets.symmetric(horizontal: 4),
+            ),
+          );
+        case AppStrings.colBalanceDue:
+          return const Expanded(
+            flex: 2,
+            child: AppTableHeaderCell(
+              AppStrings.colBalanceDue,
+              alignment: Alignment.centerRight,
+              padding: EdgeInsets.symmetric(horizontal: 4),
+            ),
+          );
+        case AppStrings.colStatus:
+          return const SizedBox(
+            width: 80,
+            child: AppTableHeaderCell(
+              AppStrings.colStatus,
+              alignment: Alignment.center,
+            ),
+          );
+        case AppStrings.colMore:
+        default:
+          return const SizedBox(
+            width: 54,
+            child: AppTableHeaderCell(
+              AppStrings.colMore,
+              alignment: Alignment.center,
+            ),
+          );
+      }
+    }
+
     return AppDataTableShell(
       minWidth: showCheckboxes ? 1086 : 1050,
       header: Row(
@@ -82,90 +235,7 @@ class ChallanExcelTable extends StatelessWidget {
                 onChanged: (v) => onToggleSelectAll?.call(v == true),
               ),
             ),
-          const SizedBox(width: 26, child: AppTableHeaderCell(AppStrings.colHash)),
-          SizedBox(
-            width: 72,
-            child: AppSortableHeaderCell(
-              label: AppStrings.colDate,
-              isActive: sortField == ChallanSortField.date,
-              isAscending: sortAscending,
-              onTap: () => onToggleSort(ChallanSortField.date),
-            ),
-          ),
-          SizedBox(
-            width: 84,
-            child: AppSortableHeaderCell(
-              label: AppStrings.colChallanNo,
-              isActive: sortField == ChallanSortField.challanNo,
-              isAscending: sortAscending,
-              onTap: () => onToggleSort(ChallanSortField.challanNo),
-            ),
-          ),
-          if (showPartyColumn) ...[
-            const Expanded(flex: 3, child: AppTableHeaderCell(AppStrings.colPartyName)),
-            const Expanded(
-              flex: 1,
-              child: AppTableHeaderCell(
-                AppStrings.colNotes,
-                padding: EdgeInsets.only(left: 6),
-              ),
-            ),
-          ] else
-            const Expanded(flex: 2, child: AppTableHeaderCell(AppStrings.colNotesRemarks)),
-          const Expanded(
-            flex: 2,
-            child: AppTableHeaderCell(
-              AppStrings.colChallanAmt,
-              alignment: Alignment.centerRight,
-              padding: EdgeInsets.symmetric(horizontal: 4),
-            ),
-          ),
-          const Expanded(
-            flex: 2,
-            child: AppTableHeaderCell(
-              'GST BILL NO.',
-              padding: EdgeInsets.only(left: 8),
-            ),
-          ),
-          const Expanded(
-            flex: 1,
-            child: AppTableHeaderCell(
-              AppStrings.colDesign,
-              padding: EdgeInsets.only(left: 4),
-            ),
-          ),
-          const Expanded(
-            flex: 2,
-            child: AppTableHeaderCell(
-              AppStrings.colFinalAmt,
-              alignment: Alignment.centerRight,
-              padding: EdgeInsets.symmetric(horizontal: 4),
-            ),
-          ),
-          const Expanded(
-            flex: 2,
-            child: AppTableHeaderCell(
-              AppStrings.colPaidRecvd,
-              alignment: Alignment.centerRight,
-              padding: EdgeInsets.symmetric(horizontal: 4),
-            ),
-          ),
-          const Expanded(
-            flex: 2,
-            child: AppTableHeaderCell(
-              AppStrings.colBalanceDue,
-              alignment: Alignment.centerRight,
-              padding: EdgeInsets.symmetric(horizontal: 4),
-            ),
-          ),
-          const SizedBox(
-            width: 80,
-            child: AppTableHeaderCell(AppStrings.colStatus, alignment: Alignment.center),
-          ),
-          const SizedBox(
-            width: 54,
-            child: AppTableHeaderCell(AppStrings.colMore, alignment: Alignment.center),
-          ),
+          for (final col in activeCols) buildHeaderCol(col),
         ],
       ),
       body: KeyboardTableNavigator(
@@ -214,255 +284,265 @@ class ChallanExcelTable extends StatelessWidget {
                           onChanged: (_) => onToggleCheck?.call(item),
                         ),
                       ),
-                    SizedBox(
-                      width: 26,
-                      child: Text(
-                        '${startSerialIndex + index + 1}',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          color: AppColors.mutedBodyText(context, alpha: 0.6),
-                        ),
-                      ),
-                    ),
-                    SizedBox(
-                      width: 72,
-                      child: Text(
-                        Formatters.shortDate(item.date),
-                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500),
-                      ),
-                    ),
-                    SizedBox(
-                      width: 84,
-                      child: Text(
-                        item.challanNo,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.bold,
-                          color: hasWarning ? AppColors.warningText : AppColors.primary,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (showPartyColumn) ...[
-                      Expanded(
-                        flex: 3,
-                        child: Text(
-                          provider.formatCasedText(item.partyName),
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      Expanded(
-                        flex: 1,
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: 6),
-                          child: _NotesCell(notes: item.notes),
-                        ),
-                      ),
-                    ] else
-                      Expanded(
-                        flex: 2,
-                        child: _NotesCell(notes: item.notes),
-                      ),
-                    Expanded(
-                      flex: 2,
-                      child: AppTableAmountCell(
-                        text: Formatters.currency(item.challanAmount),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 8),
-                        child: Text(
-                          item.gstBillNo.isNotEmpty ? item.gstBillNo : '-',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: item.gstBillNo.isNotEmpty ? null : AppColors.grey,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 1,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: 4),
+                    for (final col in activeCols)
+                      if (col == AppStrings.colHash)
+                        SizedBox(
+                          width: 26,
                           child: Text(
-                            item.items.length > 1
-                                ? (item.designNo.isNotEmpty
-                                    ? '${item.designNo} (+${item.items.length - 1})'
-                                    : '${item.items.length} Items')
-                                : (item.designNo.isNotEmpty ? item.designNo : '-'),
+                            '${startSerialIndex + index + 1}',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: AppColors.mutedBodyText(context, alpha: 0.6),
+                            ),
+                          ),
+                        )
+                      else if (col == AppStrings.colDate)
+                        SizedBox(
+                          width: 72,
+                          child: Text(
+                            Formatters.shortDate(item.date),
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500),
+                          ),
+                        )
+                      else if (col == AppStrings.colChallanNo)
+                        SizedBox(
+                          width: 84,
+                          child: Text(
+                            item.challanNo,
                             style: TextStyle(
                               fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: item.designNo.isNotEmpty
-                                  ? (isDark ? AppColors.designBlueDark : AppColors.designBlue)
-                                  : AppColors.mutedBodyText(context, alpha: 0.4),
+                              fontWeight: FontWeight.bold,
+                              color: hasWarning ? AppColors.warningText : AppColors.primary,
                             ),
-                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: AppTableAmountCell(
-                        text: Formatters.currency(item.finalAmount),
-                        fontWeight: FontWeight.bold,
-                        color: hasWarning
-                            ? provider.getEffectiveWarningTextColor(isDark)
-                            : (isPartialCash
-                                ? provider.getEffectivePartialTextColor(isDark)
-                                : provider.primaryColor),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: AppTableAmountCell(
-                        text: Formatters.currency(item.paidAmount),
-                        fontWeight: FontWeight.w600,
-                        color: item.isFullyPaid
-                            ? provider.getEffectiveSuccessTextColor(isDark)
-                            : provider.getEffectivePartialTextColor(isDark),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              AppTableAmountCell(
-                                padding: EdgeInsets.zero,
-                                text: dueAmt > 0 ? Formatters.currency(dueAmt) : '-',
-                                fontWeight: FontWeight.bold,
-                                color: dueAmt > 0
-                                    ? (item.isPaymentOverdue
-                                        ? AppColors.overdueRed
-                                        : provider.getEffectiveWarningTextColor(isDark))
-                                    : AppColors.grey,
+                        )
+                      else if (col == AppStrings.colPartyName && showPartyColumn)
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            provider.formatCasedText(item.partyName),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        )
+                      else if (col == AppStrings.colNotes)
+                        Expanded(
+                          flex: showPartyColumn ? 1 : 2,
+                          child: Padding(
+                            padding: showPartyColumn
+                                ? const EdgeInsets.only(left: 6)
+                                : EdgeInsets.zero,
+                            child: _NotesCell(notes: item.notes),
+                          ),
+                        )
+                      else if (col == AppStrings.colChallanAmt)
+                        Expanded(
+                          flex: 2,
+                          child: AppTableAmountCell(
+                            text: Formatters.currency(item.challanAmount),
+                          ),
+                        )
+                      else if (col == 'GST BILL NO.')
+                        Expanded(
+                          flex: 2,
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 8),
+                            child: Text(
+                              item.gstBillNo.isNotEmpty ? item.gstBillNo : '-',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: item.gstBillNo.isNotEmpty ? null : AppColors.grey,
                               ),
-                              if (!item.isFullyPaid && item.paymentDueDate != null)
-                                Container(
-                                  margin: const EdgeInsets.only(top: 2),
-                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                                  decoration: BoxDecoration(
-                                    color: (item.isPaymentOverdue
-                                            ? AppColors.overdueRed
-                                            : (item.daysUntilPaymentDue == 0 ||
-                                                    item.daysUntilPaymentDue == 1
-                                                ? AppColors.amberHighlight
-                                                : AppColors.primary))
-                                        .withValues(alpha: 0.14),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    item.paymentDueCountdownText,
-                                    style: TextStyle(
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: item.isPaymentOverdue
-                                          ? AppColors.overdueRed
-                                          : (item.daysUntilPaymentDue == 0 ||
-                                                  item.daysUntilPaymentDue == 1
-                                              ? AppColors.amberAccent
-                                              : AppColors.primary),
-                                    ),
-                                  ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                      else if (col == AppStrings.colDesign)
+                        Expanded(
+                          flex: 1,
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Padding(
+                              padding: const EdgeInsets.only(left: 4),
+                              child: Text(
+                                item.items.length > 1
+                                    ? (item.designNo.isNotEmpty
+                                        ? '${item.designNo} (+${item.items.length - 1})'
+                                        : '${item.items.length} Items')
+                                    : (item.designNo.isNotEmpty ? item.designNo : '-'),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: item.designNo.isNotEmpty
+                                      ? (isDark ? AppColors.designBlueDark : AppColors.designBlue)
+                                      : AppColors.mutedBodyText(context, alpha: 0.4),
                                 ),
-                            ],
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        )
+                      else if (col == AppStrings.colFinalAmt)
+                        Expanded(
+                          flex: 2,
+                          child: AppTableAmountCell(
+                            text: Formatters.currency(item.finalAmount),
+                            fontWeight: FontWeight.bold,
+                            color: hasWarning
+                                ? provider.getEffectiveWarningTextColor(isDark)
+                                : (isPartialCash
+                                    ? provider.getEffectivePartialTextColor(isDark)
+                                    : provider.primaryColor),
+                          ),
+                        )
+                      else if (col == AppStrings.colPaidRecvd)
+                        Expanded(
+                          flex: 2,
+                          child: AppTableAmountCell(
+                            text: Formatters.currency(item.paidAmount),
+                            fontWeight: FontWeight.w600,
+                            color: item.isFullyPaid
+                                ? provider.getEffectiveSuccessTextColor(isDark)
+                                : provider.getEffectivePartialTextColor(isDark),
+                          ),
+                        )
+                      else if (col == AppStrings.colBalanceDue)
+                        Expanded(
+                          flex: 2,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  AppTableAmountCell(
+                                    padding: EdgeInsets.zero,
+                                    text: dueAmt > 0 ? Formatters.currency(dueAmt) : '-',
+                                    fontWeight: FontWeight.bold,
+                                    color: dueAmt > 0
+                                        ? (item.isPaymentOverdue
+                                            ? AppColors.overdueRed
+                                            : provider.getEffectiveWarningTextColor(isDark))
+                                        : AppColors.grey,
+                                  ),
+                                  if (!item.isFullyPaid && item.paymentDueDate != null)
+                                    Container(
+                                      margin: const EdgeInsets.only(top: 2),
+                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                      decoration: BoxDecoration(
+                                        color: (item.isPaymentOverdue
+                                                ? AppColors.overdueRed
+                                                : (item.daysUntilPaymentDue == 0 ||
+                                                        item.daysUntilPaymentDue == 1
+                                                    ? AppColors.amberHighlight
+                                                    : AppColors.primary))
+                                            .withValues(alpha: 0.14),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        item.paymentDueCountdownText,
+                                        style: TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.bold,
+                                          color: item.isPaymentOverdue
+                                              ? AppColors.overdueRed
+                                              : (item.daysUntilPaymentDue == 0 ||
+                                                      item.daysUntilPaymentDue == 1
+                                                  ? AppColors.amberAccent
+                                                  : AppColors.primary),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        )
+                      else if (col == AppStrings.colStatus)
+                        SizedBox(
+                          width: 80,
+                          child: Center(child: ChallanStatusBadge(item: item, compact: true)),
+                        )
+                      else if (col == AppStrings.colMore)
+                        SizedBox(
+                          width: 54,
+                          child: Center(
+                            child: SizedBox(
+                              width: 28,
+                              height: 28,
+                              child: PopupMenuButton<String>(
+                                padding: EdgeInsets.zero,
+                                iconSize: 16,
+                                icon: Icon(
+                                  Icons.more_vert,
+                                  size: 16,
+                                  color: isDark ? AppColors.white70 : AppColors.slateText,
+                                ),
+                                tooltip: 'More Actions',
+                                onSelected: (val) {
+                                  if (val == 'print') onPrint(item);
+                                  if (val == 'view') onView(item);
+                                  if (val == 'edit') onEdit(item);
+                                  if (val == 'delete') onDelete(item);
+                                },
+                                itemBuilder: (ctx) => [
+                                  if (!hideSingleActions && ctx.read<AuthProvider>().canPrintInvoice)
+                                    PopupMenuItem(
+                                      value: 'print',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.receipt_long_outlined, size: 18, color: AppColors.primary),
+                                          const SizedBox(width: 10),
+                                          const Text(AppStrings.printInvoice),
+                                        ],
+                                      ),
+                                    ),
+                                  if (!hideSingleActions)
+                                    const PopupMenuItem(
+                                      value: 'view',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.visibility_outlined, size: 18),
+                                          SizedBox(width: 10),
+                                          Text(AppStrings.viewFullDetails),
+                                        ],
+                                      ),
+                                    ),
+                                  if (!hideSingleActions && ctx.read<AuthProvider>().canEditChallan)
+                                    PopupMenuItem(
+                                      value: 'edit',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.edit_outlined, size: 18, color: AppColors.primary),
+                                          const SizedBox(width: 10),
+                                          const Text(AppStrings.editEntry),
+                                        ],
+                                      ),
+                                    ),
+                                  if (ctx.read<AuthProvider>().canDelete)
+                                    const PopupMenuItem(
+                                      value: 'delete',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.delete_outline, size: 18, color: AppColors.warningText),
+                                          SizedBox(width: 10),
+                                          Text(
+                                            AppStrings.moveToRecycleBin,
+                                            style: TextStyle(color: AppColors.warningText),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                    SizedBox(
-                      width: 80,
-                      child: Center(child: ChallanStatusBadge(item: item, compact: true)),
-                    ),
-                    SizedBox(
-                      width: 54,
-                      child: Center(
-                        child: SizedBox(
-                          width: 28,
-                          height: 28,
-                          child: PopupMenuButton<String>(
-                            padding: EdgeInsets.zero,
-                            iconSize: 16,
-                            icon: Icon(
-                              Icons.more_vert,
-                              size: 16,
-                              color: isDark ? AppColors.white70 : AppColors.slateText,
-                            ),
-                          tooltip: 'More Actions',
-                          onSelected: (val) {
-                            if (val == 'print') onPrint(item);
-                            if (val == 'view') onView(item);
-                            if (val == 'edit') onEdit(item);
-                            if (val == 'delete') onDelete(item);
-                          },
-                          itemBuilder: (ctx) => [
-                            if (!hideSingleActions && ctx.read<AuthProvider>().canPrintInvoice)
-                              PopupMenuItem(
-                                value: 'print',
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.receipt_long_outlined, size: 18, color: AppColors.primary),
-                                    const SizedBox(width: 10),
-                                    const Text(AppStrings.printInvoice),
-                                  ],
-                                ),
-                              ),
-                            if (!hideSingleActions)
-                              const PopupMenuItem(
-                                value: 'view',
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.visibility_outlined, size: 18),
-                                    SizedBox(width: 10),
-                                    Text(AppStrings.viewFullDetails),
-                                  ],
-                                ),
-                              ),
-                            if (!hideSingleActions && ctx.read<AuthProvider>().canEditChallan)
-                              PopupMenuItem(
-                                value: 'edit',
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.edit_outlined, size: 18, color: AppColors.primary),
-                                    const SizedBox(width: 10),
-                                    const Text(AppStrings.editEntry),
-                                  ],
-                                ),
-                              ),
-                            if (ctx.read<AuthProvider>().canDelete)
-                              const PopupMenuItem(
-                                value: 'delete',
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.delete_outline, size: 18, color: AppColors.warningText),
-                                    SizedBox(width: 10),
-                                    Text(
-                                      AppStrings.moveToRecycleBin,
-                                      style: TextStyle(color: AppColors.warningText),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    ),
                   ],
                 ),
               ),

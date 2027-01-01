@@ -23,6 +23,20 @@ class PartyExcelTable extends StatelessWidget {
   final Set<String> checkedIds;
   final ValueChanged<Party>? onToggleCheck;
   final ValueChanged<bool>? onToggleSelectAll;
+  final Set<String> hiddenColumns;
+  final List<String> columnOrder;
+
+  static const List<String> defaultColumnOrder = [
+    AppStrings.colHash,
+    AppStrings.colPartyName,
+    AppStrings.colPhone,
+    AppStrings.colCityAddress,
+    AppStrings.colGstNumber,
+    AppStrings.colTotalBilled,
+    AppStrings.colBalanceDue,
+    AppStrings.colEntriesCount,
+    AppStrings.colMore,
+  ];
 
   const PartyExcelTable({
     super.key,
@@ -37,6 +51,8 @@ class PartyExcelTable extends StatelessWidget {
     this.checkedIds = const {},
     this.onToggleCheck,
     this.onToggleSelectAll,
+    this.hiddenColumns = const {},
+    this.columnOrder = const [],
   });
 
   @override
@@ -61,6 +77,83 @@ class PartyExcelTable extends StatelessWidget {
         parties.isNotEmpty &&
         parties.every((p) => checkedIds.contains(p.id));
 
+    final effectiveOrder = <String>[
+      for (final c in columnOrder)
+        if (defaultColumnOrder.contains(c)) c,
+      for (final c in defaultColumnOrder)
+        if (!columnOrder.contains(c)) c,
+    ];
+    final visibleCols = effectiveOrder
+        .where((c) => !hiddenColumns.contains(c))
+        .toList(growable: false);
+    final activeCols = visibleCols.isEmpty ? effectiveOrder : visibleCols;
+
+    Widget buildHeaderCol(String col) {
+      switch (col) {
+        case AppStrings.colHash:
+          return const SizedBox(
+            width: 44,
+            child: AppTableHeaderCell(
+              AppStrings.colHash,
+              alignment: Alignment.center,
+            ),
+          );
+        case AppStrings.colPartyName:
+          return const Expanded(
+            flex: 4,
+            child: AppTableHeaderCell(AppStrings.colPartyName),
+          );
+        case AppStrings.colPhone:
+          return const Expanded(
+            flex: 3,
+            child: AppTableHeaderCell(AppStrings.colPhone),
+          );
+        case AppStrings.colCityAddress:
+          return const Expanded(
+            flex: 3,
+            child: AppTableHeaderCell(AppStrings.colCityAddress),
+          );
+        case AppStrings.colGstNumber:
+          return const Expanded(
+            flex: 3,
+            child: AppTableHeaderCell(AppStrings.colGstNumber),
+          );
+        case AppStrings.colTotalBilled:
+          return const Expanded(
+            flex: 3,
+            child: AppTableHeaderCell(
+              AppStrings.colTotalBilled,
+              alignment: Alignment.centerRight,
+            ),
+          );
+        case AppStrings.colBalanceDue:
+          return const Expanded(
+            flex: 3,
+            child: AppTableHeaderCell(
+              AppStrings.colBalanceDue,
+              alignment: Alignment.centerRight,
+            ),
+          );
+        case AppStrings.colEntriesCount:
+          return const SizedBox(
+            width: 75,
+            child: AppTableHeaderCell(
+              AppStrings.colEntriesCount,
+              alignment: Alignment.center,
+            ),
+          );
+        case AppStrings.colMore:
+        default:
+          return const SizedBox(
+            width: 54,
+            child: AppTableHeaderCell(
+              AppStrings.colMore,
+              alignment: Alignment.center,
+            ),
+          );
+      }
+    }
+
     return AppDataTableShell(
       minWidth: showCheckboxes ? 934 : 900,
       header: Row(
@@ -74,27 +167,7 @@ class PartyExcelTable extends StatelessWidget {
                 onChanged: (v) => onToggleSelectAll?.call(v == true),
               ),
             ),
-          const SizedBox(width: 44, child: AppTableHeaderCell(AppStrings.colHash, alignment: Alignment.center)),
-          Expanded(flex: 4, child: AppTableHeaderCell(AppStrings.colPartyName)),
-          Expanded(flex: 3, child: AppTableHeaderCell(AppStrings.colPhone)),
-          Expanded(flex: 3, child: AppTableHeaderCell(AppStrings.colCityAddress)),
-          Expanded(flex: 3, child: AppTableHeaderCell(AppStrings.colGstNumber)),
-          Expanded(
-            flex: 3,
-            child: AppTableHeaderCell(AppStrings.colTotalBilled, alignment: Alignment.centerRight),
-          ),
-          Expanded(
-            flex: 3,
-            child: AppTableHeaderCell(AppStrings.colBalanceDue, alignment: Alignment.centerRight),
-          ),
-          SizedBox(
-            width: 75,
-            child: AppTableHeaderCell(AppStrings.colEntriesCount, alignment: Alignment.center),
-          ),
-          SizedBox(
-            width: 54,
-            child: AppTableHeaderCell(AppStrings.colMore, alignment: Alignment.center),
-          ),
+          for (final col in activeCols) buildHeaderCol(col),
         ],
       ),
       body: KeyboardTableNavigator(
@@ -136,157 +209,167 @@ class PartyExcelTable extends StatelessWidget {
                           onChanged: (_) => onToggleCheck?.call(party),
                         ),
                       ),
-                    SizedBox(
-                      width: 44,
-                      child: Center(
-                        child: Text(
-                          '${startSerialIndex + index + 1}',
-                          style: const TextStyle(fontSize: 11.5, color: AppColors.grey),
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 4,
-                      child: Text(
-                        provider.formatCasedText(party.name),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        party.phone.isNotEmpty ? party.phone : '-',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: party.phone.isNotEmpty ? null : AppColors.grey,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        party.address.isNotEmpty ? provider.formatCasedText(party.address) : '-',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: party.address.isNotEmpty ? null : AppColors.grey,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        party.gstNumber.isNotEmpty ? party.gstNumber : '-',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: party.gstNumber.isNotEmpty ? FontWeight.w600 : FontWeight.normal,
-                          color: party.gstNumber.isNotEmpty ? AppColors.primary : AppColors.grey,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: AppTableAmountCell(
-                        text: stats.totalBilled > 0 ? Formatters.currency(stats.totalBilled) : '-',
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: AppTableAmountCell(
-                        text: stats.totalDue > 0 ? Formatters.currency(stats.totalDue) : '-',
-                        fontWeight: FontWeight.bold,
-                        color: stats.totalDue > 0 ? AppColors.warningText : AppColors.grey,
-                      ),
-                    ),
-                    SizedBox(
-                      width: 75,
-                      child: Center(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: stats.challanCount > 0
-                                ? AppColors.primary.withValues(alpha: 0.12)
-                                : AppColors.dividerLine(context, alpha: 0.1),
-                            borderRadius: BorderRadius.circular(10),
+                    for (final col in activeCols)
+                      if (col == AppStrings.colHash)
+                        SizedBox(
+                          width: 44,
+                          child: Center(
+                            child: Text(
+                              '${startSerialIndex + index + 1}',
+                              style: const TextStyle(fontSize: 11.5, color: AppColors.grey),
+                            ),
                           ),
+                        )
+                      else if (col == AppStrings.colPartyName)
+                        Expanded(
+                          flex: 4,
                           child: Text(
-                            '${stats.challanCount}',
+                            provider.formatCasedText(party.name),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                          ),
+                        )
+                      else if (col == AppStrings.colPhone)
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            party.phone.isNotEmpty ? party.phone : '-',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: stats.challanCount > 0 ? AppColors.primary : AppColors.grey,
+                              fontSize: 12,
+                              color: party.phone.isNotEmpty ? null : AppColors.grey,
+                            ),
+                          ),
+                        )
+                      else if (col == AppStrings.colCityAddress)
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            party.address.isNotEmpty ? provider.formatCasedText(party.address) : '-',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: party.address.isNotEmpty ? null : AppColors.grey,
+                            ),
+                          ),
+                        )
+                      else if (col == AppStrings.colGstNumber)
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            party.gstNumber.isNotEmpty ? party.gstNumber : '-',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: party.gstNumber.isNotEmpty ? FontWeight.w600 : FontWeight.normal,
+                              color: party.gstNumber.isNotEmpty ? AppColors.primary : AppColors.grey,
+                            ),
+                          ),
+                        )
+                      else if (col == AppStrings.colTotalBilled)
+                        Expanded(
+                          flex: 3,
+                          child: AppTableAmountCell(
+                            text: stats.totalBilled > 0 ? Formatters.currency(stats.totalBilled) : '-',
+                            fontWeight: FontWeight.w600,
+                          ),
+                        )
+                      else if (col == AppStrings.colBalanceDue)
+                        Expanded(
+                          flex: 3,
+                          child: AppTableAmountCell(
+                            text: stats.totalDue > 0 ? Formatters.currency(stats.totalDue) : '-',
+                            fontWeight: FontWeight.bold,
+                            color: stats.totalDue > 0 ? AppColors.warningText : AppColors.grey,
+                          ),
+                        )
+                      else if (col == AppStrings.colEntriesCount)
+                        SizedBox(
+                          width: 75,
+                          child: Center(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: stats.challanCount > 0
+                                    ? AppColors.primary.withValues(alpha: 0.12)
+                                    : AppColors.dividerLine(context, alpha: 0.1),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                '${stats.challanCount}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: stats.challanCount > 0 ? AppColors.primary : AppColors.grey,
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                      else if (col == AppStrings.colMore)
+                        SizedBox(
+                          width: 54,
+                          child: Center(
+                            child: PopupMenuButton<String>(
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                              icon: Icon(
+                                Icons.more_vert,
+                                size: 18,
+                                color: isDark ? AppColors.white70 : AppColors.slateText,
+                              ),
+                              tooltip: 'More Actions',
+                              onSelected: (val) {
+                                if (val == 'view') onOpenLedger(party);
+                                if (val == 'edit') onEdit(party);
+                                if (val == 'delete') onDelete(party);
+                              },
+                              itemBuilder: (ctx) => [
+                                if (!hideSingleActions)
+                                  const PopupMenuItem(
+                                    value: 'view',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.visibility_outlined, size: 18),
+                                        SizedBox(width: 10),
+                                        Text('Open Party Ledger'),
+                                      ],
+                                    ),
+                                  ),
+                                if (ctx.read<AuthProvider>().canManageParties) ...[
+                                  if (!hideSingleActions)
+                                    PopupMenuItem(
+                                      value: 'edit',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.edit_outlined, size: 18, color: AppColors.primary),
+                                          const SizedBox(width: 10),
+                                          const Text('Edit Party Details'),
+                                        ],
+                                      ),
+                                    ),
+                                  const PopupMenuItem(
+                                    value: 'delete',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.delete_outline, size: 18, color: AppColors.warningText),
+                                        SizedBox(width: 10),
+                                        Text(
+                                          AppStrings.moveToRecycleBin,
+                                          style: TextStyle(color: AppColors.warningText),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                    SizedBox(
-                      width: 54,
-                      child: Center(
-                        child: PopupMenuButton<String>(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                          icon: Icon(
-                            Icons.more_vert,
-                            size: 18,
-                            color: isDark ? AppColors.white70 : AppColors.slateText,
-                          ),
-                          tooltip: 'More Actions',
-                          onSelected: (val) {
-                            if (val == 'view') onOpenLedger(party);
-                            if (val == 'edit') onEdit(party);
-                            if (val == 'delete') onDelete(party);
-                          },
-                          itemBuilder: (ctx) => [
-                            if (!hideSingleActions)
-                              const PopupMenuItem(
-                                value: 'view',
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.visibility_outlined, size: 18),
-                                    SizedBox(width: 10),
-                                    Text('Open Party Ledger'),
-                                  ],
-                                ),
-                              ),
-                            if (ctx.read<AuthProvider>().canManageParties) ...[
-                              if (!hideSingleActions)
-                                PopupMenuItem(
-                                  value: 'edit',
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.edit_outlined, size: 18, color: AppColors.primary),
-                                      const SizedBox(width: 10),
-                                      const Text('Edit Party Details'),
-                                    ],
-                                  ),
-                                ),
-                              const PopupMenuItem(
-                                value: 'delete',
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.delete_outline, size: 18, color: AppColors.warningText),
-                                    SizedBox(width: 10),
-                                    Text(
-                                      AppStrings.moveToRecycleBin,
-                                      style: TextStyle(color: AppColors.warningText),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),

@@ -335,6 +335,7 @@ extension ChallanProviderCrudExt on ChallanProvider {
         lastModifiedAt: DateTime.now(),
       );
       bool challansChanged = false;
+      bool designsChanged = false;
       if (oldName != updated.name) {
         for (int i = 0; i < _challans.length; i++) {
           if (_challans[i].partyId == updated.id && _challans[i].partyName != updated.name) {
@@ -342,10 +343,23 @@ extension ChallanProviderCrudExt on ChallanProvider {
             challansChanged = true;
           }
         }
+        for (int i = 0; i < _repeatedDesigns.length; i++) {
+          if (_repeatedDesigns[i].partyId == updated.id &&
+              _repeatedDesigns[i].partyName != updated.name) {
+            _repeatedDesigns[i] = _repeatedDesigns[i].copyWith(
+              partyName: updated.name,
+              updatedAt: DateTime.now(),
+            );
+            designsChanged = true;
+          }
+        }
       }
       await _storage.saveParties(_parties);
       if (challansChanged) {
         await _storage.saveChallans(_challans);
+      }
+      if (designsChanged) {
+        await _storage.saveRepeatedDesigns(_repeatedDesigns);
       }
 
       await logAction(
