@@ -135,7 +135,10 @@ jobs:
         run: flutter test
 
       - name: Build Windows Desktop (Release Mode)
-        run: flutter build windows --release
+        run: >
+          flutter build windows --release
+          --dart-define=GOOGLE_DESKTOP_CLIENT_ID=${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
+          --dart-define=GOOGLE_DESKTOP_CLIENT_SECRET=${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
 
       - name: Verify Build Output Structure
         shell: pwsh
@@ -218,7 +221,10 @@ jobs:
         run: flutter test
 
       - name: Build macOS Desktop (Release Mode)
-        run: flutter build macos --release
+        run: >
+          flutter build macos --release
+          --dart-define=GOOGLE_DESKTOP_CLIENT_ID=${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
+          --dart-define=GOOGLE_DESKTOP_CLIENT_SECRET=${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
 
       - name: Package macOS DMG & Portable Zip
         run: |
