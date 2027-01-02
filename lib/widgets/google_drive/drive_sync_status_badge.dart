@@ -25,7 +25,9 @@ class DriveSyncStatusBadge extends StatelessWidget {
       case DriveSyncState.syncing:
         color = AppColors.infoBlue;
         icon = Icons.cloud_sync_outlined;
-        label = 'Sync ${(mgr.progress * 100).round()}%';
+        label = mgr.isConnecting
+            ? 'Connecting...'
+            : 'Sync ${(mgr.progress * 100).round()}%';
         break;
       case DriveSyncState.offlinePending:
         color = AppColors.amberAccent;

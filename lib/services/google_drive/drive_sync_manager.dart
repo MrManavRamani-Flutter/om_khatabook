@@ -69,6 +69,7 @@ class DriveSyncManager extends ChangeNotifier {
   bool _autoSyncEnabled = true;
   bool _hasPendingUserBackup = false;
   bool _isOnline = true;
+  bool _isConnecting = false;
   String? _customPassphrase;
 
   DriveSyncManager({
@@ -98,6 +99,7 @@ class DriveSyncManager extends ChangeNotifier {
   bool get autoSyncEnabled => _autoSyncEnabled;
   bool get hasPendingUserBackup => _hasPendingUserBackup;
   bool get isOnline => _isOnline;
+  bool get isConnecting => _isConnecting;
   bool get isSyncing => _state == DriveSyncState.syncing;
   bool get isConnected => auth.isSignedIn;
   String? get connectedEmail => auth.signedInEmail;
@@ -226,7 +228,8 @@ class DriveSyncManager extends ChangeNotifier {
 
   Future<String> connectAuthorizedDrive() async {
     _lastError = null;
-    _setProgress(0.05, 'Connecting to Google Drive...');
+    _isConnecting = true;
+    _setProgress(0.05, 'Waiting for Google sign-in in browser...');
     try {
       final email = await auth.signIn();
       drive.clearFolderCache();
@@ -240,12 +243,23 @@ class DriveSyncManager extends ChangeNotifier {
       notifyListeners();
       return email;
     } catch (e) {
-      _lastError = e.toString();
+      _lastError = e.toString().replaceFirst('Exception: ', '');
       _state = DriveSyncState.error;
       _statusMessage = _lastError!;
       notifyListeners();
       rethrow;
+    } finally {
+      _isConnecting = false;
+      notifyListeners();
     }
+  }
+
+  Future<void> cancelConnect() async {
+    await auth.cancelPendingSignIn();
+    _isConnecting = false;
+    _lastError = null;
+    _updateIdleState(isConnected);
+    notifyListeners();
   }
 
   Future<void> disconnectDrive() async {

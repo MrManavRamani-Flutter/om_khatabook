@@ -214,7 +214,9 @@ class _GoogleDriveSyncCardState extends State<GoogleDriveSyncCard> {
         break;
       case DriveSyncState.syncing:
         badgeColor = AppColors.infoBlue;
-        badgeText = 'Syncing ${(mgr.progress * 100).round()}%';
+        badgeText = mgr.isConnecting
+            ? 'Connecting...'
+            : 'Syncing ${(mgr.progress * 100).round()}%';
         break;
       case DriveSyncState.offlinePending:
         badgeColor = AppColors.amberAccent;
@@ -281,11 +283,25 @@ class _GoogleDriveSyncCardState extends State<GoogleDriveSyncCard> {
           ),
           const SizedBox(height: 14),
           if (mgr.isSyncing) ...[
-            LinearProgressIndicator(value: mgr.progress),
+            LinearProgressIndicator(value: mgr.isConnecting ? null : mgr.progress),
             const SizedBox(height: 6),
-            Text(
-              '${(mgr.progress * 100).round()}% • ${mgr.statusMessage}',
-              style: TextStyle(fontSize: 12, color: AppColors.primary),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    mgr.isConnecting
+                        ? mgr.statusMessage
+                        : '${(mgr.progress * 100).round()}% • ${mgr.statusMessage}',
+                    style: TextStyle(fontSize: 12, color: AppColors.primary),
+                  ),
+                ),
+                if (mgr.isConnecting)
+                  TextButton.icon(
+                    onPressed: () => mgr.cancelConnect(),
+                    icon: const Icon(Icons.close, size: 16),
+                    label: const Text('Cancel'),
+                  ),
+              ],
             ),
             const SizedBox(height: 12),
           ] else if (mgr.lastError != null) ...[

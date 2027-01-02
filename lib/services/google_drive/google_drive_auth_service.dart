@@ -40,6 +40,16 @@ class GoogleDriveAuthService {
   String? _cachedRefreshToken;
   DateTime? _cachedExpiry;
   String? _signedInEmail;
+  HttpServer? _activeLoopbackServer;
+  bool _signInCancelled = false;
+
+  Future<void> cancelPendingSignIn() async {
+    _signInCancelled = true;
+    try {
+      await _activeLoopbackServer?.close(force: true);
+    } catch (_) {}
+    _activeLoopbackServer = null;
+  }
 
   GoogleDriveAuthService({
     FlutterSecureStorage? secureStorage,
@@ -163,7 +173,9 @@ class GoogleDriveAuthService {
     final codeChallenge = _generateCodeChallenge(codeVerifier);
     final state = _generateCodeVerifier(length: 24);
 
+    _signInCancelled = false;
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    _activeLoopbackServer = server;
     final redirectUri = 'http://127.0.0.1:${server.port}/oauth2callback';
 
     try {
@@ -193,35 +205,45 @@ class GoogleDriveAuthService {
       String? authCode;
       String? authError;
 
-      await for (final request in server.timeout(const Duration(minutes: 3))) {
-        if (request.uri.path == '/oauth2callback') {
-          final returnedState = request.uri.queryParameters['state'];
-          authError = request.uri.queryParameters['error'];
-          authCode = request.uri.queryParameters['code'];
+      try {
+        await for (final request in server.timeout(const Duration(minutes: 2))) {
+          if (request.uri.path == '/oauth2callback') {
+            final returnedState = request.uri.queryParameters['state'];
+            authError = request.uri.queryParameters['error'];
+            authCode = request.uri.queryParameters['code'];
 
-          final ok = authError == null &&
-              authCode != null &&
-              returnedState == state;
-          request.response
-            ..statusCode = HttpStatus.ok
-            ..headers.contentType = ContentType.html
-            ..write(
-              ok
-                  ? '<html><body style="font-family:sans-serif;padding:40px;text-align:center;">'
-                      '<h2>Google Drive Connected</h2>'
-                      '<p>You can close this window and return to OM Mavtar Khata Book.</p>'
-                      '</body></html>'
-                  : '<html><body style="font-family:sans-serif;padding:40px;text-align:center;">'
-                      '<h2>Sign-in Cancelled or Failed</h2>'
-                      '<p>Please return to OM Mavtar Khata Book.</p>'
-                      '</body></html>',
-            );
-          await request.response.close();
-          break;
-        } else {
-          request.response.statusCode = HttpStatus.notFound;
-          await request.response.close();
+            final ok = authError == null &&
+                authCode != null &&
+                returnedState == state;
+            request.response
+              ..statusCode = HttpStatus.ok
+              ..headers.contentType = ContentType.html
+              ..write(
+                ok
+                    ? '<html><body style="font-family:sans-serif;padding:40px;text-align:center;">'
+                        '<h2>Google Drive Connected</h2>'
+                        '<p>You can close this window and return to OM Mavtar Khata Book.</p>'
+                        '</body></html>'
+                    : '<html><body style="font-family:sans-serif;padding:40px;text-align:center;">'
+                        '<h2>Sign-in Cancelled or Failed</h2>'
+                        '<p>Please return to OM Mavtar Khata Book.</p>'
+                        '</body></html>',
+              );
+            await request.response.close();
+            break;
+          } else {
+            request.response.statusCode = HttpStatus.notFound;
+            await request.response.close();
+          }
         }
+      } on TimeoutException {
+        throw const DriveAuthException(
+          'Google sign-in timed out. Please click Connect and complete sign-in in your browser.',
+        );
+      }
+
+      if (_signInCancelled) {
+        throw const DriveAuthException('Google sign-in was cancelled.');
       }
 
       if (authError != null || authCode == null || authCode.isEmpty) {
@@ -277,6 +299,7 @@ class GoogleDriveAuthService {
       await _persistDesktopTokens();
       return email;
     } finally {
+      _activeLoopbackServer = null;
       try {
         await server.close(force: true);
       } catch (_) {}
