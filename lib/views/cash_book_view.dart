@@ -5,6 +5,7 @@ import '../models/cash_book_entry.dart';
 import '../models/challan_entry.dart';
 import '../providers/challan_provider.dart';
 import '../services/export_service.dart';
+import '../services/storage_service.dart';
 import '../services/whatsapp_share_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/formatters.dart';
@@ -30,6 +31,33 @@ class _CashBookViewState extends State<CashBookView> {
   String _dateFilter = 'all';
   String? _selectedSection; // null = All Sections (Combined)
   bool _isDetailView = false;
+  static const String _gridPersistenceKey = 'cashbook_entries_v1';
+  static const List<String> _defaultCols = ['Date', 'Description', 'Amount', 'Actions'];
+  final Set<String> _hiddenColumns = {};
+  List<String> _columnOrder = List.from(_defaultCols);
+  bool _loadedCols = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_loadedCols) {
+      _loadedCols = true;
+      try {
+        final storage = context.read<StorageService>();
+        final savedHidden = storage.loadGridHiddenColumns(_gridPersistenceKey);
+        if (savedHidden != null) _hiddenColumns.addAll(savedHidden);
+        final savedOrder = storage.loadGridColumnOrder(_gridPersistenceKey);
+        if (savedOrder != null && savedOrder.isNotEmpty) {
+          _columnOrder = [
+            for (final c in savedOrder)
+              if (_defaultCols.contains(c)) c,
+            for (final c in _defaultCols)
+              if (!savedOrder.contains(c)) c,
+          ];
+        }
+      } catch (_) {}
+    }
+  }
 
   void _refresh(VoidCallback fn) => setState(fn);
 
@@ -202,7 +230,14 @@ class _CashBookViewState extends State<CashBookView> {
                       onReset: () {
                         setState(() {
                           _dateFilter = 'all';
+                          _hiddenColumns.clear();
+                          _columnOrder = List.from(_defaultCols);
                         });
+                        try {
+                          context
+                              .read<StorageService>()
+                              .resetGridPreferences(_gridPersistenceKey);
+                        } catch (_) {}
                       },
                       builder: (ctx, setDrawerState) {
                         return Column(
@@ -237,6 +272,61 @@ class _CashBookViewState extends State<CashBookView> {
                                   },
                                 ),
                               ],
+                            ),
+                            const SizedBox(height: 16),
+                            const Divider(height: 1),
+                            const SizedBox(height: 12),
+                            AppGridColumnsSection(
+                              allColumns: _columnOrder,
+                              hiddenColumns: _hiddenColumns,
+                              persistenceKey: _gridPersistenceKey,
+                              onToggleColumn: (label) {
+                                setState(() {
+                                  if (_hiddenColumns.contains(label)) {
+                                    _hiddenColumns.remove(label);
+                                  } else {
+                                    _hiddenColumns.add(label);
+                                  }
+                                });
+                                setDrawerState(() {});
+                                try {
+                                  context
+                                      .read<StorageService>()
+                                      .saveGridHiddenColumns(
+                                        _gridPersistenceKey,
+                                        _hiddenColumns.toList(),
+                                      );
+                                } catch (_) {}
+                              },
+                              onReorderColumn: (oldIdx, newIdx) {
+                                setState(() {
+                                  var target = newIdx;
+                                  if (oldIdx < target) target -= 1;
+                                  final item = _columnOrder.removeAt(oldIdx);
+                                  _columnOrder.insert(target, item);
+                                });
+                                setDrawerState(() {});
+                                try {
+                                  context
+                                      .read<StorageService>()
+                                      .saveGridColumnOrder(
+                                        _gridPersistenceKey,
+                                        _columnOrder,
+                                      );
+                                } catch (_) {}
+                              },
+                              onResetColumns: () {
+                                setState(() {
+                                  _hiddenColumns.clear();
+                                  _columnOrder = List.from(_defaultCols);
+                                });
+                                setDrawerState(() {});
+                                try {
+                                  context
+                                      .read<StorageService>()
+                                      .resetGridPreferences(_gridPersistenceKey);
+                                } catch (_) {}
+                              },
                             ),
                           ],
                         );
