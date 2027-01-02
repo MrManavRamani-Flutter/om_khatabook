@@ -54,6 +54,7 @@ class DriveSyncManager extends ChangeNotifier {
 
   SharedPreferences? _prefs;
   Timer? _autoBackupTimer;
+  Timer? _changeDebounceTimer;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
 
   DriveSyncState _state = DriveSyncState.disconnected;
@@ -290,6 +291,7 @@ class DriveSyncManager extends ChangeNotifier {
 
   Future<void> disconnectDrive() async {
     _autoBackupTimer?.cancel();
+    _changeDebounceTimer?.cancel();
     _nextAutoBackupAt = null;
     drive.clearFolderCache();
     await auth.disconnect();
@@ -359,6 +361,31 @@ class DriveSyncManager extends ChangeNotifier {
     }
   }
 
+  /// Schedules a debounced (45s) automatic cloud backup after local data changes
+  /// on Desktop, skipping upload if content SHA-256 is unchanged.
+  void scheduleAutoBackupOnChange() {
+    if (!auth.isDesktop ||
+        !_autoSyncEnabled ||
+        !isConnected ||
+        isSyncing ||
+        _autoRestorePausedAfterClear) {
+      return;
+    }
+    _changeDebounceTimer?.cancel();
+    _changeDebounceTimer = Timer(const Duration(seconds: 45), () async {
+      if (!auth.isDesktop ||
+          !_autoSyncEnabled ||
+          !isConnected ||
+          isSyncing ||
+          _autoRestorePausedAfterClear) {
+        return;
+      }
+      try {
+        await backupNow(isAuto: true, ignoreCooldown: true);
+      } catch (_) {}
+    });
+  }
+
   /// Full encrypted backup to LiveSync + Daily/Weekly/Monthly/Yearly snapshots + ActivityLogs.
   Future<bool> backupNow({
     bool isAuto = false,
@@ -385,9 +412,15 @@ class DriveSyncManager extends ChangeNotifier {
 
     _lastError = null;
     try {
-      report(0.05, 'Exporting local database...');
+      report(0.05, 'Checking for database changes...');
       final plainJson = await onExportLocalBackup!();
-      final sha = DriveCryptoService.computeSha256(plainJson);
+      final sha = DriveCryptoService.computeContentSha256(plainJson);
+      if (isAuto && _lastSyncedSha256 != null && sha == _lastSyncedSha256) {
+        report(1.0, 'No changes since last cloud backup');
+        _updateIdleState(true);
+        notifyListeners();
+        return false;
+      }
 
       report(0.25, 'Encrypting backup (AES-256-GCM)...');
       final encryptedPayload = await DriveCryptoService.encryptJson(
@@ -750,6 +783,7 @@ class DriveSyncManager extends ChangeNotifier {
   @override
   void dispose() {
     _autoBackupTimer?.cancel();
+    _changeDebounceTimer?.cancel();
     _connectivitySub?.cancel();
     super.dispose();
   }

@@ -17,6 +17,20 @@ class DriveCryptoService {
     return crypto_hash.sha256.convert(utf8.encode(input)).toString();
   }
 
+  /// Computes a deterministic SHA-256 over backup content, ignoring volatile
+  /// metadata like `exportedAt` so unchanged databases produce the exact same hash.
+  static String computeContentSha256(String plainJson) {
+    try {
+      final decoded = jsonDecode(plainJson);
+      if (decoded is Map) {
+        final copy = Map<String, dynamic>.from(decoded);
+        copy.remove('exportedAt');
+        return computeSha256(jsonEncode(copy));
+      }
+    } catch (_) {}
+    return computeSha256(plainJson);
+  }
+
   static String effectivePassphrase(String? customPassphrase) {
     final trimmed = customPassphrase?.trim() ?? '';
     return trimmed.isNotEmpty

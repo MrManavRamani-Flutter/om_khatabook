@@ -242,6 +242,36 @@ void main() {
       expect((merged['users'] as List).length, 2);
       expect((merged['customRoles'] as List).length, 2);
     });
+
+    test('Content SHA-256 skips unchanged backups when only exportedAt differs', () {
+      final json1 = jsonEncode({
+        'exportedAt': '2027-01-02T10:00:00.000',
+        'parties': [
+          {'id': 'p1', 'name': 'PARTY ONE'},
+        ],
+      });
+      final json2 = jsonEncode({
+        'exportedAt': '2027-01-02T18:00:00.000',
+        'parties': [
+          {'id': 'p1', 'name': 'PARTY ONE'},
+        ],
+      });
+      final json3 = jsonEncode({
+        'exportedAt': '2027-01-02T18:00:00.000',
+        'parties': [
+          {'id': 'p1', 'name': 'PARTY ONE UPDATED'},
+        ],
+      });
+
+      expect(
+        DriveCryptoService.computeContentSha256(json1),
+        DriveCryptoService.computeContentSha256(json2),
+      );
+      expect(
+        DriveCryptoService.computeContentSha256(json1),
+        isNot(DriveCryptoService.computeContentSha256(json3)),
+      );
+    });
   });
 }
 

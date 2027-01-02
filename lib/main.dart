@@ -44,6 +44,12 @@ void main() async {
   );
   await driveSyncManager.initialize();
 
+  challanProvider.addListener(() {
+    if (!challanProvider.isLoading && !driveSyncManager.isSyncing) {
+      driveSyncManager.scheduleAutoBackupOnChange();
+    }
+  });
+
   runApp(
     MultiProvider(
       providers: [
