@@ -12,6 +12,7 @@ import '../utils/app_shortcuts.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_snack_bar.dart';
 import '../widgets/common/app_ui.dart';
+import '../widgets/google_drive/cloud_sync_record_icon.dart';
 import '../widgets/password_confirmation_dialog.dart';
 import '../widgets/payment_receive/payment_receive_entry_dialog.dart';
 import '../widgets/payment_receive/payment_receive_pdf_builder.dart';
@@ -540,14 +541,26 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                       AppExcelColumn<PaymentReceiveEntry>(
                         label: 'RECEIVED DATE',
                         fixedWidth: 92,
-                        cellBuilder: (c, e, _) => FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            Formatters.shortDate(e.aavelDate),
-                            maxLines: 1,
-                            style: const TextStyle(fontSize: 11.5),
-                          ),
+                        cellBuilder: (c, e, _) => Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  Formatters.shortDate(e.aavelDate),
+                                  maxLines: 1,
+                                  style: const TextStyle(fontSize: 11.5),
+                                ),
+                              ),
+                            ),
+                            CloudSyncRecordIcon(
+                              recordId: e.id,
+                              timestamp: e.createdAt,
+                              size: 12,
+                            ),
+                          ],
                         ),
                       ),
                       AppExcelColumn<PaymentReceiveEntry>(

@@ -272,6 +272,17 @@ void main() {
         isNot(DriveCryptoService.computeContentSha256(json3)),
       );
     });
+
+    test('Per-record backup verification tracks backed-up vs pending records', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final mgr = DriveSyncManager();
+      await mgr.initialize(prefs: prefs);
+
+      // Initially nothing is recorded as backed up
+      expect(mgr.isRecordBackedUp('ch_1', DateTime(2027, 1, 2)), isFalse);
+      expect(mgr.hasEverSynced, isFalse);
+    });
   });
 }
 

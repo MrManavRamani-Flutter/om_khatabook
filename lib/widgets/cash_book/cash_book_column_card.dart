@@ -3,6 +3,7 @@ import '../../models/cash_book_entry.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/formatters.dart';
 import '../common/app_ui.dart';
+import '../google_drive/cloud_sync_record_icon.dart';
 
 /// Side-by-side Cash Book Ledger Column (Green Cash In / Red Cash Out)
 /// powered by [AppExcelDataGrid].
@@ -88,9 +89,22 @@ class _CashBookColumnCardState extends State<CashBookColumnCard> {
                 AppExcelColumn<CashBookEntry>(
                   label: 'Date',
                   flex: 2,
-                  cellBuilder: (_, item, _) => Text(
-                    Formatters.shortDate(item.date),
-                    style: const TextStyle(fontSize: 12),
+                  cellBuilder: (_, item, _) => Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          Formatters.shortDate(item.date),
+                          style: const TextStyle(fontSize: 12),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      CloudSyncRecordIcon(
+                        recordId: item.id,
+                        timestamp: item.createdAt,
+                        size: 12,
+                      ),
+                    ],
                   ),
                 ),
                 AppExcelColumn<CashBookEntry>(

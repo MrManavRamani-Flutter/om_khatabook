@@ -18,9 +18,15 @@ class DriveSyncStatusBadge extends StatelessWidget {
 
     switch (mgr.state) {
       case DriveSyncState.idle:
-        color = AppColors.cashInGreen;
-        icon = Icons.cloud_done_outlined;
-        label = 'Cloud Synced';
+        if (mgr.hasUnbackedChanges) {
+          color = AppColors.amberAccent;
+          icon = Icons.cloud_upload_outlined;
+          label = 'Pending Backup';
+        } else {
+          color = AppColors.cashInGreen;
+          icon = Icons.cloud_done_outlined;
+          label = 'Cloud Synced';
+        }
         break;
       case DriveSyncState.syncing:
         color = AppColors.infoBlue;

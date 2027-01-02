@@ -41,6 +41,8 @@ class DriveSyncManager extends ChangeNotifier {
   static const String _kAutoRestorePaused = 'om_drive_auto_restore_paused_v1';
   static const String _kAutoSyncEnabled = 'om_drive_auto_sync_enabled_v1';
   static const String _kCustomPassphrase = 'om_drive_custom_passphrase_v1';
+  static const String _kSyncedTimestamps = 'om_drive_synced_timestamps_v1';
+  static const String _kHasUnbackedChanges = 'om_drive_has_unbacked_changes_v1';
 
   final GoogleDriveAuthService auth;
   final GoogleDriveService drive;
@@ -71,7 +73,9 @@ class DriveSyncManager extends ChangeNotifier {
   bool _hasPendingUserBackup = false;
   bool _isOnline = true;
   bool _isConnecting = false;
+  bool _hasUnbackedChanges = false;
   String? _customPassphrase;
+  Map<String, int> _syncedRecordTimestamps = {};
 
   factory DriveSyncManager({
     GoogleDriveAuthService? authService,
@@ -124,6 +128,23 @@ class DriveSyncManager extends ChangeNotifier {
   String? get connectedEmail => auth.signedInEmail;
   bool get hasCustomPassphrase =>
       _customPassphrase != null && _customPassphrase!.trim().isNotEmpty;
+  bool get hasUnbackedChanges => _hasUnbackedChanges;
+  bool get hasEverSynced =>
+      _lastBackupAt != null || _syncedRecordTimestamps.isNotEmpty;
+  int get syncedRecordCount => _syncedRecordTimestamps.length;
+
+  /// Returns true if [id] was included in the last verified cloud backup/sync
+  /// and has not been modified after that backup.
+  bool isRecordBackedUp(String id, [DateTime? modifiedOrCreatedAt]) {
+    if (_syncedRecordTimestamps.isEmpty) return false;
+    final syncedMs = _syncedRecordTimestamps[id];
+    if (syncedMs == null) return false;
+    if (modifiedOrCreatedAt != null &&
+        modifiedOrCreatedAt.millisecondsSinceEpoch > syncedMs) {
+      return false;
+    }
+    return true;
+  }
 
   Duration get manualCooldownRemaining {
     if (_lastManualBackupAt == null) return Duration.zero;
@@ -162,6 +183,62 @@ class DriveSyncManager extends ChangeNotifier {
     _autoSyncEnabled = p.getBool(_kAutoSyncEnabled) ?? true;
     final pending = p.getString(_kPendingUserBackup);
     _hasPendingUserBackup = pending != null && pending.isNotEmpty;
+    _hasUnbackedChanges = p.getBool(_kHasUnbackedChanges) ?? false;
+    final rawSynced = p.getString(_kSyncedTimestamps);
+    if (rawSynced != null && rawSynced.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawSynced) as Map<String, dynamic>;
+        _syncedRecordTimestamps = decoded.map(
+          (k, v) => MapEntry(k, (v as num).toInt()),
+        );
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _recordSyncedIdsFromJson(String plainJson, DateTime syncTime) async {
+    try {
+      final decoded = jsonDecode(plainJson);
+      if (decoded is! Map) return;
+      final map = Map<String, dynamic>.from(decoded);
+      final next = <String, int>{};
+      final fallbackMs = syncTime.millisecondsSinceEpoch;
+      const listKeys = [
+        'challans',
+        'parties',
+        'paymentReceiveEntries',
+        'cashBookEntries',
+        'repeatedDesigns',
+        'incomeExpenseEntries',
+        'bankAccounts',
+        'firms',
+      ];
+      for (final key in listKeys) {
+        final rawList = map[key];
+        if (rawList is! List) continue;
+        for (final item in rawList) {
+          if (item is Map) {
+            final id = (item['id'] ?? '').toString().trim();
+            if (id.isEmpty) continue;
+            int ts = fallbackMs;
+            for (final tf in ['lastModifiedAt', 'updatedAt', 'createdAt']) {
+              final rawTs = item[tf]?.toString();
+              if (rawTs != null && rawTs.isNotEmpty) {
+                final dt = DateTime.tryParse(rawTs);
+                if (dt != null) {
+                  ts = dt.millisecondsSinceEpoch;
+                  break;
+                }
+              }
+            }
+            next[id] = ts > fallbackMs ? ts : fallbackMs;
+          }
+        }
+      }
+      _syncedRecordTimestamps = next;
+      _hasUnbackedChanges = false;
+      await _prefs?.setString(_kSyncedTimestamps, jsonEncode(next));
+      await _prefs?.setBool(_kHasUnbackedChanges, false);
+    } catch (_) {}
   }
 
   void _updateIdleState(bool connected) {
@@ -303,7 +380,11 @@ class DriveSyncManager extends ChangeNotifier {
   /// Called when user clears all local data: pauses auto-restore until manual sync.
   Future<void> pauseAutoRestoreAfterClear() async {
     _autoRestorePausedAfterClear = true;
+    _hasUnbackedChanges = false;
+    _syncedRecordTimestamps.clear();
     await _prefs?.setBool(_kAutoRestorePaused, true);
+    await _prefs?.setBool(_kHasUnbackedChanges, false);
+    await _prefs?.remove(_kSyncedTimestamps);
     if (isConnected) {
       _state = DriveSyncState.pausedAfterClear;
       _statusMessage = 'Auto-restore paused after Clear All Data';
@@ -361,9 +442,14 @@ class DriveSyncManager extends ChangeNotifier {
     }
   }
 
-  /// Schedules a debounced (45s) automatic cloud backup after local data changes
-  /// on Desktop, skipping upload if content SHA-256 is unchanged.
+  /// Marks local data as modified since last cloud backup and schedules a
+  /// debounced (45s) automatic cloud backup on Desktop when enabled.
   void scheduleAutoBackupOnChange() {
+    if (!_hasUnbackedChanges && (_lastBackupAt != null || isConnected)) {
+      _hasUnbackedChanges = true;
+      _prefs?.setBool(_kHasUnbackedChanges, true);
+      notifyListeners();
+    }
     if (!auth.isDesktop ||
         !_autoSyncEnabled ||
         !isConnected ||
@@ -503,6 +589,7 @@ class DriveSyncManager extends ChangeNotifier {
       await _prefs?.setString(_kLastBackupBy, username);
       await _prefs?.setString(_kLastSyncedSha256, sha);
       await _prefs?.setBool(_kAutoRestorePaused, false);
+      await _recordSyncedIdsFromJson(plainJson, now);
 
       report(1.0, 'Backup complete (${_formatYmd(now)})');
       _updateIdleState(true);
@@ -657,6 +744,7 @@ class DriveSyncManager extends ChangeNotifier {
         await _prefs?.setString(_kLastBackupBy, updatedBy);
       }
       await _prefs?.setBool(_kAutoRestorePaused, false);
+      await _recordSyncedIdsFromJson(jsonToImport, _lastBackupAt ?? DateTime.now());
 
       report(1.0, 'Cloud sync complete');
       _updateIdleState(true);
@@ -725,6 +813,46 @@ class DriveSyncManager extends ChangeNotifier {
       notifyListeners();
       rethrow;
     }
+  }
+
+  /// Verifies local database against Google Drive `om_khatabook_meta.json` SHA-256.
+  Future<({bool matchesCloud, String message})> verifyCloudBackup() async {
+    if (!isConnected) {
+      throw const DriveAuthException('Connect Google Drive first.');
+    }
+    if (onExportLocalBackup == null) {
+      throw StateError('Backup exporter not configured.');
+    }
+    final localJson = await onExportLocalBackup!();
+    final localSha = DriveCryptoService.computeContentSha256(localJson);
+    final meta = await drive.fetchLiveMeta();
+    if (meta == null) {
+      _hasUnbackedChanges = true;
+      await _prefs?.setBool(_kHasUnbackedChanges, true);
+      notifyListeners();
+      return (
+        matchesCloud: false,
+        message: 'No backup found on Google Drive yet. Click "Backup Now" to upload.',
+      );
+    }
+    final remoteSha = (meta['sha256'] ?? '').toString();
+    if (remoteSha == localSha) {
+      await _recordSyncedIdsFromJson(localJson, _lastBackupAt ?? DateTime.now());
+      _lastSyncedSha256 = remoteSha;
+      await _prefs?.setString(_kLastSyncedSha256, remoteSha);
+      notifyListeners();
+      return (
+        matchesCloud: true,
+        message: 'Verified: 100% of local data (${_syncedRecordTimestamps.length} records) is backed up on Google Drive.',
+      );
+    }
+    _hasUnbackedChanges = true;
+    await _prefs?.setBool(_kHasUnbackedChanges, true);
+    notifyListeners();
+    return (
+      matchesCloud: false,
+      message: 'Pending changes detected! Local database has new/edited data not yet backed up to Google Drive.',
+    );
   }
 
   /// Lists snapshots for a period folder: `'daily'`, `'weekly'`, `'monthly'`, `'yearly'`.

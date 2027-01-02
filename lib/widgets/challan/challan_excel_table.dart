@@ -8,6 +8,7 @@ import '../../services/storage_service.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/formatters.dart';
 import '../common/app_ui.dart';
+import '../google_drive/cloud_sync_record_icon.dart';
 import '../selectable_table_row.dart';
 import 'challan_status_badge.dart';
 
@@ -340,14 +341,27 @@ class ChallanExcelTable extends StatelessWidget {
                       else if (col == AppStrings.colChallanNo)
                         SizedBox(
                           width: colW(AppStrings.colChallanNo, 84),
-                          child: Text(
-                            item.challanNo,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.bold,
-                              color: hasWarning ? AppColors.warningText : AppColors.primary,
-                            ),
-                            overflow: TextOverflow.ellipsis,
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  item.challanNo,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: hasWarning
+                                        ? AppColors.warningText
+                                        : AppColors.primary,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              CloudSyncRecordIcon(
+                                recordId: item.id,
+                                timestamp: item.lastModifiedAt ?? item.createdAt,
+                                size: 12,
+                              ),
+                            ],
                           ),
                         )
                       else if (col == AppStrings.colPartyName && showPartyColumn)

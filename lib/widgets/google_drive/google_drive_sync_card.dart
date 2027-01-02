@@ -216,8 +216,13 @@ class _GoogleDriveSyncCardState extends State<GoogleDriveSyncCard> {
     String badgeText;
     switch (mgr.state) {
       case DriveSyncState.idle:
-        badgeColor = AppColors.cashInGreen;
-        badgeText = 'Cloud Synced';
+        if (mgr.hasUnbackedChanges) {
+          badgeColor = AppColors.amberAccent;
+          badgeText = 'Pending Backup';
+        } else {
+          badgeColor = AppColors.cashInGreen;
+          badgeText = 'Cloud Synced';
+        }
         break;
       case DriveSyncState.syncing:
         badgeColor = AppColors.infoBlue;
@@ -403,6 +408,32 @@ class _GoogleDriveSyncCardState extends State<GoogleDriveSyncCard> {
                   onPressed: mgr.isSyncing
                       ? null
                       : () => _syncFromDrive(mgr, replaceLocal: true),
+                ),
+                AppSecondaryButton(
+                  icon: Icons.verified_outlined,
+                  label: 'Verify Backup',
+                  onPressed: mgr.isSyncing
+                      ? null
+                      : () async {
+                          try {
+                            final res = await mgr.verifyCloudBackup();
+                            if (!context.mounted) return;
+                            AppSnackBar.show(
+                              context,
+                              message: res.message,
+                              backgroundColor: res.matchesCloud
+                                  ? AppColors.cashInGreen
+                                  : AppColors.amberAccent,
+                            );
+                          } catch (e) {
+                            if (!context.mounted) return;
+                            AppSnackBar.show(
+                              context,
+                              message: 'Verification failed: $e',
+                              backgroundColor: AppColors.overdueRed,
+                            );
+                          }
+                        },
                 ),
                 AppSecondaryButton(
                   icon: Icons.key_outlined,

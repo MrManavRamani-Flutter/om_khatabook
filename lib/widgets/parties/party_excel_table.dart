@@ -8,6 +8,7 @@ import '../../services/storage_service.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/formatters.dart';
 import '../common/app_ui.dart';
+import '../google_drive/cloud_sync_record_icon.dart';
 import '../selectable_table_row.dart';
 import 'party_stats_summary.dart';
 
@@ -256,11 +257,25 @@ class PartyExcelTable extends StatelessWidget {
                       else if (col == AppStrings.colPartyName)
                         Expanded(
                           flex: colFlex(AppStrings.colPartyName, 4),
-                          child: Text(
-                            provider.formatCasedText(party.name),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  provider.formatCasedText(party.name),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              CloudSyncRecordIcon(
+                                recordId: party.id,
+                                timestamp: party.createdAt,
+                                size: 12,
+                              ),
+                            ],
                           ),
                         )
                       else if (col == AppStrings.colPhone)
