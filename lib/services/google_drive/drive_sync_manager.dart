@@ -496,30 +496,32 @@ class DriveSyncManager extends ChangeNotifier {
         '${now.year}-${now.month.toString().padLeft(2, '0')}';
     final yearStr = '${now.year}';
 
-    await drive.uploadTextFile(
-      folderId: dailyFolderId,
-      fileName: '${GoogleDriveConfig.filePrefix}_daily_$ymd.enc',
-      content: encryptedPayload,
-      mimeType: 'application/octet-stream',
-    );
-    await drive.uploadTextFile(
-      folderId: hierarchy.weeklyId,
-      fileName: '${GoogleDriveConfig.filePrefix}_weekly_$weekStr.enc',
-      content: encryptedPayload,
-      mimeType: 'application/octet-stream',
-    );
-    await drive.uploadTextFile(
-      folderId: hierarchy.monthlyId,
-      fileName: '${GoogleDriveConfig.filePrefix}_monthly_$monthStr.enc',
-      content: encryptedPayload,
-      mimeType: 'application/octet-stream',
-    );
-    await drive.uploadTextFile(
-      folderId: hierarchy.yearlyId,
-      fileName: '${GoogleDriveConfig.filePrefix}_yearly_$yearStr.enc',
-      content: encryptedPayload,
-      mimeType: 'application/octet-stream',
-    );
+    await Future.wait([
+      drive.uploadTextFile(
+        folderId: dailyFolderId,
+        fileName: '${GoogleDriveConfig.filePrefix}_daily_$ymd.enc',
+        content: encryptedPayload,
+        mimeType: 'application/octet-stream',
+      ),
+      drive.uploadTextFile(
+        folderId: hierarchy.weeklyId,
+        fileName: '${GoogleDriveConfig.filePrefix}_weekly_$weekStr.enc',
+        content: encryptedPayload,
+        mimeType: 'application/octet-stream',
+      ),
+      drive.uploadTextFile(
+        folderId: hierarchy.monthlyId,
+        fileName: '${GoogleDriveConfig.filePrefix}_monthly_$monthStr.enc',
+        content: encryptedPayload,
+        mimeType: 'application/octet-stream',
+      ),
+      drive.uploadTextFile(
+        folderId: hierarchy.yearlyId,
+        fileName: '${GoogleDriveConfig.filePrefix}_yearly_$yearStr.enc',
+        content: encryptedPayload,
+        mimeType: 'application/octet-stream',
+      ),
+    ]);
   }
 
   /// Checks `om_khatabook_meta.json` first and skips redundant downloads if unchanged.

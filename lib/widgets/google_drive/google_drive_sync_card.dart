@@ -290,7 +290,15 @@ class _GoogleDriveSyncCardState extends State<GoogleDriveSyncCard> {
           ),
           const SizedBox(height: 14),
           if (mgr.isSyncing) ...[
-            LinearProgressIndicator(value: mgr.isConnecting ? null : mgr.progress),
+            if (mgr.isConnecting)
+              const LinearProgressIndicator()
+            else
+              TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: mgr.progress),
+                duration: const Duration(milliseconds: 350),
+                curve: Curves.easeOutCubic,
+                builder: (_, val, _) => LinearProgressIndicator(value: val),
+              ),
             const SizedBox(height: 6),
             Row(
               children: [
