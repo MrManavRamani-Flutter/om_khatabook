@@ -5,8 +5,12 @@ class AppSnackBar {
   /// Computes a floating margin that anchors the SnackBar to the **top-right**
   /// corner of the screen so bottom Save buttons and table footers are never covered.
   static EdgeInsets topRightMargin(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-    final bottomMargin = (size.height - 104).clamp(16.0, double.infinity);
+    final mq = MediaQuery.of(context);
+    final size = mq.size;
+    final safeTop = mq.padding.top;
+    final safeBottom = mq.padding.bottom;
+    final bottomMargin =
+        (size.height - safeTop - safeBottom - 116).clamp(16.0, double.infinity);
     final leftMargin = size.width >= 520
         ? (size.width - 420).clamp(16.0, double.infinity)
         : 16.0;

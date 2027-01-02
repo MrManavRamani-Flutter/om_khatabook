@@ -430,7 +430,10 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
             ),
           ),
         ),
-        body: contentBody,
+        body: SafeArea(
+          top: false,
+          child: contentBody,
+        ),
         bottomNavigationBar: _buildMobileBottomBar(context, provider, warningCount),
       );
     }
