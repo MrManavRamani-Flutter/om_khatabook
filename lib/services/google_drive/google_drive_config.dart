@@ -32,7 +32,7 @@ class GoogleDriveConfig {
 
   /// Android & Google Cloud Project identifiers.
   static const String androidPackageName = 'com.ommavtargroup.om_khatabook';
-  static const String googleCloudProjectId = 'production-pulse-519405';
+  static const String googleCloudProjectId = 'om-mavtar-khatabook';
 
   /// Desktop OAuth2 credentials passed via `--dart-define`.
   static const String desktopClientId = String.fromEnvironment(
