@@ -148,6 +148,7 @@ void main() {
       await mgr.pauseAutoRestoreAfterClear();
       expect(mgr.autoRestorePausedAfterClear, isTrue);
       expect(prefs.getBool('om_drive_auto_restore_paused_v1'), isTrue);
+      expect(identical(mgr.drive.auth, mgr.auth), isTrue);
     });
 
     test('Full-section Backup & Restore covers users, customRoles, rolePermissions & auditLogs', () async {

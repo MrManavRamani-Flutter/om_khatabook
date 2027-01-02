@@ -57,6 +57,8 @@ class GoogleDriveService {
   GoogleDriveService(this._auth, {http.Client? httpClient})
       : _http = httpClient ?? http.Client();
 
+  GoogleDriveAuthService get auth => _auth;
+
   void clearFolderCache() {
     _cachedHierarchy = null;
   }

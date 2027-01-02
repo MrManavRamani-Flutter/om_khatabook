@@ -72,21 +72,39 @@ class DriveSyncManager extends ChangeNotifier {
   bool _isConnecting = false;
   String? _customPassphrase;
 
-  DriveSyncManager({
+  factory DriveSyncManager({
     GoogleDriveAuthService? authService,
     GoogleDriveService? driveService,
     FlutterSecureStorage? secureStorage,
+    BackupJsonExporter? onExportLocalBackup,
+    BackupJsonImporter? onImportLocalBackup,
+    BackupJsonExporter? onExportUsersBackup,
+    BackupJsonExporter? onExportActivityLogJson,
+    String Function()? currentUsernameProvider,
+  }) {
+    final resolvedAuth = authService ?? GoogleDriveAuthService();
+    return DriveSyncManager._internal(
+      secureStorage ?? const FlutterSecureStorage(),
+      auth: resolvedAuth,
+      drive: driveService ?? GoogleDriveService(resolvedAuth),
+      onExportLocalBackup: onExportLocalBackup,
+      onImportLocalBackup: onImportLocalBackup,
+      onExportUsersBackup: onExportUsersBackup,
+      onExportActivityLogJson: onExportActivityLogJson,
+      currentUsernameProvider: currentUsernameProvider ?? (() => 'OM MAVTAR'),
+    );
+  }
+
+  DriveSyncManager._internal(
+    this._secureStorage, {
+    required this.auth,
+    required this.drive,
     this.onExportLocalBackup,
     this.onImportLocalBackup,
     this.onExportUsersBackup,
     this.onExportActivityLogJson,
-    String Function()? currentUsernameProvider,
-  })  : auth = authService ?? GoogleDriveAuthService(),
-        drive = driveService ??
-            GoogleDriveService(authService ?? GoogleDriveAuthService()),
-        _secureStorage = secureStorage ?? const FlutterSecureStorage(),
-        currentUsernameProvider =
-            currentUsernameProvider ?? (() => 'OM MAVTAR');
+    required this.currentUsernameProvider,
+  });
 
   DriveSyncState get state => _state;
   double get progress => _progress;
