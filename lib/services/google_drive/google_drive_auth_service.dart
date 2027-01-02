@@ -135,7 +135,21 @@ class GoogleDriveAuthService {
 
   Future<String> _signInMobile() async {
     final client = _mobileClient();
-    final account = await client.signIn();
+    final GoogleSignInAccount? account;
+    try {
+      account = await client.signIn();
+    } catch (e) {
+      final msg = e.toString();
+      if (msg.contains('sign_in_failed') &&
+          (msg.contains(': 10:') || msg.contains('Api10') || msg.contains('10:'))) {
+        throw const DriveAuthException(
+          'Android Google Sign-In configuration mismatch (Error 10). '
+          'This APK\'s signing SHA-1 is not registered in Google Cloud Console, '
+          'or use the APK signed with the registered keystore (78:3E:B8:...).',
+        );
+      }
+      rethrow;
+    }
     if (account == null) {
       throw const DriveAuthException('Google sign-in was cancelled.');
     }
