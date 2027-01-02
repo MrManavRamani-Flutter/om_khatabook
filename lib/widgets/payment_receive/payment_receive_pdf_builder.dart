@@ -7,6 +7,7 @@ import '../../providers/challan_provider.dart';
 import '../../services/export_service.dart';
 import '../../services/storage_service.dart';
 import '../../theme/app_colors.dart';
+import '../common/app_pdf_zoom_preview.dart';
 import '../common/app_ui.dart';
 
 class PaymentReceivePdfBuilder extends StatefulWidget {
@@ -782,138 +783,78 @@ class _PaymentReceivePdfBuilderState extends State<PaymentReceivePdfBuilder> {
         Expanded(
           child: AppCard(
             padding: const EdgeInsets.all(0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.06),
-                    border: Border(
-                      bottom: BorderSide(
-                        color: AppColors.dividerLine(context, alpha: 0.18),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: AppPdfZoomPreview(
+                initialZoom: _previewZoom,
+                onZoomChanged: (z) {
+                  _previewZoom = z;
+                  context.read<StorageService>().savePaymentPdfPreviewZoom(z);
+                },
+                leading: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.preview_outlined,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    const Text(
+                      'PDF Preview',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.preview_outlined,
-                        size: 16,
-                        color: AppColors.primary,
-                      ),
-                      const SizedBox(width: 6),
-                      const Text(
-                        'PDF Preview',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        tooltip: 'Smaller Preview',
-                        icon: const Icon(Icons.zoom_out_rounded, size: 18),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: _previewZoom > 0.55
-                            ? () {
-                                setState(
-                                  () => _previewZoom =
-                                      (_previewZoom - 0.1).clamp(0.5, 1.3),
-                                );
-                                context
-                                    .read<StorageService>()
-                                    .savePaymentPdfPreviewZoom(_previewZoom);
-                              }
-                            : null,
-                      ),
-                      Text(
-                        '${(_previewZoom * 100).round()}%',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Larger Preview',
-                        icon: const Icon(Icons.zoom_in_rounded, size: 18),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: _previewZoom < 1.25
-                            ? () {
-                                setState(
-                                  () => _previewZoom =
-                                      (_previewZoom + 0.1).clamp(0.5, 1.3),
-                                );
-                                context
-                                    .read<StorageService>()
-                                    .savePaymentPdfPreviewZoom(_previewZoom);
-                              }
-                            : null,
-                      ),
-                      const SizedBox(width: 6),
-                      TextButton.icon(
-                        onPressed: (_previewZoom != 1.0 ||
-                                _sidebarWidth != 320.0)
-                            ? () {
-                                setState(() {
-                                  _previewZoom = 1.0;
-                                  _sidebarWidth = 320.0;
-                                });
-                                final storage = context.read<StorageService>();
-                                storage.savePaymentPdfPreviewZoom(1.0);
-                                storage.savePaymentPdfSidebarWidth(320.0);
-                              }
-                            : null,
-                        icon: const Icon(Icons.restart_alt_rounded, size: 15),
-                        label: const Text(
-                          'Reset Size',
-                          style: TextStyle(fontSize: 11.5),
-                        ),
-                      ),
-                    ],
-                  ),
+                  ],
                 ),
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (previewCtx, previewConstraints) {
-                      final maxPageW = (previewConstraints.maxWidth - 28) *
-                          _previewZoom;
-                      return ClipRRect(
-                        borderRadius: const BorderRadius.vertical(
-                          bottom: Radius.circular(12),
-                        ),
-                        child: PdfPreview(
-                          key: previewKey,
-                          initialPageFormat: PdfPageFormat.a4.landscape,
-                          maxPageWidth: maxPageW.clamp(320.0, 1400.0),
-                          canChangeOrientation: false,
-                          canChangePageFormat: false,
-                          canDebug: false,
-                          allowPrinting: true,
-                          allowSharing: true,
-                          pdfFileName:
-                              'OM_Mavtar_Payment_Ledger_${DateTime.now().millisecondsSinceEpoch}.pdf',
-                          build: (_) =>
-                              ExportService.generateCustomPaymentReceivePdfData(
-                            entries: filtered,
-                            fields: orderedFields,
-                            challans: provider.challans,
-                            companyName: _companyCtrl.text,
-                            reportTitle: _titleCtrl.text,
+                trailing: [
+                  if (_sidebarWidth != 320.0)
+                    TextButton.icon(
+                      onPressed: () {
+                        setState(() => _sidebarWidth = 320.0);
+                        context
+                            .read<StorageService>()
+                            .savePaymentPdfSidebarWidth(320.0);
+                      },
+                      icon: const Icon(Icons.view_sidebar_outlined, size: 15),
+                      label: const Text(
+                        'Reset Panel',
+                        style: TextStyle(fontSize: 11.5),
+                      ),
+                    ),
+                ],
+                child: LayoutBuilder(
+                  builder: (previewCtx, previewConstraints) {
+                    final maxPageW = previewConstraints.maxWidth - 28;
+                    return PdfPreview(
+                      key: previewKey,
+                      initialPageFormat: PdfPageFormat.a4.landscape,
+                      maxPageWidth: maxPageW.clamp(320.0, 1200.0),
+                      canChangeOrientation: false,
+                      canChangePageFormat: false,
+                      canDebug: false,
+                      allowPrinting: true,
+                      allowSharing: true,
+                      pdfFileName:
+                          'OM_Mavtar_Payment_Ledger_${DateTime.now().millisecondsSinceEpoch}.pdf',
+                      build: (_) =>
+                          ExportService.generateCustomPaymentReceivePdfData(
+                        entries: filtered,
+                        fields: orderedFields,
+                        challans: provider.challans,
+                        companyName: _companyCtrl.text,
+                        reportTitle: _titleCtrl.text,
                             customSubtitle: _subtitleCtrl.text,
                             footerNote: _footerCtrl.text,
                             showHeaderTotals: _showHeaderTotals,
                             filterLabel: filterLabel,
                           ),
-                        ),
-                      );
-                    },
-                  ),
+                    );
+                  },
                 ),
-              ],
+              ),
             ),
           ),
         ),

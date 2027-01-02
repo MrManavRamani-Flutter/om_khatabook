@@ -10,6 +10,7 @@ import '../services/export_service.dart';
 import '../services/storage_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/branding_dialogs.dart';
+import '../widgets/common/app_pdf_zoom_preview.dart';
 import '../widgets/common/app_ui.dart';
 import '../widgets/app_snack_bar.dart';
 import '../widgets/payment_receive/payment_receive_pdf_builder.dart';
@@ -253,7 +254,12 @@ class _PdfBillStudioViewState extends State<PdfBillStudioView> {
             child: ClipRRect(
               borderRadius:
                   const BorderRadius.vertical(bottom: Radius.circular(14)),
-              child: PdfPreview(
+              child: AppPdfZoomPreview(
+                leading: const Text(
+                  'Zoom & Pan',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                ),
+                child: PdfPreview(
                 key: ValueKey(
                   'studio_${_previewRevision}_${p.pdfPageFormat}_${p.pdfShowLogo}_${p.pdfShowBankDetails}_${p.pdfShowQrCode}_${p.pdfShowTerms}_${p.selectedLogoPreset}_${p.appLogoBase64.hashCode}',
                 ),
@@ -292,6 +298,7 @@ class _PdfBillStudioViewState extends State<PdfBillStudioView> {
                 allowSharing: true,
                 maxPageWidth: 660,
                 pdfFileName: 'Bill_Format_Preview.pdf',
+              ),
               ),
             ),
           ),

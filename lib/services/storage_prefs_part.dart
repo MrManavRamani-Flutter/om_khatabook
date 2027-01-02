@@ -291,10 +291,10 @@ extension StoragePrefsExt on StorageService {
 
 
   double loadPaymentPdfPreviewZoom() =>
-      (_prefs.getDouble(StorageService._keyPdfPreviewZoom) ?? 1.0).clamp(0.5, 1.3);
+      (_prefs.getDouble(StorageService._keyPdfPreviewZoom) ?? 1.0).clamp(0.5, 2.5);
 
   Future<void> savePaymentPdfPreviewZoom(double zoom) async {
-    await _prefs.setDouble(StorageService._keyPdfPreviewZoom, zoom.clamp(0.5, 1.3));
+    await _prefs.setDouble(StorageService._keyPdfPreviewZoom, zoom.clamp(0.5, 2.5));
   }
 
   double loadPaymentPdfSidebarWidth() =>

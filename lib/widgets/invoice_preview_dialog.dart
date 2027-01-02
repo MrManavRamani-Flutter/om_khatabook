@@ -12,6 +12,7 @@ import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_snack_bar.dart';
+import '../widgets/common/app_pdf_zoom_preview.dart';
 
 class InvoicePreviewDialog extends StatefulWidget {
   final ChallanEntry entry;
@@ -432,7 +433,12 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
             Expanded(
               child: ClipRRect(
                 borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
-                child: PdfPreview(
+                child: AppPdfZoomPreview(
+                  leading: const Text(
+                    'Invoice Preview',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                  ),
+                  child: PdfPreview(
                   key: ValueKey(_selectedPageFormat),
                   build: (format) => ExportService.generateSingleInvoicePdfData(
                     entry: widget.entry,
@@ -477,6 +483,7 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
                       ],
                     ),
                   ),
+                ),
                 ),
               ),
             ),

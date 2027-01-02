@@ -982,10 +982,10 @@ class StorageService {
   static const String _keyPdfSidebarWidth = 'om_payment_pdf_sidebar_width_v1';
 
   double loadPaymentPdfPreviewZoom() =>
-      (_prefs.getDouble(_keyPdfPreviewZoom) ?? 1.0).clamp(0.5, 1.3);
+      (_prefs.getDouble(_keyPdfPreviewZoom) ?? 1.0).clamp(0.5, 2.5);
 
   Future<void> savePaymentPdfPreviewZoom(double zoom) async {
-    await _prefs.setDouble(_keyPdfPreviewZoom, zoom.clamp(0.5, 1.3));
+    await _prefs.setDouble(_keyPdfPreviewZoom, zoom.clamp(0.5, 2.5));
   }
 
   double loadPaymentPdfSidebarWidth() =>

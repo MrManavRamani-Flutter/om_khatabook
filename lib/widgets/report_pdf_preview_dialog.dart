@@ -8,6 +8,7 @@ import '../models/challan_entry.dart';
 import '../services/export_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_snack_bar.dart';
+import '../widgets/common/app_pdf_zoom_preview.dart';
 
 class ReportPdfPreviewDialog extends StatefulWidget {
   final List<ChallanEntry> entries;
@@ -209,16 +210,22 @@ class _ReportPdfPreviewDialogState extends State<ReportPdfPreviewDialog> {
               );
             }
             final pdfData = snapshot.data!;
-            return PdfPreview(
-              build: (_) async => pdfData,
-              initialPageFormat: effectiveFormat,
-              canChangePageFormat: false,
-              canChangeOrientation: false,
-              canDebug: false,
-              allowPrinting: true,
-              allowSharing: !Platform.isMacOS,
-              maxPageWidth: 1080,
-              pdfFileName: '${widget.fileNamePrefix}.pdf',
+            return AppPdfZoomPreview(
+              leading: const Text(
+                'Zoom & Pan',
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+              ),
+              child: PdfPreview(
+                build: (_) async => pdfData,
+                initialPageFormat: effectiveFormat,
+                canChangePageFormat: false,
+                canChangeOrientation: false,
+                canDebug: false,
+                allowPrinting: true,
+                allowSharing: !Platform.isMacOS,
+                maxPageWidth: 1080,
+                pdfFileName: '${widget.fileNamePrefix}.pdf',
+              ),
             );
           },
         ),
