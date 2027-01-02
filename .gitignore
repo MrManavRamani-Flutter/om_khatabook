@@ -46,3 +46,4 @@ app.*.map.json
 
 # Local OAuth credentials docs (do not push secrets)
 docs/*.local.md
+docs/credentials/
