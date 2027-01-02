@@ -502,42 +502,6 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
           const Spacer(),
           InkWell(
             borderRadius: BorderRadius.circular(8),
-            onTap: () => _navigateToSettings(categoryIndex: 0),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-              decoration: BoxDecoration(
-                color: _selectedIndex == 6
-                    ? AppColors.primary.withValues(alpha: 0.14)
-                    : AppColors.dividerLine(context, alpha: 0.06),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: _selectedIndex == 6
-                      ? AppColors.primary.withValues(alpha: 0.45)
-                      : AppColors.dividerLine(context, alpha: 0.18),
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    _selectedIndex == 6
-                        ? Icons.settings
-                        : Icons.settings_outlined,
-                    size: 16,
-                    color: _selectedIndex == 6 ? AppColors.primary : null,
-                  ),
-                  const SizedBox(width: 6),
-                  const Text(
-                    AppStrings.navSettings,
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          InkWell(
-            borderRadius: BorderRadius.circular(8),
             onTap: () => auth.logout(),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
@@ -680,7 +644,8 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
           child: ListView(
             padding: EdgeInsets.symmetric(horizontal: isCollapsed ? 8 : 12),
             children: [
-              if (!isDrawer) ...[
+              // 1. Core Daily Operations (Highest Priority)
+              if (!isDrawer)
                 _buildNavItem(
                   index: 0,
                   icon: Icons.receipt_long_outlined,
@@ -693,6 +658,32 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                   isCollapsed: isCollapsed,
                   isDrawer: isDrawer,
                 ),
+              _buildNavItem(
+                index: 8,
+                icon: Icons.payments_outlined,
+                activeIcon: Icons.payments,
+                label: AppStrings.navPaymentReceive,
+                badge: provider.paymentReceiveEntries.isNotEmpty
+                    ? '${provider.paymentReceiveEntries.length}'
+                    : null,
+                isCollapsed: isCollapsed,
+                isDrawer: isDrawer,
+              ),
+              _buildNavItem(
+                index: 7,
+                icon: Icons.account_balance_wallet_outlined,
+                activeIcon: Icons.account_balance_wallet,
+                label: AppStrings.navCashbook,
+                badge: provider.isCashBookLowBalance
+                    ? AppStrings.lowBalanceAlert
+                    : (provider.cashBookEntries.isNotEmpty
+                        ? Formatters.currency(provider.cashBookBalance)
+                        : null),
+                isWarningBadge: provider.isCashBookLowBalance,
+                isCollapsed: isCollapsed,
+                isDrawer: isDrawer,
+              ),
+              if (!isDrawer) ...[
                 _buildNavItem(
                   index: 1,
                   icon: Icons.people_outline,
@@ -711,8 +702,11 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                   isCollapsed: isCollapsed,
                   isDrawer: isDrawer,
                 ),
-              ],
-              if (!isDrawer) ...[
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 6),
+                  child: Divider(height: 1),
+                ),
+                // 2. Accounting, Analytics & Exports
                 _buildNavItem(
                   index: 3,
                   icon: Icons.analytics_outlined,
@@ -731,31 +725,6 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                 ),
               ],
               _buildNavItem(
-                index: 7,
-                icon: Icons.account_balance_wallet_outlined,
-                activeIcon: Icons.account_balance_wallet,
-                label: AppStrings.navCashbook,
-                badge: provider.isCashBookLowBalance
-                    ? AppStrings.lowBalanceAlert
-                    : (provider.cashBookEntries.isNotEmpty
-                        ? Formatters.currency(provider.cashBookBalance)
-                        : null),
-                isWarningBadge: provider.isCashBookLowBalance,
-                isCollapsed: isCollapsed,
-                isDrawer: isDrawer,
-              ),
-              _buildNavItem(
-                index: 8,
-                icon: Icons.payments_outlined,
-                activeIcon: Icons.payments,
-                label: AppStrings.navPaymentReceive,
-                badge: provider.paymentReceiveEntries.isNotEmpty
-                    ? '${provider.paymentReceiveEntries.length}'
-                    : null,
-                isCollapsed: isCollapsed,
-                isDrawer: isDrawer,
-              ),
-              _buildNavItem(
                 index: 10,
                 icon: Icons.picture_as_pdf_outlined,
                 activeIcon: Icons.picture_as_pdf,
@@ -763,12 +732,25 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                 isCollapsed: isCollapsed,
                 isDrawer: isDrawer,
               ),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 6),
+                child: Divider(height: 1),
+              ),
+              // 3. System & Maintenance
               _buildNavItem(
                 index: 5,
                 icon: Icons.delete_outline,
                 activeIcon: Icons.delete,
                 label: AppStrings.navTrash,
                 badge: recycleBinCount > 0 ? '$recycleBinCount' : null,
+                isCollapsed: isCollapsed,
+                isDrawer: isDrawer,
+              ),
+              _buildNavItem(
+                index: 6,
+                icon: Icons.settings_outlined,
+                activeIcon: Icons.settings,
+                label: AppStrings.navSettings,
                 isCollapsed: isCollapsed,
                 isDrawer: isDrawer,
               ),

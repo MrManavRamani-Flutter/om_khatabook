@@ -120,6 +120,7 @@ class DriveSyncManager extends ChangeNotifier {
     try {
       _customPassphrase = await _secureStorage.read(key: _kCustomPassphrase);
     } catch (_) {}
+    _customPassphrase ??= _prefs?.getString('fallback_$_kCustomPassphrase');
 
     final restored = await auth.initialize();
     _updateIdleState(restored);
@@ -216,13 +217,20 @@ class DriveSyncManager extends ChangeNotifier {
     try {
       if (_customPassphrase == null) {
         await _secureStorage.delete(key: _kCustomPassphrase);
+        await _prefs?.remove('fallback_$_kCustomPassphrase');
       } else {
         await _secureStorage.write(
           key: _kCustomPassphrase,
           value: _customPassphrase,
         );
       }
-    } catch (_) {}
+    } catch (_) {
+      if (_customPassphrase == null) {
+        await _prefs?.remove('fallback_$_kCustomPassphrase');
+      } else {
+        await _prefs?.setString('fallback_$_kCustomPassphrase', _customPassphrase!);
+      }
+    }
     notifyListeners();
   }
 

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'google_drive_config.dart';
 
@@ -93,10 +94,10 @@ class GoogleDriveAuthService {
       }
 
       if (isDesktop) {
-        _cachedAccessToken = await _secureStorage.read(key: _kAccessToken);
-        _cachedRefreshToken = await _secureStorage.read(key: _kRefreshToken);
-        _signedInEmail = await _secureStorage.read(key: _kEmail);
-        final expStr = await _secureStorage.read(key: _kExpiryMs);
+        _cachedAccessToken = await _safeRead(_kAccessToken);
+        _cachedRefreshToken = await _safeRead(_kRefreshToken);
+        _signedInEmail = await _safeRead(_kEmail);
+        final expStr = await _safeRead(_kExpiryMs);
         if (expStr != null) {
           final ms = int.tryParse(expStr);
           if (ms != null) {
@@ -377,24 +378,57 @@ class GoogleDriveAuthService {
     return (json['email'] ?? '').toString().trim();
   }
 
+  Future<String?> _safeRead(String key) async {
+    try {
+      final val = await _secureStorage.read(key: key);
+      if (val != null) return val;
+    } catch (_) {}
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getString('fallback_$key');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _safeWrite(String key, String value) async {
+    try {
+      await _secureStorage.write(key: key, value: value);
+      return;
+    } catch (_) {
+      // Ad-hoc signed macOS builds lack Keychain entitlement (-34018); fall back cleanly.
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('fallback_$key', value);
+    } catch (_) {}
+  }
+
+  Future<void> _safeDelete(String key) async {
+    try {
+      await _secureStorage.delete(key: key);
+    } catch (_) {}
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('fallback_$key');
+    } catch (_) {}
+  }
+
   Future<void> _persistDesktopTokens() async {
     if (_cachedAccessToken != null) {
-      await _secureStorage.write(key: _kAccessToken, value: _cachedAccessToken);
+      await _safeWrite(_kAccessToken, _cachedAccessToken!);
     }
     if (_cachedRefreshToken != null) {
-      await _secureStorage.write(
-        key: _kRefreshToken,
-        value: _cachedRefreshToken,
-      );
+      await _safeWrite(_kRefreshToken, _cachedRefreshToken!);
     }
     if (_cachedExpiry != null) {
-      await _secureStorage.write(
-        key: _kExpiryMs,
-        value: _cachedExpiry!.millisecondsSinceEpoch.toString(),
+      await _safeWrite(
+        _kExpiryMs,
+        _cachedExpiry!.millisecondsSinceEpoch.toString(),
       );
     }
     if (_signedInEmail != null) {
-      await _secureStorage.write(key: _kEmail, value: _signedInEmail);
+      await _safeWrite(_kEmail, _signedInEmail!);
     }
   }
 
@@ -422,12 +456,10 @@ class GoogleDriveAuthService {
     _cachedRefreshToken = null;
     _cachedExpiry = null;
     _signedInEmail = null;
-    try {
-      await _secureStorage.delete(key: _kAccessToken);
-      await _secureStorage.delete(key: _kRefreshToken);
-      await _secureStorage.delete(key: _kExpiryMs);
-      await _secureStorage.delete(key: _kEmail);
-    } catch (_) {}
+    await _safeDelete(_kAccessToken);
+    await _safeDelete(_kRefreshToken);
+    await _safeDelete(_kExpiryMs);
+    await _safeDelete(_kEmail);
   }
 
   static String _generateCodeVerifier({int length = 64}) {

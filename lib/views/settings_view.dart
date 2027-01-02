@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import '../constants/app_strings.dart';
-import '../providers/challan_provider.dart';
 import '../theme/app_colors.dart';
 import 'audit_log_view.dart';
 import 'settings/settings_backup_tab.dart';
@@ -41,7 +39,6 @@ class _SettingsViewState extends State<SettingsView> {
 
   @override
   Widget build(BuildContext context) {
-    final companyName = context.select<ChallanProvider, String>((p) => p.companyName);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isMobile = MediaQuery.of(context).size.width < 768;
 
@@ -52,15 +49,15 @@ class _SettingsViewState extends State<SettingsView> {
         children: [
           Container(
             padding: EdgeInsets.fromLTRB(
-              isMobile ? 14 : 24,
-              isMobile ? 12 : 18,
-              isMobile ? 14 : 24,
-              12,
+              isMobile ? 16 : 28,
+              isMobile ? 12 : 16,
+              isMobile ? 16 : 28,
+              14,
             ),
             decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
+              color: Theme.of(context).cardColor.withValues(alpha: 0.72),
               border: Border(
-                bottom: BorderSide(color: AppColors.dividerLine(context, alpha: 0.16)),
+                bottom: BorderSide(color: AppColors.dividerLine(context, alpha: 0.14)),
               ),
             ),
             child: Column(
@@ -77,7 +74,7 @@ class _SettingsViewState extends State<SettingsView> {
                       child: Icon(
                         Icons.settings_outlined,
                         color: AppColors.primary,
-                        size: 20,
+                        size: 19,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -88,7 +85,7 @@ class _SettingsViewState extends State<SettingsView> {
                           const Text(
                             AppStrings.settingsTitle,
                             style: TextStyle(
-                              fontSize: 19,
+                              fontSize: 18,
                               fontWeight: FontWeight.bold,
                               letterSpacing: -0.3,
                             ),
@@ -98,114 +95,102 @@ class _SettingsViewState extends State<SettingsView> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 11.5,
                               color: AppColors.mutedBodyText(context, alpha: 0.72),
                             ),
                           ),
                         ],
                       ),
                     ),
-                    if (!isMobile)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: AppColors.primary.withValues(alpha: 0.28),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.storefront_outlined,
-                              size: 14,
-                              color: AppColors.primary,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              '$companyName  •  v2.5.0',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                   ],
                 ),
                 const SizedBox(height: 14),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: _categories.map((cat) {
-                      final isSelected = _selectedCategoryIndex == cat.id;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: InkWell(
-                          onTap: () => setState(() => _selectedCategoryIndex = cat.id),
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 9,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? AppColors.primary.withValues(
-                                      alpha: isDark ? 0.22 : 0.12,
-                                    )
-                                  : Theme.of(context)
-                                      .scaffoldBackgroundColor
-                                      .withValues(alpha: isDark ? 0.5 : 0.7),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context)
+                        .scaffoldBackgroundColor
+                        .withValues(alpha: isDark ? 0.55 : 0.75),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: AppColors.dividerLine(context, alpha: 0.16),
+                    ),
+                  ),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: _categories.map((cat) {
+                        final isSelected = _selectedCategoryIndex == cat.id;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 4),
+                          child: InkWell(
+                            onTap: () => setState(() => _selectedCategoryIndex = cat.id),
+                            borderRadius: BorderRadius.circular(9),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 160),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
                                 color: isSelected
-                                    ? AppColors.primary
-                                    : AppColors.dividerLine(context, alpha: 0.2),
-                                width: isSelected ? 1.4 : 1.0,
+                                    ? AppColors.primary.withValues(
+                                        alpha: isDark ? 0.24 : 0.14,
+                                      )
+                                    : AppColors.transparent,
+                                borderRadius: BorderRadius.circular(9),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? AppColors.primary.withValues(alpha: 0.55)
+                                      : AppColors.transparent,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    cat.icon,
+                                    size: 16,
+                                    color: isSelected
+                                        ? AppColors.primary
+                                        : (isDark
+                                            ? AppColors.white70
+                                            : AppColors.slateText),
+                                  ),
+                                  const SizedBox(width: 7),
+                                  Text(
+                                    cat.title,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: isSelected
+                                          ? FontWeight.bold
+                                          : FontWeight.w500,
+                                      color: isSelected ? AppColors.primary : null,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  cat.icon,
-                                  size: 16,
-                                  color: isSelected
-                                      ? AppColors.primary
-                                      : (isDark
-                                          ? AppColors.white70
-                                          : AppColors.slateText),
-                                ),
-                                const SizedBox(width: 7),
-                                Text(
-                                  cat.title,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight:
-                                        isSelected ? FontWeight.bold : FontWeight.w500,
-                                    color: isSelected ? AppColors.primary : null,
-                                  ),
-                                ),
-                              ],
-                            ),
                           ),
-                        ),
-                      );
-                    }).toList(),
+                        );
+                      }).toList(),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          Expanded(child: _buildSelectedCategoryContent()),
+          Expanded(
+            child: _selectedCategoryIndex == 3
+                ? _buildSelectedCategoryContent()
+                : Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1120),
+                      child: _buildSelectedCategoryContent(),
+                    ),
+                  ),
+          ),
         ],
       ),
     );
