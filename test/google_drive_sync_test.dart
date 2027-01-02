@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:om_khatabook/providers/auth_provider.dart';
+import 'package:om_khatabook/providers/challan_provider.dart';
 import 'package:om_khatabook/services/google_drive/drive_crypto_service.dart';
 import 'package:om_khatabook/services/google_drive/drive_sync_manager.dart';
 import 'package:om_khatabook/services/google_drive/google_drive_config.dart';
+import 'package:om_khatabook/services/storage_service.dart';
 
 void main() {
   group('Google Drive Cloud Sync, Encryption & Merge Tests', () {
@@ -145,6 +148,98 @@ void main() {
       await mgr.pauseAutoRestoreAfterClear();
       expect(mgr.autoRestorePausedAfterClear, isTrue);
       expect(prefs.getBool('om_drive_auto_restore_paused_v1'), isTrue);
+    });
+
+    test('Full-section Backup & Restore covers users, customRoles, rolePermissions & auditLogs', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = StorageService();
+      await storage.init();
+      await storage.clearAllData();
+
+      final challanProvider = ChallanProvider(storage);
+      await challanProvider.initialize();
+      final authProvider = AuthProvider(storage);
+      await authProvider.initialize();
+
+      final backupPayload = jsonEncode({
+        'parties': [
+          {
+            'id': 'party_1',
+            'name': 'SHREE RAM FAB',
+            'createdAt': '2027-01-01T10:00:00.000',
+          },
+        ],
+        'challans': [],
+        'auditLogs': [
+          {
+            'id': 'log_1',
+            'timestamp': '2027-01-01T10:00:00.000',
+            'action': 'create',
+            'entityType': 'party',
+            'entityId': 'party_1',
+            'entityTitle': 'SHREE RAM FAB',
+            'performedBy': 'OMMAVTAR36',
+            'userRole': 'MASTER',
+            'description': 'Created party',
+          },
+        ],
+        'users': [
+          {
+            'id': 'user_custom_1',
+            'username': 'staff1',
+            'password': 'secret',
+            'displayName': 'Staff One',
+            'roleId': 'custom_role_1',
+            'role': 'staff',
+            'createdAt': '2027-01-01T10:00:00.000',
+            'createdBy': 'OMMAVTAR36',
+          },
+        ],
+        'customRoles': [
+          {
+            'id': 'custom_role_1',
+            'name': 'Supervisor',
+            'description': 'Custom supervisor',
+            'isSystem': false,
+          },
+        ],
+        'rolePermissions': {
+          'custom_role_1': {'canCreateChallan': true},
+        },
+      });
+
+      final replaceSummary = await challanProvider.importBackupWithStrategy(
+        jsonString: backupPayload,
+        mode: BackupImportMode.replace,
+      );
+      expect(replaceSummary.success, isTrue);
+      await authProvider.reloadFromStorage();
+
+      expect(challanProvider.auditLogs.any((l) => l.id == 'log_1'), isTrue);
+      expect(authProvider.users.any((u) => u.username == 'staff1'), isTrue);
+
+      // Smart Merge merges users & customRoles from both local and remote without dropping either
+      final mergedStr = await DriveCryptoService.smartMergeBackups(
+        localJson: jsonEncode({
+          'users': [
+            {'id': 'u_local', 'username': 'localuser'},
+          ],
+          'customRoles': [
+            {'id': 'r_local', 'name': 'Local Role'},
+          ],
+        }),
+        remoteJson: jsonEncode({
+          'users': [
+            {'id': 'u_remote', 'username': 'remoteuser'},
+          ],
+          'customRoles': [
+            {'id': 'r_remote', 'name': 'Remote Role'},
+          ],
+        }),
+      );
+      final merged = jsonDecode(mergedStr) as Map<String, dynamic>;
+      expect((merged['users'] as List).length, 2);
+      expect((merged['customRoles'] as List).length, 2);
     });
   });
 }

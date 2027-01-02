@@ -196,6 +196,14 @@ class AuthProvider extends ChangeNotifier {
     return currentRole.label;
   }
 
+  /// Reloads users, custom roles, and role permissions after a backup restore/merge.
+  Future<void> reloadFromStorage() async {
+    _users = await _storage.loadUsers();
+    _customRoles = await _storage.loadCustomRoles();
+    _rolePermissions = await _storage.loadRolePermissions();
+    notifyListeners();
+  }
+
   Future<void> initialize() async {
     _isLoading = true;
     notifyListeners();

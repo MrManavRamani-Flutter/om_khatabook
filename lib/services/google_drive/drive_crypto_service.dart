@@ -220,6 +220,20 @@ class DriveCryptoService {
     merged['bankAccounts'] = mergeByKeys('bankAccounts', idOrName);
     merged['firms'] = mergeByKeys('firms', idOrName);
     merged['auditLogs'] = mergeByKeys('auditLogs', genericIdOrJson);
+    merged['users'] = mergeByKeys('users', (m) {
+      final id = (m['id'] ?? '').toString().trim();
+      if (id.isNotEmpty) return id;
+      return (m['username'] ?? '').toString().trim().toLowerCase();
+    });
+    merged['customRoles'] = mergeByKeys('customRoles', idOrName);
+    final remotePerms = remoteMap['rolePermissions'];
+    final localPerms = localMap['rolePermissions'];
+    if (remotePerms is Map || localPerms is Map) {
+      merged['rolePermissions'] = <String, dynamic>{
+        if (remotePerms is Map) ...Map<String, dynamic>.from(remotePerms),
+        if (localPerms is Map) ...Map<String, dynamic>.from(localPerms),
+      };
+    }
     merged['deletedCashBookSections'] =
         mergeByKeys('deletedCashBookSections', (m) {
       return (m['sectionName'] ?? '').toString().trim().toLowerCase();

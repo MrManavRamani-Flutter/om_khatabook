@@ -24,11 +24,13 @@ void main() async {
 
   final driveSyncManager = DriveSyncManager(
     onExportLocalBackup: () => storageService.exportBackupJson(),
-    onImportLocalBackup: (jsonStr, {required bool merge}) =>
-        challanProvider.importBackupWithStrategy(
-      jsonString: jsonStr,
-      mode: merge ? BackupImportMode.merge : BackupImportMode.replace,
-    ),
+    onImportLocalBackup: (jsonStr, {required bool merge}) async {
+      await challanProvider.importBackupWithStrategy(
+        jsonString: jsonStr,
+        mode: merge ? BackupImportMode.merge : BackupImportMode.replace,
+      );
+      await authProvider.reloadFromStorage();
+    },
     onExportUsersBackup: () async => jsonEncode({
       'users': authProvider.users.map((u) => u.toJson()).toList(),
       'exportedAt': DateTime.now().toIso8601String(),

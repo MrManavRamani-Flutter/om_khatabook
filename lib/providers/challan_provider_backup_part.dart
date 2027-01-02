@@ -245,6 +245,10 @@ extension ChallanProviderBackupExt on ChallanProvider {
       final parsedPaymentReceives = <PaymentReceiveEntry>[];
       final parsedRepeatedDesigns = <RepeatedDesign>[];
       final parsedFirms = <FirmAccount>[];
+      final parsedAuditLogs = <AuditLogEntry>[];
+      final parsedUsers = <AppUser>[];
+      final parsedCustomRoles = <AppRole>[];
+      Map<String, RolePermissions>? parsedRolePermissions;
       double? parsedCashLimit;
 
       if (decoded is Map) {
@@ -363,6 +367,64 @@ extension ChallanProviderBackupExt on ChallanProvider {
             }
           }
         }
+        final rawAuditLogs = decoded['auditLogs'];
+        if (rawAuditLogs is List) {
+          for (final item in rawAuditLogs) {
+            if (item is Map) {
+              try {
+                parsedAuditLogs.add(
+                  AuditLogEntry.fromJson(Map<String, dynamic>.from(item)),
+                );
+              } catch (e) {
+                debugPrint('Backup skipped invalid AuditLogEntry: $e');
+              }
+            }
+          }
+        }
+        final rawUsers = decoded['users'];
+        if (rawUsers is List) {
+          for (final item in rawUsers) {
+            if (item is Map) {
+              try {
+                parsedUsers.add(
+                  AppUser.fromJson(Map<String, dynamic>.from(item)),
+                );
+              } catch (e) {
+                debugPrint('Backup skipped invalid AppUser: $e');
+              }
+            }
+          }
+        }
+        final rawCustomRoles = decoded['customRoles'];
+        if (rawCustomRoles is List) {
+          for (final item in rawCustomRoles) {
+            if (item is Map) {
+              try {
+                parsedCustomRoles.add(
+                  AppRole.fromJson(Map<String, dynamic>.from(item)),
+                );
+              } catch (e) {
+                debugPrint('Backup skipped invalid AppRole: $e');
+              }
+            }
+          }
+        }
+        final rawRolePerms = decoded['rolePermissions'];
+        if (rawRolePerms is Map) {
+          final map = <String, RolePermissions>{};
+          for (final entry in rawRolePerms.entries) {
+            if (entry.value is Map) {
+              try {
+                map[entry.key.toString()] = RolePermissions.fromJson(
+                  Map<String, dynamic>.from(entry.value as Map),
+                );
+              } catch (e) {
+                debugPrint('Backup skipped invalid RolePermissions: $e');
+              }
+            }
+          }
+          if (map.isNotEmpty) parsedRolePermissions = map;
+        }
       }
 
       if (parsedChallans.isEmpty &&
@@ -373,6 +435,9 @@ extension ChallanProviderBackupExt on ChallanProvider {
           parsedCashBook.isEmpty &&
           parsedPaymentReceives.isEmpty &&
           parsedRepeatedDesigns.isEmpty &&
+          parsedFirms.isEmpty &&
+          parsedAuditLogs.isEmpty &&
+          parsedUsers.isEmpty &&
           brandingMap == null) {
         return BackupAnalysisResult(
           isValid: false,
@@ -395,6 +460,10 @@ extension ChallanProviderBackupExt on ChallanProvider {
         paymentReceiveEntries: parsedPaymentReceives,
         repeatedDesigns: parsedRepeatedDesigns,
         firms: parsedFirms,
+        auditLogs: parsedAuditLogs,
+        users: parsedUsers,
+        customRoles: parsedCustomRoles,
+        rolePermissions: parsedRolePermissions,
         cashBookAlertLimit: parsedCashLimit,
         branding: brandingMap,
         isPartialOrLegacy: isPartial,

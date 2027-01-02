@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
+import '../models/app_user.dart';
 import '../models/audit_log_entry.dart';
 import '../models/bank_account.dart';
 import '../models/firm_account.dart';

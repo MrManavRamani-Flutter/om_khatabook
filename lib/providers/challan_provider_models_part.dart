@@ -69,6 +69,10 @@ class BackupAnalysisResult {
   final List<PaymentReceiveEntry> paymentReceiveEntries;
   final List<RepeatedDesign> repeatedDesigns;
   final List<FirmAccount> firms;
+  final List<AuditLogEntry> auditLogs;
+  final List<AppUser> users;
+  final List<AppRole> customRoles;
+  final Map<String, RolePermissions>? rolePermissions;
   final double? cashBookAlertLimit;
   final Map<String, dynamic>? branding;
   final bool isPartialOrLegacy;
@@ -91,6 +95,10 @@ class BackupAnalysisResult {
     this.paymentReceiveEntries = const [],
     this.repeatedDesigns = const [],
     this.firms = const [],
+    this.auditLogs = const [],
+    this.users = const [],
+    this.customRoles = const [],
+    this.rolePermissions,
     this.cashBookAlertLimit,
     this.branding,
     this.isPartialOrLegacy = false,

@@ -202,6 +202,42 @@ extension ChallanProviderBackupImportExt on ChallanProvider {
         _cashBookAlertLimit = analysis.cashBookAlertLimit!;
         await _storage.setCashBookAlertLimit(_cashBookAlertLimit);
       }
+      if (analysis.auditLogs.isNotEmpty) {
+        final dedupLogs = <AuditLogEntry>[];
+        for (final log in analysis.auditLogs) {
+          if (!dedupLogs.any((x) => x.id == log.id)) {
+            dedupLogs.add(log);
+          }
+        }
+        dedupLogs.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+        _auditLogs = dedupLogs;
+        await _storage.saveAuditLogs(_auditLogs);
+      }
+      if (analysis.users.isNotEmpty) {
+        final dedupUsers = <AppUser>[];
+        for (final u in analysis.users) {
+          if (!dedupUsers.any(
+            (x) => x.id == u.id || x.username.toLowerCase() == u.username.toLowerCase(),
+          )) {
+            dedupUsers.add(u);
+          }
+        }
+        await _storage.saveUsers(dedupUsers);
+      }
+      if (analysis.customRoles.isNotEmpty) {
+        final dedupRoles = <AppRole>[];
+        for (final r in analysis.customRoles) {
+          if (!dedupRoles.any(
+            (x) => x.id == r.id || x.name.toLowerCase() == r.name.toLowerCase(),
+          )) {
+            dedupRoles.add(r);
+          }
+        }
+        await _storage.saveCustomRoles(dedupRoles);
+      }
+      if (analysis.rolePermissions != null && analysis.rolePermissions!.isNotEmpty) {
+        await _storage.saveRolePermissions(analysis.rolePermissions!);
+      }
       if (_challans.isNotEmpty) {
         final latest = _challans.reduce(
           (a, b) => a.createdAt.isAfter(b.createdAt) ? a : b,
@@ -522,6 +558,64 @@ extension ChallanProviderBackupImportExt on ChallanProvider {
         }
         if (rdChanged) {
           await _storage.saveRepeatedDesigns(_repeatedDesigns);
+        }
+      }
+      if (analysis.auditLogs.isNotEmpty) {
+        bool logsChanged = false;
+        for (final log in analysis.auditLogs) {
+          if (!_auditLogs.any((x) => x.id == log.id)) {
+            _auditLogs.add(log);
+            logsChanged = true;
+          }
+        }
+        if (logsChanged) {
+          _auditLogs.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+          await _storage.saveAuditLogs(_auditLogs);
+        }
+      }
+      if (analysis.users.isNotEmpty) {
+        final existingUsers = await _storage.loadUsers();
+        bool usersChanged = false;
+        for (final u in analysis.users) {
+          final exists = existingUsers.any(
+            (x) => x.id == u.id || x.username.toLowerCase() == u.username.toLowerCase(),
+          );
+          if (!exists) {
+            existingUsers.add(u);
+            usersChanged = true;
+          }
+        }
+        if (usersChanged) {
+          await _storage.saveUsers(existingUsers);
+        }
+      }
+      if (analysis.customRoles.isNotEmpty) {
+        final existingRoles = await _storage.loadCustomRoles();
+        bool rolesChanged = false;
+        for (final r in analysis.customRoles) {
+          final exists = existingRoles.any(
+            (x) => x.id == r.id || x.name.toLowerCase() == r.name.toLowerCase(),
+          );
+          if (!exists) {
+            existingRoles.add(r);
+            rolesChanged = true;
+          }
+        }
+        if (rolesChanged) {
+          await _storage.saveCustomRoles(existingRoles);
+        }
+      }
+      if (analysis.rolePermissions != null && analysis.rolePermissions!.isNotEmpty) {
+        final existingPerms = await _storage.loadRolePermissions();
+        bool permsChanged = false;
+        for (final entry in analysis.rolePermissions!.entries) {
+          if (!existingPerms.containsKey(entry.key)) {
+            existingPerms[entry.key] = entry.value;
+            permsChanged = true;
+          }
+        }
+        if (permsChanged) {
+          await _storage.saveRolePermissions(existingPerms);
         }
       }
 

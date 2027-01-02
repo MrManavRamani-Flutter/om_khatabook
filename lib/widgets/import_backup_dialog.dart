@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../providers/auth_provider.dart';
 import '../providers/challan_provider.dart';
 import '../theme/app_theme.dart';
 
@@ -238,11 +239,15 @@ class _ImportBackupDialogState extends State<ImportBackupDialog> {
     setState(() => _isLoading = true);
 
     final provider = context.read<ChallanProvider>();
+    final authProvider = context.read<AuthProvider>();
     final summary = await provider.importBackupWithStrategy(
       jsonString: _textController.text,
       mode: _selectedMode,
       importBranding: _importBranding,
     );
+    if (summary.success) {
+      await authProvider.reloadFromStorage();
+    }
 
     if (!mounted) return;
     setState(() => _isLoading = false);
