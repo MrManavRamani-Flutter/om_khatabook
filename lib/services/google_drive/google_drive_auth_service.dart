@@ -332,6 +332,8 @@ class GoogleDriveAuthService {
 
     if (_cachedRefreshToken == null ||
         !GoogleDriveConfig.hasDesktopCredentials) {
+      _cachedAccessToken = null;
+      _signedInEmail = null;
       return null;
     }
 
