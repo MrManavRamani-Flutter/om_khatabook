@@ -6,6 +6,7 @@ import '../models/cash_book_entry.dart';
 import '../models/income_expense_entry.dart';
 import '../providers/auth_provider.dart';
 import '../providers/challan_provider.dart';
+import '../services/google_drive/drive_sync_manager.dart';
 import '../services/storage_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/app_shortcuts.dart';
@@ -17,6 +18,7 @@ import '../widgets/app_snack_bar.dart';
 import '../widgets/branding_dialogs.dart';
 import '../widgets/cash_book/cash_book_entry_dialog.dart';
 import '../widgets/export_report_dialog.dart';
+import '../widgets/google_drive/drive_sync_status_badge.dart';
 import '../widgets/payment_receive/payment_receive_entry_dialog.dart';
 import '../widgets/profit_loss/profit_loss_entry_dialog.dart';
 import 'banks_view.dart';
@@ -367,6 +369,10 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
+              ),
+            if (context.watch<DriveSyncManager?>() != null)
+              DriveSyncStatusBadge(
+                onTap: () => _navigateToSettings(categoryIndex: 2),
               ),
             IconButton(
               icon: Icon(

@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../constants/app_strings.dart';
 import '../../providers/challan_provider.dart';
+import '../../services/google_drive/drive_sync_manager.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/common/app_ui.dart';
+import '../../widgets/google_drive/google_drive_sync_card.dart';
 import '../../widgets/import_backup_dialog.dart';
 import '../../widgets/password_confirmation_dialog.dart';
 import '../../widgets/app_snack_bar.dart';
@@ -100,7 +102,11 @@ class SettingsBackupTab extends StatelessWidget {
       iconColor: AppColors.warningText,
     );
     if (!confirmed || !context.mounted) return;
+    final driveMgr = context.read<DriveSyncManager?>();
     await context.read<ChallanProvider>().clearAllAppData();
+    if (driveMgr != null) {
+      await driveMgr.pauseAutoRestoreAfterClear();
+    }
     if (context.mounted) {
       AppSnackBar.show(
         context,
@@ -126,8 +132,10 @@ class SettingsBackupTab extends StatelessWidget {
             children: [
               const AppSectionHeader(
                 title: 'Database & Data Safety',
-                subtitle: 'Database stats, JSON backups, and restore.',
+                subtitle: 'Google Drive Cloud Sync, database stats, JSON backups, and restore.',
               ),
+              const SizedBox(height: 16),
+              const GoogleDriveSyncCard(),
               const SizedBox(height: 20),
               AppCard(
                 padding: const EdgeInsets.all(20),
