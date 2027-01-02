@@ -162,6 +162,7 @@ extension _PaymentReceiveFiltersExt on _PaymentReceiveViewState {
             AppGridColumnsSection(
               allColumns: _columnOrder,
               hiddenColumns: _hiddenColumns,
+              persistenceKey: _PaymentReceiveViewState._gridPersistenceKey,
               onToggleColumn: (label) {
                 _refresh(() {
                   if (_hiddenColumns.contains(label)) {

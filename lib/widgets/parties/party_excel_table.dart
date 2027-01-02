@@ -4,6 +4,7 @@ import '../../constants/app_strings.dart';
 import '../../models/party.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/challan_provider.dart';
+import '../../services/storage_service.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/formatters.dart';
 import '../common/app_ui.dart';
@@ -60,6 +61,38 @@ class PartyExcelTable extends StatelessWidget {
     final provider = context.watch<ChallanProvider>();
     final auth = context.read<AuthProvider>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    StorageService? storage;
+    try {
+      storage = context.read<StorageService>();
+    } catch (_) {}
+
+    if (storage != null) {
+      return ValueListenableBuilder<int>(
+        valueListenable: storage.gridLayoutRevision,
+        builder: (context, _, _) => _buildTable(
+          context,
+          provider,
+          auth,
+          isDark,
+          storage!.loadGridColumnWidths('parties_table_v1'),
+        ),
+      );
+    }
+    return _buildTable(context, provider, auth, isDark, const {});
+  }
+
+  Widget _buildTable(
+    BuildContext context,
+    ChallanProvider provider,
+    AuthProvider auth,
+    bool isDark,
+    Map<String, double> customWidths,
+  ) {
+    double colW(String col, double def) =>
+        (customWidths[col] ?? def).clamp(24.0, 400.0);
+    int colFlex(String col, int def) => customWidths.containsKey(col)
+        ? (customWidths[col]! / 28.0).round().clamp(1, 16)
+        : def;
 
     double totalBilledGrand = 0.0;
     double totalDueGrand = 0.0;
@@ -91,62 +124,62 @@ class PartyExcelTable extends StatelessWidget {
     Widget buildHeaderCol(String col) {
       switch (col) {
         case AppStrings.colHash:
-          return const SizedBox(
-            width: 44,
-            child: AppTableHeaderCell(
+          return SizedBox(
+            width: colW(AppStrings.colHash, 44),
+            child: const AppTableHeaderCell(
               AppStrings.colHash,
               alignment: Alignment.center,
             ),
           );
         case AppStrings.colPartyName:
-          return const Expanded(
-            flex: 4,
-            child: AppTableHeaderCell(AppStrings.colPartyName),
+          return Expanded(
+            flex: colFlex(AppStrings.colPartyName, 4),
+            child: const AppTableHeaderCell(AppStrings.colPartyName),
           );
         case AppStrings.colPhone:
-          return const Expanded(
-            flex: 3,
-            child: AppTableHeaderCell(AppStrings.colPhone),
+          return Expanded(
+            flex: colFlex(AppStrings.colPhone, 3),
+            child: const AppTableHeaderCell(AppStrings.colPhone),
           );
         case AppStrings.colCityAddress:
-          return const Expanded(
-            flex: 3,
-            child: AppTableHeaderCell(AppStrings.colCityAddress),
+          return Expanded(
+            flex: colFlex(AppStrings.colCityAddress, 3),
+            child: const AppTableHeaderCell(AppStrings.colCityAddress),
           );
         case AppStrings.colGstNumber:
-          return const Expanded(
-            flex: 3,
-            child: AppTableHeaderCell(AppStrings.colGstNumber),
+          return Expanded(
+            flex: colFlex(AppStrings.colGstNumber, 3),
+            child: const AppTableHeaderCell(AppStrings.colGstNumber),
           );
         case AppStrings.colTotalBilled:
-          return const Expanded(
-            flex: 3,
-            child: AppTableHeaderCell(
+          return Expanded(
+            flex: colFlex(AppStrings.colTotalBilled, 3),
+            child: const AppTableHeaderCell(
               AppStrings.colTotalBilled,
               alignment: Alignment.centerRight,
             ),
           );
         case AppStrings.colBalanceDue:
-          return const Expanded(
-            flex: 3,
-            child: AppTableHeaderCell(
+          return Expanded(
+            flex: colFlex(AppStrings.colBalanceDue, 3),
+            child: const AppTableHeaderCell(
               AppStrings.colBalanceDue,
               alignment: Alignment.centerRight,
             ),
           );
         case AppStrings.colEntriesCount:
-          return const SizedBox(
-            width: 75,
-            child: AppTableHeaderCell(
+          return SizedBox(
+            width: colW(AppStrings.colEntriesCount, 75),
+            child: const AppTableHeaderCell(
               AppStrings.colEntriesCount,
               alignment: Alignment.center,
             ),
           );
         case AppStrings.colMore:
         default:
-          return const SizedBox(
-            width: 54,
-            child: AppTableHeaderCell(
+          return SizedBox(
+            width: colW(AppStrings.colMore, 54),
+            child: const AppTableHeaderCell(
               AppStrings.colMore,
               alignment: Alignment.center,
             ),
@@ -212,7 +245,7 @@ class PartyExcelTable extends StatelessWidget {
                     for (final col in activeCols)
                       if (col == AppStrings.colHash)
                         SizedBox(
-                          width: 44,
+                          width: colW(AppStrings.colHash, 44),
                           child: Center(
                             child: Text(
                               '${startSerialIndex + index + 1}',
@@ -222,7 +255,7 @@ class PartyExcelTable extends StatelessWidget {
                         )
                       else if (col == AppStrings.colPartyName)
                         Expanded(
-                          flex: 4,
+                          flex: colFlex(AppStrings.colPartyName, 4),
                           child: Text(
                             provider.formatCasedText(party.name),
                             maxLines: 1,
@@ -232,7 +265,7 @@ class PartyExcelTable extends StatelessWidget {
                         )
                       else if (col == AppStrings.colPhone)
                         Expanded(
-                          flex: 3,
+                          flex: colFlex(AppStrings.colPhone, 3),
                           child: Text(
                             party.phone.isNotEmpty ? party.phone : '-',
                             maxLines: 1,
@@ -245,7 +278,7 @@ class PartyExcelTable extends StatelessWidget {
                         )
                       else if (col == AppStrings.colCityAddress)
                         Expanded(
-                          flex: 3,
+                          flex: colFlex(AppStrings.colCityAddress, 3),
                           child: Text(
                             party.address.isNotEmpty ? provider.formatCasedText(party.address) : '-',
                             maxLines: 1,
@@ -258,7 +291,7 @@ class PartyExcelTable extends StatelessWidget {
                         )
                       else if (col == AppStrings.colGstNumber)
                         Expanded(
-                          flex: 3,
+                          flex: colFlex(AppStrings.colGstNumber, 3),
                           child: Text(
                             party.gstNumber.isNotEmpty ? party.gstNumber : '-',
                             maxLines: 1,
@@ -272,7 +305,7 @@ class PartyExcelTable extends StatelessWidget {
                         )
                       else if (col == AppStrings.colTotalBilled)
                         Expanded(
-                          flex: 3,
+                          flex: colFlex(AppStrings.colTotalBilled, 3),
                           child: AppTableAmountCell(
                             text: stats.totalBilled > 0 ? Formatters.currency(stats.totalBilled) : '-',
                             fontWeight: FontWeight.w600,
@@ -280,7 +313,7 @@ class PartyExcelTable extends StatelessWidget {
                         )
                       else if (col == AppStrings.colBalanceDue)
                         Expanded(
-                          flex: 3,
+                          flex: colFlex(AppStrings.colBalanceDue, 3),
                           child: AppTableAmountCell(
                             text: stats.totalDue > 0 ? Formatters.currency(stats.totalDue) : '-',
                             fontWeight: FontWeight.bold,
@@ -289,7 +322,7 @@ class PartyExcelTable extends StatelessWidget {
                         )
                       else if (col == AppStrings.colEntriesCount)
                         SizedBox(
-                          width: 75,
+                          width: colW(AppStrings.colEntriesCount, 75),
                           child: Center(
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -312,7 +345,7 @@ class PartyExcelTable extends StatelessWidget {
                         )
                       else if (col == AppStrings.colMore)
                         SizedBox(
-                          width: 54,
+                          width: colW(AppStrings.colMore, 54),
                           child: Center(
                             child: PopupMenuButton<String>(
                               padding: EdgeInsets.zero,

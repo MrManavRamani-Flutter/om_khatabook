@@ -78,6 +78,7 @@ class StorageService {
 
   late SharedPreferences _prefs;
   final DatabaseHelper _db;
+  final ValueNotifier<int> gridLayoutRevision = ValueNotifier<int>(0);
 
   StorageService({bool useInMemoryDb = false})
       : _db = DatabaseHelper(inMemory: useInMemoryDb);

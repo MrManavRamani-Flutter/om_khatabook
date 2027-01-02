@@ -352,6 +352,7 @@ class _ChallanListViewState extends State<ChallanListView> {
                             AppGridColumnsSection(
                               allColumns: _columnOrder,
                               hiddenColumns: _hiddenColumns,
+                              persistenceKey: _gridPersistenceKey,
                               onToggleColumn: (label) {
                                 setState(() {
                                   if (_hiddenColumns.contains(label)) {

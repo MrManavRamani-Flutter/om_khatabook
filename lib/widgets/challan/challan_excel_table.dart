@@ -4,6 +4,7 @@ import '../../constants/app_strings.dart';
 import '../../models/challan_entry.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/challan_provider.dart';
+import '../../services/storage_service.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/formatters.dart';
 import '../common/app_ui.dart';
@@ -72,6 +73,38 @@ class ChallanExcelTable extends StatelessWidget {
     final provider = context.watch<ChallanProvider>();
     final auth = context.read<AuthProvider>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    StorageService? storage;
+    try {
+      storage = context.read<StorageService>();
+    } catch (_) {}
+
+    if (storage != null) {
+      return ValueListenableBuilder<int>(
+        valueListenable: storage.gridLayoutRevision,
+        builder: (context, _, _) => _buildTable(
+          context,
+          provider,
+          auth,
+          isDark,
+          storage!.loadGridColumnWidths('challans_table_v1'),
+        ),
+      );
+    }
+    return _buildTable(context, provider, auth, isDark, const {});
+  }
+
+  Widget _buildTable(
+    BuildContext context,
+    ChallanProvider provider,
+    AuthProvider auth,
+    bool isDark,
+    Map<String, double> customWidths,
+  ) {
+    double colW(String col, double def) =>
+        (customWidths[col] ?? def).clamp(24.0, 400.0);
+    int colFlex(String col, int def) => customWidths.containsKey(col)
+        ? (customWidths[col]! / 28.0).round().clamp(1, 16)
+        : def;
 
     double sumChallan = 0, sumFinal = 0, sumPaid = 0, sumDue = 0;
     for (final c in entries) {
@@ -108,13 +141,13 @@ class ChallanExcelTable extends StatelessWidget {
     Widget buildHeaderCol(String col) {
       switch (col) {
         case AppStrings.colHash:
-          return const SizedBox(
-            width: 26,
-            child: AppTableHeaderCell(AppStrings.colHash),
+          return SizedBox(
+            width: colW(AppStrings.colHash, 26),
+            child: const AppTableHeaderCell(AppStrings.colHash),
           );
         case AppStrings.colDate:
           return SizedBox(
-            width: 72,
+            width: colW(AppStrings.colDate, 72),
             child: AppSortableHeaderCell(
               label: AppStrings.colDate,
               isActive: sortField == ChallanSortField.date,
@@ -124,7 +157,7 @@ class ChallanExcelTable extends StatelessWidget {
           );
         case AppStrings.colChallanNo:
           return SizedBox(
-            width: 84,
+            width: colW(AppStrings.colChallanNo, 84),
             child: AppSortableHeaderCell(
               label: AppStrings.colChallanNo,
               isActive: sortField == ChallanSortField.challanNo,
@@ -133,88 +166,88 @@ class ChallanExcelTable extends StatelessWidget {
             ),
           );
         case AppStrings.colPartyName:
-          return const Expanded(
-            flex: 3,
-            child: AppTableHeaderCell(AppStrings.colPartyName),
+          return Expanded(
+            flex: colFlex(AppStrings.colPartyName, 3),
+            child: const AppTableHeaderCell(AppStrings.colPartyName),
           );
         case AppStrings.colNotes:
           return showPartyColumn
-              ? const Expanded(
-                  flex: 1,
-                  child: AppTableHeaderCell(
+              ? Expanded(
+                  flex: colFlex(AppStrings.colNotes, 1),
+                  child: const AppTableHeaderCell(
                     AppStrings.colNotes,
                     padding: EdgeInsets.only(left: 6),
                   ),
                 )
-              : const Expanded(
-                  flex: 2,
-                  child: AppTableHeaderCell(AppStrings.colNotesRemarks),
+              : Expanded(
+                  flex: colFlex(AppStrings.colNotes, 2),
+                  child: const AppTableHeaderCell(AppStrings.colNotesRemarks),
                 );
         case AppStrings.colChallanAmt:
-          return const Expanded(
-            flex: 2,
-            child: AppTableHeaderCell(
+          return Expanded(
+            flex: colFlex(AppStrings.colChallanAmt, 2),
+            child: const AppTableHeaderCell(
               AppStrings.colChallanAmt,
               alignment: Alignment.centerRight,
               padding: EdgeInsets.symmetric(horizontal: 4),
             ),
           );
         case 'GST BILL NO.':
-          return const Expanded(
-            flex: 2,
-            child: AppTableHeaderCell(
+          return Expanded(
+            flex: colFlex('GST BILL NO.', 2),
+            child: const AppTableHeaderCell(
               'GST BILL NO.',
               padding: EdgeInsets.only(left: 8),
             ),
           );
         case AppStrings.colDesign:
-          return const Expanded(
-            flex: 1,
-            child: AppTableHeaderCell(
+          return Expanded(
+            flex: colFlex(AppStrings.colDesign, 1),
+            child: const AppTableHeaderCell(
               AppStrings.colDesign,
               padding: EdgeInsets.only(left: 4),
             ),
           );
         case AppStrings.colFinalAmt:
-          return const Expanded(
-            flex: 2,
-            child: AppTableHeaderCell(
+          return Expanded(
+            flex: colFlex(AppStrings.colFinalAmt, 2),
+            child: const AppTableHeaderCell(
               AppStrings.colFinalAmt,
               alignment: Alignment.centerRight,
               padding: EdgeInsets.symmetric(horizontal: 4),
             ),
           );
         case AppStrings.colPaidRecvd:
-          return const Expanded(
-            flex: 2,
-            child: AppTableHeaderCell(
+          return Expanded(
+            flex: colFlex(AppStrings.colPaidRecvd, 2),
+            child: const AppTableHeaderCell(
               AppStrings.colPaidRecvd,
               alignment: Alignment.centerRight,
               padding: EdgeInsets.symmetric(horizontal: 4),
             ),
           );
         case AppStrings.colBalanceDue:
-          return const Expanded(
-            flex: 2,
-            child: AppTableHeaderCell(
+          return Expanded(
+            flex: colFlex(AppStrings.colBalanceDue, 2),
+            child: const AppTableHeaderCell(
               AppStrings.colBalanceDue,
               alignment: Alignment.centerRight,
               padding: EdgeInsets.symmetric(horizontal: 4),
             ),
           );
         case AppStrings.colStatus:
-          return const SizedBox(
-            width: 80,
-            child: AppTableHeaderCell(
+          return SizedBox(
+            width: colW(AppStrings.colStatus, 80),
+            child: const AppTableHeaderCell(
               AppStrings.colStatus,
               alignment: Alignment.center,
             ),
           );
         case AppStrings.colMore:
         default:
-          return const SizedBox(
-            width: 54,
-            child: AppTableHeaderCell(
+          return SizedBox(
+            width: colW(AppStrings.colMore, 54),
+            child: const AppTableHeaderCell(
               AppStrings.colMore,
               alignment: Alignment.center,
             ),
@@ -287,7 +320,7 @@ class ChallanExcelTable extends StatelessWidget {
                     for (final col in activeCols)
                       if (col == AppStrings.colHash)
                         SizedBox(
-                          width: 26,
+                          width: colW(AppStrings.colHash, 26),
                           child: Text(
                             '${startSerialIndex + index + 1}',
                             style: TextStyle(
@@ -298,7 +331,7 @@ class ChallanExcelTable extends StatelessWidget {
                         )
                       else if (col == AppStrings.colDate)
                         SizedBox(
-                          width: 72,
+                          width: colW(AppStrings.colDate, 72),
                           child: Text(
                             Formatters.shortDate(item.date),
                             style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500),
@@ -306,7 +339,7 @@ class ChallanExcelTable extends StatelessWidget {
                         )
                       else if (col == AppStrings.colChallanNo)
                         SizedBox(
-                          width: 84,
+                          width: colW(AppStrings.colChallanNo, 84),
                           child: Text(
                             item.challanNo,
                             style: TextStyle(
@@ -319,7 +352,7 @@ class ChallanExcelTable extends StatelessWidget {
                         )
                       else if (col == AppStrings.colPartyName && showPartyColumn)
                         Expanded(
-                          flex: 3,
+                          flex: colFlex(AppStrings.colPartyName, 3),
                           child: Text(
                             provider.formatCasedText(item.partyName),
                             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
@@ -328,7 +361,7 @@ class ChallanExcelTable extends StatelessWidget {
                         )
                       else if (col == AppStrings.colNotes)
                         Expanded(
-                          flex: showPartyColumn ? 1 : 2,
+                          flex: colFlex(AppStrings.colNotes, showPartyColumn ? 1 : 2),
                           child: Padding(
                             padding: showPartyColumn
                                 ? const EdgeInsets.only(left: 6)
@@ -338,14 +371,14 @@ class ChallanExcelTable extends StatelessWidget {
                         )
                       else if (col == AppStrings.colChallanAmt)
                         Expanded(
-                          flex: 2,
+                          flex: colFlex(AppStrings.colChallanAmt, 2),
                           child: AppTableAmountCell(
                             text: Formatters.currency(item.challanAmount),
                           ),
                         )
                       else if (col == 'GST BILL NO.')
                         Expanded(
-                          flex: 2,
+                          flex: colFlex('GST BILL NO.', 2),
                           child: Padding(
                             padding: const EdgeInsets.only(left: 8),
                             child: Text(
@@ -361,7 +394,7 @@ class ChallanExcelTable extends StatelessWidget {
                         )
                       else if (col == AppStrings.colDesign)
                         Expanded(
-                          flex: 1,
+                          flex: colFlex(AppStrings.colDesign, 1),
                           child: Align(
                             alignment: Alignment.centerLeft,
                             child: Padding(
@@ -387,7 +420,7 @@ class ChallanExcelTable extends StatelessWidget {
                         )
                       else if (col == AppStrings.colFinalAmt)
                         Expanded(
-                          flex: 2,
+                          flex: colFlex(AppStrings.colFinalAmt, 2),
                           child: AppTableAmountCell(
                             text: Formatters.currency(item.finalAmount),
                             fontWeight: FontWeight.bold,
@@ -400,7 +433,7 @@ class ChallanExcelTable extends StatelessWidget {
                         )
                       else if (col == AppStrings.colPaidRecvd)
                         Expanded(
-                          flex: 2,
+                          flex: colFlex(AppStrings.colPaidRecvd, 2),
                           child: AppTableAmountCell(
                             text: Formatters.currency(item.paidAmount),
                             fontWeight: FontWeight.w600,
@@ -411,7 +444,7 @@ class ChallanExcelTable extends StatelessWidget {
                         )
                       else if (col == AppStrings.colBalanceDue)
                         Expanded(
-                          flex: 2,
+                          flex: colFlex(AppStrings.colBalanceDue, 2),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 4),
                             child: Align(
@@ -465,12 +498,12 @@ class ChallanExcelTable extends StatelessWidget {
                         )
                       else if (col == AppStrings.colStatus)
                         SizedBox(
-                          width: 80,
+                          width: colW(AppStrings.colStatus, 80),
                           child: Center(child: ChallanStatusBadge(item: item, compact: true)),
                         )
                       else if (col == AppStrings.colMore)
                         SizedBox(
-                          width: 54,
+                          width: colW(AppStrings.colMore, 54),
                           child: Center(
                             child: SizedBox(
                               width: 28,

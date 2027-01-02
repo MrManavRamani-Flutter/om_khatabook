@@ -70,6 +70,7 @@ class _AppExcelDataGridState<T> extends State<AppExcelDataGrid<T>> {
   Set<String> _hiddenColumns = {};
   List<String> _columnOrder = [];
   bool _loadedPrefs = false;
+  StorageService? _listeningStorage;
 
   @override
   void didChangeDependencies() {
@@ -77,7 +78,23 @@ class _AppExcelDataGridState<T> extends State<AppExcelDataGrid<T>> {
     if (!_loadedPrefs) {
       _loadedPrefs = true;
       _loadPrefs();
+      final storage = _tryReadStorage();
+      if (storage != null) {
+        _listeningStorage = storage;
+        storage.gridLayoutRevision.addListener(_onStorageLayoutChanged);
+      }
     }
+  }
+
+  @override
+  void dispose() {
+    _listeningStorage?.gridLayoutRevision.removeListener(_onStorageLayoutChanged);
+    super.dispose();
+  }
+
+  void _onStorageLayoutChanged() {
+    if (!mounted) return;
+    setState(_loadPrefs);
   }
 
   StorageService? _tryReadStorage() {
@@ -96,15 +113,9 @@ class _AppExcelDataGridState<T> extends State<AppExcelDataGrid<T>> {
     final savedWidths = storage.loadGridColumnWidths(key);
     final savedHidden = storage.loadGridHiddenColumns(key);
     final savedOrder = storage.loadGridColumnOrder(key);
-    if (savedWidths.isNotEmpty) {
-      _customWidths = savedWidths;
-    }
-    if (savedHidden != null) {
-      _hiddenColumns = savedHidden.toSet();
-    }
-    if (savedOrder != null) {
-      _columnOrder = savedOrder;
-    }
+    _customWidths = Map<String, double>.from(savedWidths);
+    _hiddenColumns = savedHidden != null ? savedHidden.toSet() : {};
+    _columnOrder = savedOrder != null ? List<String>.from(savedOrder) : [];
   }
 
   void _saveWidths() {

@@ -110,6 +110,7 @@ class _RepeatedDesignsViewState extends State<RepeatedDesignsView> {
             AppGridColumnsSection(
               allColumns: _columnOrder,
               hiddenColumns: _hiddenColumns,
+              persistenceKey: _gridPersistenceKey,
               onToggleColumn: (label) {
                 setState(() {
                   if (_hiddenColumns.contains(label)) {

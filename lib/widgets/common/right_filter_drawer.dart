@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../services/storage_service.dart';
 import '../../theme/app_colors.dart';
 
 /// Top-right button that opens a screen's right-side Filter & Column Drawer.
@@ -186,6 +188,7 @@ class AppGridColumnsSection extends StatelessWidget {
   final ValueChanged<String> onToggleColumn;
   final void Function(int oldIndex, int newIndex)? onReorderColumn;
   final VoidCallback onResetColumns;
+  final String? persistenceKey;
 
   const AppGridColumnsSection({
     super.key,
@@ -194,7 +197,30 @@ class AppGridColumnsSection extends StatelessWidget {
     required this.onToggleColumn,
     this.onReorderColumn,
     required this.onResetColumns,
+    this.persistenceKey,
   });
+
+  StorageService? _tryReadStorage(BuildContext context) {
+    try {
+      return context.read<StorageService>();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _adjustWidth(
+    BuildContext context,
+    String label,
+    double delta,
+  ) async {
+    final key = persistenceKey;
+    final storage = _tryReadStorage(context);
+    if (key == null || storage == null) return;
+    final widths = storage.loadGridColumnWidths(key);
+    final current = widths[label] ?? 120.0;
+    widths[label] = (current + delta).clamp(40.0, 600.0);
+    await storage.saveGridColumnWidths(key, widths);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -301,6 +327,64 @@ class AppGridColumnsSection extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    if (persistenceKey != null && isVisible) ...[
+                      Builder(
+                        builder: (ctx) {
+                          final storage = _tryReadStorage(ctx);
+                          if (storage == null) return const SizedBox.shrink();
+                          return ValueListenableBuilder<int>(
+                            valueListenable: storage.gridLayoutRevision,
+                            builder: (ctx2, _, _) {
+                              final w = storage
+                                  .loadGridColumnWidths(persistenceKey!)[label];
+                              return Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.remove_circle_outline,
+                                      size: 14,
+                                    ),
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 22,
+                                      minHeight: 24,
+                                    ),
+                                    tooltip: 'Decrease width',
+                                    onPressed: () =>
+                                        _adjustWidth(ctx2, label, -15),
+                                  ),
+                                  Text(
+                                    w != null ? '${w.round()}' : 'Auto',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.mutedBodyText(ctx2),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.add_circle_outline,
+                                      size: 14,
+                                    ),
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 22,
+                                      minHeight: 24,
+                                    ),
+                                    tooltip: 'Increase width',
+                                    onPressed: () =>
+                                        _adjustWidth(ctx2, label, 15),
+                                  ),
+                                ],
+                              );
+                            },
+                          );
+                        },
+                      ),
+                    ],
                     if (onReorderColumn != null) ...[
                       IconButton(
                         icon: const Icon(Icons.arrow_upward_rounded, size: 14),

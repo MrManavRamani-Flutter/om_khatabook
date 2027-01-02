@@ -257,6 +257,7 @@ extension StoragePrefsExt on StorageService {
     Map<String, double> widths,
   ) async {
     await _prefs.setString('om_grid_widths_$gridId', jsonEncode(widths));
+    gridLayoutRevision.value++;
   }
 
   List<String>? loadGridHiddenColumns(String gridId) =>
@@ -267,6 +268,7 @@ extension StoragePrefsExt on StorageService {
     List<String> hiddenLabels,
   ) async {
     await _prefs.setStringList('om_grid_hidden_$gridId', hiddenLabels);
+    gridLayoutRevision.value++;
   }
 
   List<String>? loadGridColumnOrder(String gridId) =>
@@ -277,12 +279,14 @@ extension StoragePrefsExt on StorageService {
     List<String> orderedLabels,
   ) async {
     await _prefs.setStringList('om_grid_order_$gridId', orderedLabels);
+    gridLayoutRevision.value++;
   }
 
   Future<void> resetGridPreferences(String gridId) async {
     await _prefs.remove('om_grid_widths_$gridId');
     await _prefs.remove('om_grid_hidden_$gridId');
     await _prefs.remove('om_grid_order_$gridId');
+    gridLayoutRevision.value++;
   }
 
 
