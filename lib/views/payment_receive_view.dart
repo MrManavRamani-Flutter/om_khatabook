@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/payment_receive_entry.dart';
 import '../providers/challan_provider.dart';
 import '../services/export_service.dart';
+import '../services/google_drive/google_drive_config.dart';
 import '../services/storage_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_design_tokens.dart';
@@ -352,11 +353,12 @@ class _PaymentReceiveViewState extends State<PaymentReceiveView> {
                           ? null
                           : () => _exportPdf(provider, filtered),
                     ),
-                    AppPrimaryButton(
-                      label: 'Add Payment Receive (Ctrl+Shift+R)',
-                      icon: Icons.add,
-                      onPressed: () => _openEntryDialog(),
-                    ),
+                    if (!GoogleDriveConfig.isMobileDevice)
+                      AppPrimaryButton(
+                        label: 'Add Payment Receive (Ctrl+Shift+R)',
+                        icon: Icons.add,
+                        onPressed: () => _openEntryDialog(),
+                      ),
                   ],
                 ],
               ),

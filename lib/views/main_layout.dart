@@ -7,6 +7,7 @@ import '../models/income_expense_entry.dart';
 import '../providers/auth_provider.dart';
 import '../providers/challan_provider.dart';
 import '../services/google_drive/drive_sync_manager.dart';
+import '../services/google_drive/google_drive_config.dart';
 import '../services/storage_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/app_shortcuts.dart';
@@ -328,6 +329,26 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
             ],
           ),
           actions: [
+            if (GoogleDriveConfig.isMobileDevice)
+              Container(
+                margin: const EdgeInsets.only(right: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.infoBlue.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppColors.infoBlue.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: const Text(
+                  'VIEW ONLY',
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.infoBlue,
+                  ),
+                ),
+              ),
             if (warningCount > 0)
               Padding(
                 padding: const EdgeInsets.only(right: 4),
@@ -645,19 +666,18 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
             padding: EdgeInsets.symmetric(horizontal: isCollapsed ? 8 : 12),
             children: [
               // 1. Core Daily Operations (Highest Priority)
-              if (!isDrawer)
-                _buildNavItem(
-                  index: 0,
-                  icon: Icons.receipt_long_outlined,
-                  activeIcon: Icons.receipt_long,
-                  label: AppStrings.navChallans,
-                  badge: warningCount > 0
-                      ? AppStrings.alertCountLabel(warningCount)
-                      : '${provider.challans.length}',
-                  isWarningBadge: warningCount > 0,
-                  isCollapsed: isCollapsed,
-                  isDrawer: isDrawer,
-                ),
+              _buildNavItem(
+                index: 0,
+                icon: Icons.receipt_long_outlined,
+                activeIcon: Icons.receipt_long,
+                label: AppStrings.navChallans,
+                badge: warningCount > 0
+                    ? AppStrings.alertCountLabel(warningCount)
+                    : '${provider.challans.length}',
+                isWarningBadge: warningCount > 0,
+                isCollapsed: isCollapsed,
+                isDrawer: isDrawer,
+              ),
               _buildNavItem(
                 index: 8,
                 icon: Icons.payments_outlined,
@@ -683,47 +703,45 @@ class _MainLayoutState extends State<MainLayout> with WidgetsBindingObserver {
                 isCollapsed: isCollapsed,
                 isDrawer: isDrawer,
               ),
-              if (!isDrawer) ...[
-                _buildNavItem(
-                  index: 1,
-                  icon: Icons.people_outline,
-                  activeIcon: Icons.people,
-                  label: AppStrings.navParties,
-                  badge: '${provider.parties.length}',
-                  isCollapsed: isCollapsed,
-                  isDrawer: isDrawer,
-                ),
-                _buildNavItem(
-                  index: 11,
-                  icon: Icons.design_services_outlined,
-                  activeIcon: Icons.design_services,
-                  label: 'Designs',
-                  badge: '${provider.repeatedDesigns.length}',
-                  isCollapsed: isCollapsed,
-                  isDrawer: isDrawer,
-                ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 6),
-                  child: Divider(height: 1),
-                ),
-                // 2. Accounting, Analytics & Exports
-                _buildNavItem(
-                  index: 3,
-                  icon: Icons.analytics_outlined,
-                  activeIcon: Icons.analytics,
-                  label: AppStrings.navProfitLoss,
-                  isCollapsed: isCollapsed,
-                  isDrawer: isDrawer,
-                ),
-                _buildNavItem(
-                  index: 4,
-                  icon: Icons.bar_chart_outlined,
-                  activeIcon: Icons.bar_chart,
-                  label: AppStrings.navReports,
-                  isCollapsed: isCollapsed,
-                  isDrawer: isDrawer,
-                ),
-              ],
+              _buildNavItem(
+                index: 1,
+                icon: Icons.people_outline,
+                activeIcon: Icons.people,
+                label: AppStrings.navParties,
+                badge: '${provider.parties.length}',
+                isCollapsed: isCollapsed,
+                isDrawer: isDrawer,
+              ),
+              _buildNavItem(
+                index: 11,
+                icon: Icons.design_services_outlined,
+                activeIcon: Icons.design_services,
+                label: 'Designs',
+                badge: '${provider.repeatedDesigns.length}',
+                isCollapsed: isCollapsed,
+                isDrawer: isDrawer,
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 6),
+                child: Divider(height: 1),
+              ),
+              // 2. Accounting, Analytics & Exports
+              _buildNavItem(
+                index: 3,
+                icon: Icons.analytics_outlined,
+                activeIcon: Icons.analytics,
+                label: AppStrings.navProfitLoss,
+                isCollapsed: isCollapsed,
+                isDrawer: isDrawer,
+              ),
+              _buildNavItem(
+                index: 4,
+                icon: Icons.bar_chart_outlined,
+                activeIcon: Icons.bar_chart,
+                label: AppStrings.navReports,
+                isCollapsed: isCollapsed,
+                isDrawer: isDrawer,
+              ),
               _buildNavItem(
                 index: 10,
                 icon: Icons.picture_as_pdf_outlined,

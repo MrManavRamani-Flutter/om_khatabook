@@ -5,6 +5,7 @@ import '../constants/app_strings.dart';
 import '../models/challan_entry.dart';
 import '../providers/auth_provider.dart';
 import '../providers/challan_provider.dart';
+import '../services/google_drive/google_drive_config.dart';
 import '../services/storage_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_snack_bar.dart';
@@ -417,7 +418,7 @@ class _ChallanListViewState extends State<ChallanListView> {
                     borderColor: AppColors.primary,
                     onPressed: () => ChallanDialogsHelper.openExportDialog(context),
                   ),
-                if (auth.canCreateChallan)
+                if (auth.canCreateChallan && !GoogleDriveConfig.isMobileDevice)
                   AppPrimaryButton(
                     label: isMobile ? AppStrings.addEntry : AppStrings.addChallanEntry,
                     icon: Icons.add_circle,

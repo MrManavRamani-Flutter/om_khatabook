@@ -1,6 +1,15 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+
 /// Centralized Google Drive configuration & folder isolation for OM Mavtar Khata Book.
 class GoogleDriveConfig {
   GoogleDriveConfig._();
+
+  /// True on Android/iOS mobile devices (read-only viewer, PDF export & cloud restore).
+  static bool get isMobileDevice =>
+      !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+
+  static bool get isDesktopDevice => !isMobileDevice;
 
   static const String appName = 'OM_Mavtar_KhataBook';
   static const String filePrefix = 'om_khatabook';

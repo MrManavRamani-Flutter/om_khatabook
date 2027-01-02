@@ -5,6 +5,7 @@ import '../models/cash_book_entry.dart';
 import '../models/challan_entry.dart';
 import '../providers/challan_provider.dart';
 import '../services/export_service.dart';
+import '../services/google_drive/google_drive_config.dart';
 import '../services/storage_service.dart';
 import '../services/whatsapp_share_service.dart';
 import '../theme/app_colors.dart';
@@ -343,38 +344,40 @@ class _CashBookViewState extends State<CashBookView> {
                       _selectedSection = null;
                     }),
                   ),
-                AppPrimaryButton(
-                  label: '+ ${AppStrings.addCashIn} (Green)',
-                  icon: Icons.add_circle_outline,
-                  backgroundColor: AppColors.cashInGreen,
-                  onPressed: () => CashBookEntryDialog.show(
-                    context,
-                    initialType: CashBookType.cashIn,
-                    initialSection: _selectedSection,
+                if (!GoogleDriveConfig.isMobileDevice) ...[
+                  AppPrimaryButton(
+                    label: '+ ${AppStrings.addCashIn} (Green)',
+                    icon: Icons.add_circle_outline,
+                    backgroundColor: AppColors.cashInGreen,
+                    onPressed: () => CashBookEntryDialog.show(
+                      context,
+                      initialType: CashBookType.cashIn,
+                      initialSection: _selectedSection,
+                    ),
                   ),
-                ),
-                AppPrimaryButton(
-                  label: '+ ${AppStrings.addCashOut} (Red)',
-                  icon: Icons.remove_circle_outline,
-                  backgroundColor: AppColors.warningAccent,
-                  onPressed: () => CashBookEntryDialog.show(
-                    context,
-                    initialType: CashBookType.cashOut,
-                    initialSection: _selectedSection,
+                  AppPrimaryButton(
+                    label: '+ ${AppStrings.addCashOut} (Red)',
+                    icon: Icons.remove_circle_outline,
+                    backgroundColor: AppColors.warningAccent,
+                    onPressed: () => CashBookEntryDialog.show(
+                      context,
+                      initialType: CashBookType.cashOut,
+                      initialSection: _selectedSection,
+                    ),
                   ),
-                ),
-                AppSecondaryButton(
-                  label: '+ Section',
-                  icon: Icons.create_new_folder_outlined,
-                  onPressed: () => _openAddSectionDialog(context, provider),
-                ),
-                AppSecondaryButton(
-                  label: alertLimit > 0
-                      ? 'Limit: ${Formatters.currency(alertLimit)}'
-                      : 'Set Alert Limit',
-                  icon: Icons.notifications_active_outlined,
-                  onPressed: () => _openSetAlertLimitDialog(context, provider),
-                ),
+                  AppSecondaryButton(
+                    label: '+ Section',
+                    icon: Icons.create_new_folder_outlined,
+                    onPressed: () => _openAddSectionDialog(context, provider),
+                  ),
+                  AppSecondaryButton(
+                    label: alertLimit > 0
+                        ? 'Limit: ${Formatters.currency(alertLimit)}'
+                        : 'Set Alert Limit',
+                    icon: Icons.notifications_active_outlined,
+                    onPressed: () => _openSetAlertLimitDialog(context, provider),
+                  ),
+                ],
                 AppSecondaryButton(
                   label: 'Export PDF',
                   icon: Icons.picture_as_pdf_outlined,

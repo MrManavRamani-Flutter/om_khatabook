@@ -339,6 +339,35 @@ class _GoogleDriveSyncCardState extends State<GoogleDriveSyncCard> {
             ),
             const SizedBox(height: 12),
           ],
+          if (GoogleDriveConfig.isMobileDevice) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.infoBlue.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: AppColors.infoBlue.withValues(alpha: 0.3),
+                ),
+              ),
+              child: const Row(
+                children: [
+                  Icon(
+                    Icons.visibility_outlined,
+                    size: 16,
+                    color: AppColors.infoBlue,
+                  ),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Mobile Read-Only Mode: View records, export PDFs, and sync/restore from Google Drive. Add, Edit & Delete are available on Desktop.',
+                      style: TextStyle(fontSize: 11.5),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           Wrap(
             spacing: 12,
             runSpacing: 10,
@@ -351,15 +380,16 @@ class _GoogleDriveSyncCardState extends State<GoogleDriveSyncCard> {
                   onPressed: mgr.isSyncing ? null : () => _connect(mgr),
                 )
               else ...[
-                AppPrimaryButton(
-                  icon: Icons.cloud_upload_outlined,
-                  label: cooldown > Duration.zero
-                      ? 'Backup Now (${cooldown.inSeconds}s)'
-                      : 'Backup Now',
-                  onPressed: mgr.isSyncing || cooldown > Duration.zero
-                      ? null
-                      : () => _backupNow(mgr),
-                ),
+                if (!GoogleDriveConfig.isMobileDevice)
+                  AppPrimaryButton(
+                    icon: Icons.cloud_upload_outlined,
+                    label: cooldown > Duration.zero
+                        ? 'Backup Now (${cooldown.inSeconds}s)'
+                        : 'Backup Now',
+                    onPressed: mgr.isSyncing || cooldown > Duration.zero
+                        ? null
+                        : () => _backupNow(mgr),
+                  ),
                 AppSecondaryButton(
                   icon: Icons.merge_type_rounded,
                   label: 'Smart Merge from Drive',
@@ -405,10 +435,14 @@ class _GoogleDriveSyncCardState extends State<GoogleDriveSyncCard> {
                   SwitchListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'Auto Cloud Backup (12h Desktop) & Resume Sync (Mobile)',
-                      style:
-                          TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                    title: Text(
+                      GoogleDriveConfig.isMobileDevice
+                          ? 'Auto-Sync on App Open & Resume (Mobile)'
+                          : 'Auto Cloud Backup (On Change & 12h Desktop)',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     subtitle: Text(
                       'Last backup: ${mgr.lastBackupAt != null ? "${Formatters.date(mgr.lastBackupAt!)} ${TimeOfDay.fromDateTime(mgr.lastBackupAt!).format(context)} By ${mgr.lastBackupBy}" : "Never"}'
