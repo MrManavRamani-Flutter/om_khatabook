@@ -25,11 +25,18 @@ class _GoogleDriveSyncCardState extends State<GoogleDriveSyncCard> {
   bool _loadingSnapshots = false;
   Timer? _countdownTicker;
 
+  int _tickCount = 0;
+
   @override
   void initState() {
     super.initState();
-    _countdownTicker = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) setState(() {});
+    _countdownTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      _tickCount++;
+      final mgr = context.read<DriveSyncManager>();
+      if (mgr.manualCooldownRemaining > Duration.zero || _tickCount % 30 == 0) {
+        setState(() {});
+      }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final mgr = context.read<DriveSyncManager>();
@@ -396,7 +403,7 @@ class _GoogleDriveSyncCardState extends State<GoogleDriveSyncCard> {
                           TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                     ),
                     subtitle: Text(
-                      'Last backup: ${mgr.lastBackupAt != null ? "${Formatters.date(mgr.lastBackupAt!)} By ${mgr.lastBackupBy}" : "Never"}'
+                      'Last backup: ${mgr.lastBackupAt != null ? "${Formatters.date(mgr.lastBackupAt!)} ${TimeOfDay.fromDateTime(mgr.lastBackupAt!).format(context)} By ${mgr.lastBackupBy}" : "Never"}'
                       '${mgr.nextAutoBackupAt != null ? "  •  Next auto: ${_formatCountdown(mgr.nextAutoBackupAt)}" : ""}',
                       style: const TextStyle(fontSize: 11.5),
                     ),
@@ -407,13 +414,15 @@ class _GoogleDriveSyncCardState extends State<GoogleDriveSyncCard> {
               ),
             ),
             const SizedBox(height: 14),
-            Row(
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 const Text(
                   'Periodic Cloud Snapshots:',
                   style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(width: 10),
                 SegmentedButton<String>(
                   segments: const [
                     ButtonSegment(value: 'daily', label: Text('Daily')),
@@ -427,7 +436,6 @@ class _GoogleDriveSyncCardState extends State<GoogleDriveSyncCard> {
                     _loadSnapshots();
                   },
                 ),
-                const Spacer(),
                 IconButton(
                   tooltip: 'Refresh Snapshots',
                   icon: const Icon(Icons.refresh_rounded, size: 18),
