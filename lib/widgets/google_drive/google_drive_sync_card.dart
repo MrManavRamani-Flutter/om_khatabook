@@ -511,7 +511,27 @@ class _GoogleDriveSyncCardState extends State<GoogleDriveSyncCard> {
                         ),
                         onPressed: mgr.isSyncing
                             ? null
-                            : () => mgr.restoreSnapshotFile(f.id, merge: true),
+                            : () async {
+                                try {
+                                  await mgr.restoreSnapshotFile(
+                                    f.id,
+                                    merge: true,
+                                  );
+                                  if (!context.mounted) return;
+                                  AppSnackBar.show(
+                                    context,
+                                    message: 'Snapshot "${f.name}" smart-merged cleanly!',
+                                    backgroundColor: AppColors.cashInGreen,
+                                  );
+                                } catch (e) {
+                                  if (!context.mounted) return;
+                                  AppSnackBar.show(
+                                    context,
+                                    message: 'Snapshot restore failed: $e',
+                                    backgroundColor: AppColors.overdueRed,
+                                  );
+                                }
+                              },
                       ),
                     );
                   },
