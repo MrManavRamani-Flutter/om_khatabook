@@ -276,9 +276,17 @@ class GoogleDriveAuthService {
           Map<String, dynamic>.from(jsonDecode(tokenResp.body) as Map);
       final accessToken = tokenJson['access_token']?.toString();
       final refreshToken = tokenJson['refresh_token']?.toString();
+      final grantedScope = (tokenJson['scope'] ?? '').toString();
       final expiresIn = (tokenJson['expires_in'] as num?)?.toInt() ?? 3500;
       if (accessToken == null || accessToken.isEmpty) {
         throw const DriveAuthException('No access token returned by Google.');
+      }
+      if (!grantedScope.contains(GoogleDriveConfig.driveScope)) {
+        await _revokeTokenSilently(accessToken);
+        await disconnect();
+        throw const DriveAuthException(
+          'Google Drive permission (drive.file) was not ticked. Please click Connect again and check the Drive files permission box before clicking Continue.',
+        );
       }
 
       final email = await _fetchUserEmail(accessToken);
